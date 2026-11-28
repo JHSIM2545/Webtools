@@ -3245,6 +3245,7 @@ async function handleText(raw, viaAI) {
   if (!viaAI) { const li = lookIntent(text); if (li && await lookHandle(li)) return; }   // SIM Map·캘린더 등록 정보 조회
   if (!viaAI && window.simAuth && window.simAuth.isOwner()) { const ai = await salesAI(text); if (ai && ai.none) { /* AI: 일보 질문 아님 → 아래 일반 처리 */ } else { const si = ai || salesIntent(text); if (si) return salesAsk(si); } }   // 영업일보 조회   // 기억 저장·조회·삭제 (기기 안에서만 처리)
   if (!viaAI && looksLikeMessage(text) && await importMessage(text)) return;   // 문자 붙여넣기 → 일정 자동 등록
+  if (!viaAI && aiUsable() && await prodSmart(text)) return;   // 상품 정보·추천·구매 링크 → 구매처별 가격·링크
   if (!viaAI && aiUsable() && await askGemini(text)) return;   // 기본은 AI, 실패하면 아래 로컬 엔진
   const intent = NLU.detect(text);
   if (!intent) { lastVoice && (autoTried = true); return bot('잘 이해하지 못했어요. 이렇게 말해 보세요.', { html: '<b>이렇게 말해 보세요</b><span class="sub">' + HELP.map(esc).join('<br>') + '</span>', say: '잘 이해하지 못했어요. 메모, 연락처 저장, 전화번호 찾기, 전화 걸기, 일정, 알람을 말씀해 보세요.' }); }
@@ -3828,9 +3829,16 @@ function shopIntent(raw) {
   const q = t.replace(/쿠팡|다나와|에서|에서의|최저가|검색해?\s*줘|검색해줘|검색|찾아\s*줘|찾아줘|찾아|알아봐\s*줘|알아봐줘|알아봐|알려\s*줘|알려줘|알려|비교해?\s*줘|비교해줘|비교|가격이?|가격|얼마야|얼마|사양|스펙|보여\s*줘|보여줘|보여|좀|해줘|해\s*봐|줘/g, ' ').replace(/\s+/g, ' ').trim();
   return q.length >= 2 ? { k: 'shop', q, site: site || 'coupang' } : null;
 }
+const SHOP_SEARCH = { 쿠팡: 'https://www.coupang.com/np/search?q=', 네이버: 'https://search.shopping.naver.com/search/all?query=', 다나와: 'https://search.danawa.com/dsearch.php?query=', '11번가': 'https://search.11st.co.kr/pc/total-search?kwd=', G마켓: 'https://browse.gmarket.co.kr/search?keyword=', 옥션: 'https://browse.auction.co.kr/search?keyword=', 위메프: 'https://search.wemakeprice.com/search?searchType=DEFAULT&search_cate=top&keyword=', 티몬: 'https://search.tmon.co.kr/search/?keyword=', SSG: 'https://www.ssg.com/search.ssg?query=', 롯데온: 'https://www.lotteon.com/search/search/search.ecn?render=search&q=' };
+function shopLink(x, q) {   // 검색 결과의 링크가 있으면 그대로, 없으면 그 쇼핑몰의 검색 화면 링크
+  if (x && x.url) return x.url;
+  const sh = String((x && x.shop) || ''), k = Object.keys(SHOP_SEARCH).find(n => sh.includes(n) || (n === '네이버' && /naver|스마트스토어/i.test(sh)));
+  const qq = encodeURIComponent(String((x && x.name) || q || '').slice(0, 50));
+  return k ? SHOP_SEARCH[k] + qq : 'https://search.shopping.naver.com/search/all?query=' + qq;
+}
 function shopHtml(j, q) {
   const web = j.site === 'web';
-  const rows = (j.items || []).slice(0, 8).map((x, i) => '<div style="margin-top:7px"><b>' + (i + 1) + '. ' + (x.shop ? '[' + esc(x.shop) + '] ' : '') + esc(x.name.slice(0, 70)) + '</b><br><span style="color:var(--accent)">' + esc(x.price) + '</span>' + (x.cond ? ' <span class="sub" style="display:inline">' + esc(x.cond) + '</span>' : '') + (x.unit ? ' <span class="sub" style="display:inline">' + esc(x.unit) + '</span>' : '') + (x.rating ? ' · ★' + esc(x.rating) : '') + (x.spec ? '<br><span class="sub" style="display:inline">' + esc(x.spec) + '</span>' : '') + (x.url ? '<br><a href="' + esc(x.url) + '" target="_blank" rel="noopener" style="color:var(--sub);font-size:12px">' + (web ? '출처 열기' : '상품 페이지 열기') + '</a>' : '') + '</div>').join('');
+  const rows = (j.items || []).slice(0, 8).map((x, i) => '<div style="margin-top:7px"><b>' + (i + 1) + '. ' + (x.shop ? '[' + esc(x.shop) + '] ' : '') + esc(x.name.slice(0, 70)) + '</b><br><span style="color:var(--accent)">' + esc(x.price) + '</span>' + (x.cond ? ' <span class="sub" style="display:inline">' + esc(x.cond) + '</span>' : '') + (x.unit ? ' <span class="sub" style="display:inline">' + esc(x.unit) + '</span>' : '') + (x.rating ? ' · ★' + esc(x.rating) : '') + (x.spec ? '<br><span class="sub" style="display:inline">' + esc(x.spec) + '</span>' : '') + '<br><a href="' + esc(shopLink(x, q)) + '" target="_blank" rel="noopener" style="color:var(--accent);font-size:12.5px">🔗 ' + (x.url ? '구매 링크' : (x.shop || '쇼핑몰') + '에서 보기') + '</a>' + '</div>').join('');
   const src = web && (j.sources || []).length ? '<div class="sub" style="margin-top:8px">출처: ' + j.sources.slice(0, 5).map(s => '<a href="' + esc(s.uri) + '" target="_blank" rel="noopener" style="color:var(--sub)">' + esc(s.title || '링크') + '</a>').join(' · ') + '</div>' : '';
   const warn = web ? '<span class="sub">웹 검색으로 찾은 값이라 <b>검색 시점 가격</b>이에요. 실제 가격은 쇼핑몰에서 확인하세요.' + (j.note ? ' ' + esc(j.note) : '') + '</span>' : '<span class="sub">검색 결과의 가격은 조회 시점 기준이에요.</span>';
   return '<b>🛒 "' + esc(q) + '" 검색 (' + (web ? '웹 검색' : j.site === 'danawa' ? '다나와' : '쿠팡') + ')</b>' + rows + src + warn;
@@ -3838,8 +3846,22 @@ function shopHtml(j, q) {
 async function shopShow(m) {
   Busy.start(); let r; try { r = await shopCall({ q: m.q, site: m.site }); } finally { Busy.stop(); }
   if (r.err) return bot(r.err);
-  const j = r.j; if (!j.ok) return bot(j.text || '검색하지 못했어요.', { html: '<b>🛒 검색하지 못했어요</b><span class="sub">' + esc(j.text || '') + ' (' + esc(Object.entries(j.blocked || {}).map(([k, v]) => k + ': ' + v).join(', ')) + ')</span>' });
-  return bot(j.text, { html: shopHtml(j, m.q), say: j.text });
+  const j = r.j; if (!j.ok) { const qf = encodeURIComponent(m.q); return bot(j.text || '검색하지 못했어요.', { html: '<b>🛒 검색하지 못했어요</b><span class="sub">' + esc(j.text || '') + ' (' + esc(Object.entries(j.blocked || {}).map(([k, v]) => k + ': ' + v).join(', ')) + ')</span>', btns: [{ label: '쿠팡에서 검색', href: SHOP_SEARCH.쿠팡 + qf }, { label: '네이버쇼핑', href: SHOP_SEARCH.네이버 + qf }, { label: '다나와', href: SHOP_SEARCH.다나와 + qf }] }); }
+  const qq = encodeURIComponent(m.q);
+  return bot(j.text, { html: shopHtml(j, m.q), say: j.text, btns: [{ label: '쿠팡에서 검색', href: SHOP_SEARCH.쿠팡 + qq }, { label: '네이버쇼핑', href: SHOP_SEARCH.네이버 + qq }, { label: '다나와', href: SHOP_SEARCH.다나와 + qq }] });
+}
+/* 상품 정보·추천·구매 링크를 물으면 가격 조사하듯 구매처별 가격과 링크를 보여 준다(대화 맥락에서 상품을 알아낸다) */
+const PROD_RE = /(구매\s*링크|구입\s*링크|구매처|판매처|사는\s*곳|어디서\s*(사|살|구매|구입)|링크\s*(를\s*)?(줘|주세요|알려|보내|좀)|살\s*수\s*있|사고\s*싶|사려(고|는|면)|구매하려|구입하려|살\s*만한|추천해|추천\s*(좀|해)|상품\s*(정보|추천)|제품\s*(정보|추천)|스펙|사양|가격\s*(정보|비교)|얼마\s*(야|예요|에|정도))/;
+async function prodSmart(text) {
+  if (!PROD_RE.test(text)) return false;
+  Busy.start(); let q = '';
+  try {
+    const out = await geminiCall(gKey(), '아래 요청이 구매할 수 있는 구체적인 상품·제품에 대한 것이면, 이전 대화도 참고해 쇼핑몰에서 검색할 검색어 하나(한국어 25자 이내, 브랜드·모델·크기 포함 가능)만 SAY: 뒤에 쓰고, 상품과 무관하면 SAY: NONE 이라고만 답해. 설명은 쓰지 않는다.\n요청: ' + text, undefined, { ctx: ctxTurns() });
+    const line = out.split('\n').map(x => x.trim()).find(x => /^SAY\s*:/i.test(x)) || ''; q = line.replace(/^SAY\s*:\s*/i, '').replace(/["'`“”‘’]/g, '').trim();
+  } catch (e) { Busy.stop(); return false; }
+  Busy.stop();
+  if (!q || q.length < 2 || /^NONE\b/i.test(q) || q.length > 40) return false;
+  await shopShow({ k: 'shop', q: q.slice(0, 60), site: 'web' }); return true;
 }
 
 /* ───────── 사진으로 질문(카메라·앨범) — 상품을 찍어 "최저가 알려줘" ───────── */

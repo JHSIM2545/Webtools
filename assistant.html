@@ -136,6 +136,11 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 .kx-h{display:flex;align-items:center;justify-content:space-between;color:var(--sub);font-size:12px;font-weight:700}.kx-h button{padding:5px 12px;font-size:13px}
 .kx-m{max-height:240px;overflow-y:auto;margin-top:6px}.kx-i{font-size:13.5px;line-height:1.5;padding:4px 0;word-break:break-word}.kx-i b{font-weight:700}.kx-i em{font-style:normal;color:var(--sub);font-size:11px}
 .kx-q{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.kx-q button{padding:5px 11px;font-size:13px;border-radius:99px}
+.kai{margin-top:10px;padding:10px;border-radius:12px;background:color-mix(in srgb,var(--mc) 7%,var(--bg));border:1px solid var(--line);display:flex;flex-direction:column;gap:8px;cursor:default}
+.kai-seg{display:flex;gap:6px;flex-wrap:wrap}.kai-seg button{padding:5px 11px;font-size:13px;border-radius:99px}.kai-seg button.on{background:var(--accent2);border-color:transparent;color:#fff;font-weight:700}
+.kai select,.kai textarea,.kai input[type=text]{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;font-size:14px}
+.kai-go{padding:9px}.kai-v{display:flex;flex-direction:column;gap:6px}
+.kai-var{padding:9px 11px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-size:13.5px;line-height:1.5;white-space:pre-wrap;cursor:pointer}.kai-var small{display:block;color:var(--accent);font-weight:700;margin-bottom:2px}
 .kx-s{display:flex;gap:8px;margin-top:8px}.kx-s input{flex:1;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;font-size:14.5px}.kx-s button{flex:none;padding:9px 14px}
 .card.mc .mapp i{width:7px;height:7px;border-radius:50%;background:var(--mc);display:block}
 .pill{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--panel2);color:var(--sub);margin-left:6px;vertical-align:1px}
@@ -3688,7 +3693,8 @@ function kkWhen(t) { const d = new Date(t), n = new Date(); return (d.toDateStri
 function renderKakao() {
   const el = $('pKakao'), B = kkB();
   if (!B) { $('cKakao').textContent = 0; el.innerHTML = '<div class="empty">SIM Tools 안드로이드 앱에서만 쓸 수 있어요</div>'; return; }
-  const ok = B.allowed(), a = kkRooms();
+  const ok = B.allowed(), a = kkRooms(), keepV = {};
+  el.querySelectorAll('[data-kxin]').forEach(i => { if (i.value) keepV[i.dataset.kxin] = i.value; });
   kkBadge(a);
   el.innerHTML = (ok ? '' : '<div class="banner"><b>알림 접근을 허용해 주세요.</b><br>① 앱 정보 → ⋮ → <b>제한된 설정 허용</b> ② 알림 접근 켜기</div><div class="card"><div class="tx"><b>설정 열기</b></div><button data-kk="info">① 앱 정보</button><button data-kk="access">② 알림 접근</button></div>')
     + (a.length ? a.map(r => { const off = !r.on, n = kkNew(r), id = esc(r.id), ap = kkApp(r), open = r.on && KK.open === r.id, ic = kkIcon(r);
@@ -3697,13 +3703,15 @@ function renderKakao() {
         + '<b>' + esc(r.name) + '<button class="pen" data-kk="ren" data-id="' + id + '" aria-label="방 이름 바꾸기">✏</button>' + (n ? '<span class="pill' + (off ? '' : ' on') + '">' + n + '</span>' : '') + '</b>'
         + '<small>' + (r.group ? '👥 단체방' : '👤 1:1') + (r.group && !r.named && r.ls ? ' · 최근 보낸 사람 ' + esc(r.ls) : '') + (r.last ? ' · ' + esc(kkWhen(r.last)) : '') + (r.on ? ' · 저장 ' + (r.count || 0) + '개' : '') + '</small>'
         + (off && n ? '<div><button data-kk="seen" data-id="' + id + '">확인했어요</button></div>' : '')
-        + (open ? '<div class="kx"><div class="kx-h"><span>최근 대화</span><button data-kk="sum" data-id="' + id + '">요약</button></div>'
+        + (open ? '<div class="kx"><div class="kx-h"><span>최근 대화</span><span style="display:flex;gap:6px"><button data-ai="toggle" data-id="' + id + '">✨ AI 문구</button><button data-kk="sum" data-id="' + id + '">요약</button></span></div>'
           + '<div class="kx-m">' + (kkMsgs(r.id).slice(-30).map(m => '<div class="kx-i"><b>' + esc(m.s) + '</b> ' + esc(m.t) + ' <em>' + esc(hmm(m.at)) + '</em></div>').join('') || '<div class="kx-i" style="color:var(--sub)">저장된 대화가 아직 없어요</div>') + '</div>'
+          + (KK.ai === r.id ? kkAiHtml(r) : '')
           + (q.length ? '<div class="kx-q">' + q.map((t, i) => '<button data-kk="qr" data-id="' + id + '" data-i="' + i + '">' + esc(t) + '</button>').join('') + '</div>' : '')
           + '<div class="kx-s"><input type="text" id="kxin' + id + '" data-kxin="' + id + '" placeholder="답장 입력" autocomplete="off" enterkeyhint="send"><button data-kk="send" data-id="' + id + '" class="primary">보내기</button></div></div>' : '')
         + '</div><div style="display:flex;flex-direction:column;align-items:center;gap:3px;flex:none"><label class="sw"><input type="checkbox" data-kkon="' + id + '"' + (r.on ? ' checked' : '') + '><i></i></label><small style="font-size:10.5px;color:var(--sub);white-space:nowrap">' + (r.on ? '대화 저장' : '저장 안 함') + '</small></div></div>'; }).join('')
       : '<div class="empty">아직 받은 메시지 알림이 없어요</div>')
     + (a.length ? '<div style="text-align:center;margin:6px 0 14px"><button data-kk="clear" style="font-size:12.5px;color:var(--sub)">저장한 메시지 모두 지우기</button></div>' : '');
+  el.querySelectorAll('[data-kxin]').forEach(i => { if (keepV[i.dataset.kxin]) i.value = keepV[i.dataset.kxin]; });
 }
 const KK_PK = { kakao: 'com.kakao.talk', sms: 'com.samsung.android.messaging', line: 'jp.naver.line.android', telegram: 'org.telegram.messenger', whatsapp: 'com.whatsapp', messenger: 'com.facebook.orca', wechat: 'com.tencent.mm', discord: 'com.discord', slack: 'com.Slack' };
 const kkIcons = {};
@@ -3736,12 +3744,75 @@ $('pKakao').addEventListener('click', e => {   // 카드를 누르면 내용이 
   if (KK.open) { try { kkB().markRead(id, String(Date.now())); } catch (x) {} }
   renderKakao();
 });
+
+/* ───── SIM Message 기능: 메신저 방 안에서 AI가 문구를 써 준다(인사·일정안내·상품소개 → 마음에 드는 문안을 답장 입력칸에 채움) ───── */
+KK.ai = ''; KK.aiSt = null;
+const KAI_SUBS = ['안부', '생일축하', '새해인사', '연말연시', '추석'];
+const kaiSeg = (key, opts, cur) => '<div class="kai-seg">' + opts.map(o => '<button data-ai="seg" data-key="' + key + '" data-v="' + o[0] + '" class="' + (String(o[0]) === String(cur) ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</div>';
+function kkAiHtml(r) {
+  const S = KK.aiSt || (KK.aiSt = { kind: 'greet', sub: '안부', tone: 'formal', len: 'mid', extra: '', material: '', evs: null, evi: -1, vars: [], busy: false, edit: '' });
+  let h = '<div class="kai" data-room="' + esc(r.id) + '">' + kaiSeg('kind', [['greet', '💌 인사'], ['schedule', '📅 일정안내'], ['product', '📦 상품소개']], S.kind);
+  if (S.kind === 'greet') h += '<div class="kai-seg">' + KAI_SUBS.map(x => '<button data-ai="seg" data-key="sub" data-v="' + x + '" class="' + (x === S.sub ? 'on' : '') + '">' + x + '</button>').join('') + '</div>';
+  if (S.kind === 'schedule') {
+    if (S.evs === null) { S.evs = []; kaiLoadEvs(); }
+    h += S.evs.length ? '<select data-ai="ev">' + S.evs.map((e, i) => '<option value="' + i + '"' + (i === S.evi ? ' selected' : '') + '>' + esc(fmtDT(new Date(e.start), e.allDay) + ' ' + e.title) + '</option>').join('') + '</select>' : '<div class="kx-i" style="color:var(--sub)">예정된 일정이 없어요 (SIM Calendar)</div>';
+  }
+  if (S.kind === 'product') h += '<textarea data-ai="material" rows="3" placeholder="상품 소개 자료(이름·특징·가격 등)를 붙여 넣으세요">' + esc(S.material) + '</textarea>';
+  h += kaiSeg('tone', [['formal', '정중'], ['friendly', '친근'], ['brief', '간결']], S.tone) + kaiSeg('len', [['short', '짧게'], ['mid', '보통'], ['long', '길게']], S.len);
+  h += '<input type="text" data-ai="extra" maxlength="150" placeholder="직접 요청 (선택) 예) 부담 없는 톤으로" value="' + esc(S.extra) + '"><button data-ai="gen" class="primary kai-go"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'AI가 쓰는 중…' : 'AI로 문구 쓰기') + '</button>';
+  if (S.vars.length) h += '<div class="kai-v">' + S.vars.map((v, i) => '<div class="kai-var" data-ai="pick" data-i="' + i + '"><small>' + esc(v.label || '문안 ' + (i + 1)) + '</small>' + esc(kaiPers(v.text, r)) + '</div>').join('') + '</div>' +
+    '<div class="kx-s"><input type="text" data-ai="edit" maxlength="150" placeholder="입력칸 문구를 AI로 고치기 예) 더 짧게" value="' + esc(S.edit) + '"><button data-ai="doedit"' + (S.busy ? ' disabled' : '') + '>다듬기</button></div>';
+  return h + '</div>';
+}
+const kaiPers = (t, r) => String(t || '').replace(/\{수신자\}/g, r.group ? '여러분' : (r.name || '고객') + '님').replace(/\{이름\}/g, r.group ? '여러분' : (r.name || '고객')).replace(/\{직함\}|\{회사\}/g, '');
+async function kaiLoadEvs() {
+  try { const all = await roAll('simcalendar', 'events'), now = Date.now(); KK.aiSt.evs = (all || []).filter(e => e && e.title && new Date(e.start).getTime() + (e.allDay ? 864e5 : 0) >= now).sort((a, b) => String(a.start).localeCompare(String(b.start))).slice(0, 12); KK.aiSt.evi = KK.aiSt.evs.length ? 0 : -1; } catch (e) { KK.aiSt.evs = []; }
+  if (KK.ai) renderKakao();
+}
+async function kaiCall(payload, fn, ms) {
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms || 40000);
+  try {
+    const r = await fetch(GURL.replace('assistant-ai', fn), { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ phone: gKey() }, payload)) });
+    const j = await r.json().catch(() => ({})); if (r.ok) return j;
+    throw new Error(r.status === 403 ? '등록되지 않은 전화번호예요' : r.status === 429 ? '오늘 AI 사용 한도를 넘었거나 잠시 뒤 다시 눌러 주세요' : 'AI 응답 실패 (' + r.status + ')');
+  } catch (e) { throw e && e.name === 'AbortError' ? new Error('응답이 너무 늦어요') : e; } finally { clearTimeout(to); }
+}
+$('pKakao').addEventListener('click', async e => {
+  const b = e.target.closest('[data-ai]'); if (!b || !kkB()) return;
+  const S = KK.aiSt, a = b.dataset.ai, id = (b.closest('.card') || {}).dataset ? b.closest('.card').dataset.room : '';
+  if (a === 'toggle') { KK.ai = KK.ai === b.dataset.id ? '' : b.dataset.id; return renderKakao(); }
+  const room = kkRooms().find(x => x.id === id); if (!S || !room) return;
+  if (a === 'seg') { S[b.dataset.key] = b.dataset.v; if (b.dataset.key === 'kind') S.vars = []; return renderKakao(); }
+  if (a === 'pick') { const v = S.vars[+b.dataset.i]; const inp = $('pKakao').querySelector('[data-kxin="' + id.replace(/"/g, '') + '"]'); if (v && inp) { inp.value = kaiPers(v.text, room); inp.focus(); toast('답장 입력칸에 넣었어요'); } return; }
+  if (S.busy) return;
+  if (!gKey()) return toast('AI 연결 번호가 필요해요. 런처의 AI 설정에서 등록해 주세요');
+  if (a === 'gen') {
+    if (S.kind === 'product' && !S.material.trim()) return toast('상품 소개 자료를 입력해 주세요');
+    let sch = ''; if (S.kind === 'schedule') { const ev = (S.evs || [])[S.evi]; if (!ev) return toast('안내할 일정을 골라 주세요'); sch = '제목: ' + ev.title + '\n일시: ' + fmtDT(new Date(ev.start), ev.allDay) + (ev.loc ? '\n장소: ' + ev.loc : '') + (ev.memo ? '\n전달 사항: ' + String(ev.memo).slice(0, 120) : ''); }
+    S.busy = true; renderKakao();
+    try {
+      const j = await kaiCall({ action: 'compose', kind: ({ greet: '인사', product: '상품소개', schedule: '일정안내' })[S.kind], sub: S.kind === 'greet' ? S.sub : '', tone: S.tone, length: S.len, channel: room.ak === 'sms' ? 'sms' : 'kakao', sender: OWNER_NAME(), recipient: room.group ? '' : (room.name || '') + '님', material: S.kind === 'product' ? S.material : '', schedule: sch, extra: S.kind === 'greet' ? S.extra : '' }, 'message-ai');
+      S.vars = (j.variants || []).slice(0, 3); if (!S.vars.length) toast('문구를 만들지 못했어요');
+    } catch (x) { toast('AI 문구 실패: ' + (x.message || x), 4200); }
+    S.busy = false; return renderKakao();
+  }
+  if (a === 'doedit') {
+    const inp = $('pKakao').querySelector('[data-kxin="' + id.replace(/"/g, '') + '"]'), cur = inp ? inp.value.trim() : '', ins = (S.edit || '').trim();
+    if (!cur) return toast('먼저 문안을 골라 입력칸에 넣어 주세요'); if (!ins) return toast('어떻게 고칠지 적어 주세요');
+    S.busy = true; renderKakao();
+    try { const j = await kaiCall({ action: 'edit', text: cur, instruction: ins, channel: room.ak === 'sms' ? 'sms' : 'kakao' }, 'message-edit'); const out = String(j.text || '').trim(); const i2 = $('pKakao').querySelector('[data-kxin="' + id.replace(/"/g, '') + '"]'); if (out && i2) i2.value = out; toast(out ? '고쳤어요' : '빈 응답이에요'); }
+    catch (x) { toast('AI 수정 실패: ' + (x.message || x), 4200); }
+    S.busy = false; return renderKakao();
+  }
+});
+$('pKakao').addEventListener('input', e => { const t = e.target, S = KK.aiSt; if (!S || !t.dataset || !t.dataset.ai) return; if (t.dataset.ai === 'extra') S.extra = t.value; else if (t.dataset.ai === 'material') S.material = t.value; else if (t.dataset.ai === 'edit') S.edit = t.value; });
+$('pKakao').addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.ai === 'ev' && KK.aiSt) KK.aiSt.evi = +t.value; });
 $('pKakao').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-kxin]')) { e.preventDefault(); const b = $('pKakao').querySelector('[data-kk="send"][data-id="' + e.target.dataset.kxin + '"]'); if (b) b.click(); } });
 $('pKakao').addEventListener('change', e => { const c = e.target.closest('input[data-kkon]'); if (c && kkB()) { kkB().setRoom(c.dataset.kkon, c.checked); renderKakao(); } });
 document.querySelector('#tabs button[data-t="kakao"]').addEventListener('click', renderKakao);
-document.addEventListener('visibilitychange', () => { const ae = document.activeElement; if (!document.hidden && !(ae && ae.matches && ae.matches('[data-kxin]') && ae.value)) renderKakao(); });
+document.addEventListener('visibilitychange', () => { const ae = document.activeElement; if (!KK.ai && !document.hidden && !(ae && ae.matches && ae.matches('[data-kxin]') && ae.value)) renderKakao(); });
 setInterval(() => { if (!document.hidden && kkB()) kkBadge(); }, 4000); setTimeout(() => kkBadge(), 800);
-setInterval(() => { const ae = document.activeElement; if (ae && ae.matches && ae.matches('[data-kxin]') && ae.value) return; if (!document.hidden && kkB() && $('pKakao').classList.contains('on')) renderKakao(); }, 5000);
+setInterval(() => { const ae = document.activeElement; if (KK.ai) return; if (ae && ae.matches && ae.matches('[data-kxin]') && ae.value) return; if (!document.hidden && kkB() && $('pKakao').classList.contains('on')) renderKakao(); }, 5000);
 
 /* ───────── 상품 검색(쿠팡·다나와) — 서버가 대신 접속해 가격·사양을 읽어 온다(읽기 전용) ───────── */
 const SHOPURL = 'https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-shop';

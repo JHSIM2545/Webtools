@@ -1897,14 +1897,19 @@ function wonDigits(t) {
 /* 음성 대화 기록: 기기 안(localStorage)에 날짜별 대화로 저장한다 */
 const HKEY = 'SIMAS_LIVELOG', HMAX = 60;
 const hLoad = () => { try { return JSON.parse(ls.get(HKEY, '[]')) || []; } catch (e) { return []; } };
+(() => { try { const l = hLoad(), k = l.filter(x => (x.m || []).some(y => y.r === 'me')); if (k.length !== l.length) localStorage.setItem(HKEY, JSON.stringify(k)); } catch (e) {} })();   // 사용자가 말하지 않은 예전 기록은 지운다
 function hSave(list) { let l = list; while (l.length) { try { localStorage.setItem(HKEY, JSON.stringify(l)); return; } catch (e) { l = l.slice(1); } } }
 const hmm = d => { const x = new Date(d); return (x.getHours() < 12 ? '오전 ' : '오후 ') + (x.getHours() % 12 || 12) + ':' + String(x.getMinutes()).padStart(2, '0'); };
+const HPRE = {};   // 아직 사용자가 말하지 않은 대화의 비서 말(저장 전)
 let kkQuiet = 0;   // 이 시각까지의 AI 답(카톡 요약)은 저장하지 않는다
 function hLog(kind, text) {
   if (kind !== 'me' && Date.now() < kkQuiet) text = '(카톡 내용은 기록하지 않아요)';
   text = String(text || '').trim(); if (!text) return;
   const l = hLoad(); let ses = l.find(x => x.id === LIVE.hid);
-  if (!ses) { ses = { id: LIVE.hid, at: Date.now(), m: [] }; l.push(ses); while (l.length > HMAX) l.shift(); }
+  if (!ses) {   // 사용자가 말하기 전의 비서 말(인사 등)은 잠시 들고 있다가, 사용자가 말했을 때만 기록으로 남긴다
+    if (kind !== 'me') { (HPRE[LIVE.hid] = HPRE[LIVE.hid] || []).push({ r: kind, t: text, at: Date.now() }); return; }
+    ses = { id: LIVE.hid, at: (HPRE[LIVE.hid] || [{ at: Date.now() }])[0].at, m: (HPRE[LIVE.hid] || []).slice() }; delete HPRE[LIVE.hid]; l.push(ses); while (l.length > HMAX) l.shift();
+  }
   ses.up = Date.now(); ses.m.push({ r: kind, t: text, at: Date.now() }); hSave(l);
   if (LIVE.on || LIVE.ending) pmNote(kind, text);
 }
@@ -2361,7 +2366,7 @@ $('histBack').onclick = () => { if ($('histBack').dataset.back === '1') { $('his
 $('histDel').onclick = () => { if (confirm('저장된 음성 대화 기록을 모두 지울까요?')) { try { localStorage.removeItem(HKEY); } catch (e) {} $('histBack').dataset.back = ''; histRender(); toast('기록을 지웠어요'); } };
 $('liveHistBtn').onclick = histOpen;
 function drwRender() {
-  const b = $('drwBody'), l = hLoad().filter(x => x.m && x.m.length).sort((x, y) => (y.up || y.at) - (x.up || x.at)); b.innerHTML = '';
+  const b = $('drwBody'), l = hLoad().filter(x => x.m && x.m.some(y => y.r === 'me')).sort((x, y) => (y.up || y.at) - (x.up || x.at)); b.innerHTML = '';
   if (!l.length) { b.innerHTML = '<div class="em">아직 대화기록이 없어요.</div>'; return; }
   let last = '';
   l.forEach(ses => {

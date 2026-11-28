@@ -1709,10 +1709,10 @@ function callPanelDone(p, f) {
 async function aicallStart(name, to, purpose, rel) {
   let rid0;
   try {
-    sys('AI 전화를 거는 중…');
+    Busy.start('AI가 전화를 걸고 있습니다');
     const r = await acallApi({ action: 'call', to, purpose, ownerName: OWNER_NAME(), relation: rel === 'contact' ? 'contact' : 'business', timeLimit: 300 });
     rid0 = r.requestId || r.request_id; if (!rid0) throw new Error('접수 번호를 받지 못했어요'); callRemember({ rid: rid0, name, purpose, at: Date.now() });
-  } catch (e) { return bot(aicallErr(e)); }
+  } catch (e) { return bot(aicallErr(e)); } finally { Busy.stop(); }
   bot('전화를 걸었어요. 통화가 끝나면 결과를 알려 드릴게요.', { html: '<b>📞 ' + esc(name) + '님께 발신 중</b><span class="sub">연결되면 AI가 용건을 전해요. 이 화면을 닫아도 돼요.</span>', btns: [{ label: '⛔ 중단', fn: async () => { try { await acallApi({ action: 'cancel', requestId: rid0 }); bot('통화를 중단했어요.'); } catch (e) { bot('중단하지 못했어요. ' + (e.message || '')); } } }] });
   const t0 = Date.now(); let st = null, tries = 0; const cp = callPanel(name); callPanelLive(cp, null, t0);
   while (Date.now() - t0 < 9 * 60 * 1000) {
@@ -1722,7 +1722,7 @@ async function aicallStart(name, to, purpose, rel) {
   }
   if (!st) return bot('통화 결과를 받지 못했어요.');
   let ex = null;
-  if (st.analysisStatus !== 'READY' && st.recordingEnabled !== false) { sys('통화가 끝났어요. 녹취록과 결론을 정리하는 중…'); for (let i = 0; i < 45; i++) { await sleep(4000); try { ex = await acallApi({ action: 'status', requestId: rid0 }); } catch (e) { continue; } if (ex.analysisStatus === 'FAILED' || (ex.analysisStatus === 'READY' && (ex.conclusion || !(ex.transcript || []).length || i > 6))) break; } }
+  if (st.analysisStatus !== 'READY' && st.recordingEnabled !== false) { Busy.start('통화가 끝났어요. 녹취록과 결론을 정리하고 있습니다'); try { for (let i = 0; i < 45; i++) { await sleep(4000); try { ex = await acallApi({ action: 'status', requestId: rid0 }); } catch (e) { continue; } if (ex.analysisStatus === 'FAILED' || (ex.analysisStatus === 'READY' && (ex.conclusion || !(ex.transcript || []).length || i > 6))) break; } } finally { Busy.stop(); } }
   else if (st.analysisStatus === 'READY' && !st.conclusion) { try { ex = await acallApi({ action: 'status', requestId: rid0 }); } catch (e) {} }
   const f = Object.assign({}, st, ex || {}); if (!(ex && ex.events) && st.events) f.events = st.events; callPanelDone(cp, f);
   callRemember({ rid: rid0, name, purpose, at: Date.now() });
@@ -1853,7 +1853,7 @@ const Busy = (() => {
     n++; if (n > 1) return;
     if (!LIVE.on) { try { bub = document.createElement('div'); bub.className = 'msg bot busy'; bub.innerHTML = esc(txt || 'AI가 응답을 준비하고 있습니다') + '<span class="dots"><i></i><i></i><i></i></span>'; $('chat').appendChild(bub); scrollEnd(); } catch (e) { bub = null; } }
     if (on()) { cycle(); timer = setInterval(() => { if (!on()) return; cycle(); if (LIVE.on) LIVE.quietUntil = Date.now() + 700; }, 1150); }
-    clearTimeout(guard); guard = setTimeout(() => { n = 1; stop(); }, 120000);
+    clearTimeout(guard); guard = setTimeout(() => { n = 1; stop(); }, 240000);
   }
   function stop() {
     if (n > 0) n--; if (n > 0) return;

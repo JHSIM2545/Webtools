@@ -226,6 +226,20 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #aiBusy.on{opacity:1;transform:translate(-50%,0)}
 #aiBusy .ico{font-size:18px;display:inline-block;animation:abSpin 1.6s ease-in-out infinite}
 #aiBusy{display:none!important}
+.msg.bot:has(.pc-list){max-width:96%;width:96%}
+.pc-list{display:flex;flex-direction:column;gap:7px;margin:9px 0 7px}
+.pc{display:flex;align-items:center;gap:11px;padding:9px;border-radius:14px;background:rgba(255,255,255,.06);border:1.5px solid transparent;cursor:pointer;white-space:normal}
+.pc:active{background:rgba(255,255,255,.12)}
+.pc.sel{background:rgba(255,255,255,.14);border-color:var(--accent)}
+.pc .pt{width:62px;height:62px;flex:none;border-radius:10px;object-fit:cover;background:#fff}
+.pc .pt.ph,.pd-h .pt.ph{display:flex;align-items:center;justify-content:center;font-size:26px;background:rgba(255,255,255,.08)}
+.pc .pb{flex:1;min-width:0}.pc .nm{font-weight:700;line-height:1.35}.pc .pr{color:var(--accent);font-weight:700;margin-top:1px}.pc .ft{color:var(--sub);font-size:12.5px;margin-top:2px;line-height:1.35}
+.pc .ck{flex:none;color:var(--sub);font-size:20px;padding-right:2px}.pc.sel .ck{color:var(--accent)}.pc.sel .ck::before{content:"✓";font-size:18px}.pc.sel .ck{font-size:0}.pc.sel .ck::before{font-size:18px}
+.pc.more{justify-content:flex-start;color:var(--sub);font-weight:600;padding:12px 12px}
+.pd-h{display:flex;gap:11px;align-items:center;margin-bottom:8px;white-space:normal}.pd-h .pt{width:64px;height:64px;flex:none;border-radius:10px;object-fit:cover;background:#fff}.pd-h .pr{color:var(--accent);font-weight:700}
+.pd-sec{margin-top:9px;white-space:normal}.pd-sec>b{display:block;font-size:12.5px;color:var(--sub);margin-bottom:3px}
+.pd-sp{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13.5px}.pd-sp i{font-style:normal;color:var(--sub)}
+.pd-sh{padding:7px 0;border-top:1px solid rgba(255,255,255,.1);white-space:normal}.pd-sh:first-of-type{border-top:0}
 .msg.busy{color:var(--sub)}.msg.busy .dots{display:inline-flex;gap:4px;margin-left:6px;vertical-align:middle}.msg.busy .dots i{width:6px;height:6px;border-radius:50%;background:var(--accent);display:block;animation:abDot 1s infinite ease-in-out}.msg.busy .dots i:nth-child(2){animation-delay:.16s}.msg.busy .dots i:nth-child(3){animation-delay:.32s}
 #aiBusy .dots{display:inline-flex;gap:4px;margin-left:2px}
 #aiBusy .dots i{width:7px;height:7px;border-radius:50%;background:#6aa6ff;display:block;animation:abDot 1s infinite ease-in-out}
@@ -3245,7 +3259,7 @@ async function handleText(raw, viaAI) {
   if (!viaAI) { const li = lookIntent(text); if (li && await lookHandle(li)) return; }   // SIM Map·캘린더 등록 정보 조회
   if (!viaAI && window.simAuth && window.simAuth.isOwner()) { const ai = await salesAI(text); if (ai && ai.none) { /* AI: 일보 질문 아님 → 아래 일반 처리 */ } else { const si = ai || salesIntent(text); if (si) return salesAsk(si); } }   // 영업일보 조회   // 기억 저장·조회·삭제 (기기 안에서만 처리)
   if (!viaAI && looksLikeMessage(text) && await importMessage(text)) return;   // 문자 붙여넣기 → 일정 자동 등록
-  if (!viaAI && aiUsable() && await prodSmart(text)) return;   // 상품 정보·추천·구매 링크 → 구매처별 가격·링크
+  if (!viaAI && aiUsable() && await prodSmart(text, !!(SHOPCTX && Date.now() < SHOPCTX.until))) return;   // 상품 정보·추천·구매 링크 → 구매처별 가격·링크
   if (!viaAI && aiUsable() && await askGemini(text)) return;   // 기본은 AI, 실패하면 아래 로컬 엔진
   const intent = NLU.detect(text);
   if (!intent) { lastVoice && (autoTried = true); return bot('잘 이해하지 못했어요. 이렇게 말해 보세요.', { html: '<b>이렇게 말해 보세요</b><span class="sub">' + HELP.map(esc).join('<br>') + '</span>', say: '잘 이해하지 못했어요. 메모, 연락처 저장, 전화번호 찾기, 전화 걸기, 일정, 알람을 말씀해 보세요.' }); }
@@ -3852,17 +3866,57 @@ async function shopShow(m) {
 }
 /* 상품 정보·추천·구매 링크를 물으면 가격 조사하듯 구매처별 가격과 링크를 보여 준다(대화 맥락에서 상품을 알아낸다) */
 const PROD_RE = /(구매\s*링크|구입\s*링크|구매처|판매처|사는\s*곳|어디서\s*(사|살|구매|구입)|링크\s*(를\s*)?(줘|주세요|알려|보내|좀)|살\s*수\s*있|사고\s*싶|사려(고|는|면)|구매하려|구입하려|살\s*만한|추천해|추천\s*(좀|해)|상품\s*(정보|추천)|제품\s*(정보|추천)|스펙|사양|가격\s*(정보|비교)|얼마\s*(야|예요|에|정도))/;
-async function prodSmart(text) {
-  if (!PROD_RE.test(text)) return false;
+async function prodSmart(text, force) {
+  if (!force && !PROD_RE.test(text)) return false;
+  const prevQ = SHOPCTX && SHOPCTX.q || ''; SHOPCTX = null;
   Busy.start(); let q = '';
   try {
-    const out = await geminiCall(gKey(), '아래 요청이 구매할 수 있는 구체적인 상품·제품에 대한 것이면, 이전 대화도 참고해 쇼핑몰에서 검색할 검색어 하나(한국어 25자 이내, 브랜드·모델·크기 포함 가능)만 SAY: 뒤에 쓰고, 상품과 무관하면 SAY: NONE 이라고만 답해. 설명은 쓰지 않는다.\n요청: ' + text, undefined, { ctx: ctxTurns() });
+    const out = await geminiCall(gKey(), '아래 요청이 구매할 수 있는 구체적인 상품·제품에 대한 것이면, 이전 대화도 참고해 쇼핑몰에서 검색할 검색어 하나(한국어 25자 이내, 브랜드·모델·크기 포함 가능)만 SAY: 뒤에 쓰고, 상품과 무관하면 SAY: NONE 이라고만 답해. 설명은 쓰지 않는다.\n' + (prevQ ? '직전에 찾던 상품: ' + prevQ + ' (이번 요청은 그 상품의 예산·크기·조건을 바꿔 다시 찾으려는 것이다)\n' : '') + '요청: ' + text, undefined, { ctx: ctxTurns() });
     const line = out.split('\n').map(x => x.trim()).find(x => /^SAY\s*:/i.test(x)) || ''; q = line.replace(/^SAY\s*:\s*/i, '').replace(/["'`“”‘’]/g, '').trim();
   } catch (e) { Busy.stop(); return false; }
   Busy.stop();
   if (!q || q.length < 2 || /^NONE\b/i.test(q) || q.length > 40) return false;
+  if (await prodCand(q.slice(0, 60))) return true;
   await shopShow({ k: 'shop', q: q.slice(0, 60), site: 'web' }); return true;
 }
+/* ───── 상품 후보 카드 → 카드를 누르면 상세 조사(스펙·장단점·구매처별 가격·링크) ───── */
+const PRODURL = SHOPURL.replace('assistant-shop', 'assistant-prod');
+const PSETS = {}; let PSEQ = 0, SHOPCTX = null;
+async function prodCall(body, ms) {
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms || 55000);
+  try { const r = await fetch(PRODURL, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ phone: gKey() }, body)) }); const j = await r.json().catch(() => ({})); if (r.status === 429) return { err: '잠시 뒤 다시 말씀해 주세요' }; if (r.status === 403) return { err: '등록되지 않은 전화번호예요' }; return { j }; }
+  catch (e) { return { err: e && e.name === 'AbortError' ? '응답이 늦어요' : '연결 실패' }; } finally { clearTimeout(to); }
+}
+const pcThumb = (x, cls) => x && x.img ? '<img class="pt" src="' + esc(x.img) + '" referrerpolicy="no-referrer" loading="lazy" alt="">' : '<div class="pt ph">🛍</div>';
+async function prodCand(q) {
+  Busy.start('"' + q.slice(0, 30) + '" 후보 상품을 찾고 있습니다'); let r; try { r = await prodCall({ mode: 'cand', q }, 55000); } finally { Busy.stop(); }
+  const j = r.j; if (r.err || !j || !j.ok || !(j.items || []).length) return false;
+  const id = ++PSEQ; PSETS[id] = { q, items: j.items };
+  const cards = j.items.map((x, i) => '<div class="pc" data-sid="' + id + '" data-pi="' + i + '" role="button">' + pcThumb(x) + '<div class="pb"><div class="nm">' + esc(x.name) + '</div><div class="pr">' + esc(x.price) + '</div>' + (x.feat ? '<div class="ft">' + esc(x.feat) + '</div>' : '') + '</div><span class="ck">›</span></div>').join('');
+  const more = '<div class="pc more" data-sid="' + id + '" data-more="1">예산이나 크기를 다르게 다시 찾아줘</div>';
+  bot(j.title, { html: '<b>' + esc(j.title) + '</b><div class="pc-list">' + cards + more + '</div><span class="sub">웹 검색으로 찾은 <b>검색 시점 가격</b>이에요. 카드를 누르면 상세 정보를 조사해요.</span>', say: j.title });
+  return true;
+}
+async function prodDetail(id, i) {
+  const set = PSETS[id], x = set && set.items[i]; if (!x || set.busy) return; set.busy = true;
+  document.querySelectorAll('.pc[data-sid="' + id + '"]').forEach(c => c.classList.toggle('sel', +c.dataset.pi === i));
+  Busy.start('"' + x.name.slice(0, 28) + '" 상세 정보를 조사하고 있습니다'); let r; try { r = await prodCall({ mode: 'detail', q: x.name, ctx: set.q }, 55000); } finally { Busy.stop(); set.busy = false; }
+  const qq = encodeURIComponent(x.name), btns = [{ label: '쿠팡에서 검색', href: SHOP_SEARCH.쿠팡 + qq }, { label: '네이버쇼핑', href: SHOP_SEARCH.네이버 + qq }, { label: '다나와', href: SHOP_SEARCH.다나와 + qq }];
+  const j = r.j;
+  if (r.err || !j || !j.ok) return bot((r.err || (j && j.text) || '상세 정보를 찾지 못했어요.'), { btns });
+  const head = '<div class="pd-h">' + pcThumb(x) + '<div><b>' + esc(x.name) + '</b><div class="pr">' + esc(x.price) + ' <span class="sub" style="display:inline">(후보 목록 기준)</span></div></div></div>';
+  const sum = j.summary ? '<div style="white-space:normal">' + esc(j.summary) + '</div>' : '';
+  const spec = (j.specs || []).length ? '<div class="pd-sec"><b>주요 사양</b><div class="pd-sp">' + j.specs.map(s => '<i>' + esc(s.k) + '</i><span>' + esc(s.v) + '</span>').join('') + '</div></div>' : '';
+  const pc = ((j.pros || []).length ? '<div class="pd-sec"><b>👍 장점</b>' + j.pros.map(t => '<div>· ' + esc(t) + '</div>').join('') + '</div>' : '') + ((j.cons || []).length ? '<div class="pd-sec"><b>⚠️ 단점·주의</b>' + j.cons.map(t => '<div>· ' + esc(t) + '</div>').join('') + '</div>' : '');
+  const shops = (j.items || []).length ? '<div class="pd-sec"><b>구매처별 가격</b>' + j.items.map(s => '<div class="pd-sh"><b>' + esc(s.shop || '쇼핑몰') + '</b> <span style="color:var(--accent);font-weight:700">' + esc(s.price) + '</span>' + (s.cond ? ' <span class="sub" style="display:inline">' + esc(s.cond) + '</span>' : '') + '<br><a href="' + esc(shopLink({ shop: s.shop, url: s.url, name: x.name }, x.name)) + '" target="_blank" rel="noopener" style="color:var(--accent)">🔗 ' + (s.url ? '구매 링크' : esc(s.shop || '쇼핑몰') + '에서 보기') + '</a></div>').join('') + '</div>' : '';
+  const src = (j.sources || []).length ? '<div class="sub" style="margin-top:8px">출처: ' + j.sources.slice(0, 5).map(s => '<a href="' + esc(s.uri) + '" target="_blank" rel="noopener" style="color:var(--sub)">' + esc(s.title || '링크') + '</a>').join(' · ') + '</div>' : '';
+  const warn = '<span class="sub">웹 검색으로 확인한 내용이라 가격·사양은 <b>검색 시점 기준</b>이에요. 구매 전 쇼핑몰에서 다시 확인하세요.' + (j.note ? ' ' + esc(j.note) : '') + '</span>';
+  bot(j.summary || (x.name + ' 상세 정보예요.'), { html: head + sum + spec + pc + shops + src + warn, say: (j.summary || x.name), btns });
+}
+function prodMore(id) { const set = PSETS[id]; if (!set) return; SHOPCTX = { q: set.q, until: Date.now() + 300000 }; bot('예산이나 크기, 용도를 알려 주세요. 예: "20만원 이하로 작은 걸로"'); }
+chat.addEventListener('click', e => { const c = e.target.closest && e.target.closest('.pc[data-sid]'); if (!c) return; unlockAudio(); if (c.dataset.more) prodMore(+c.dataset.sid); else prodDetail(+c.dataset.sid, +c.dataset.pi); });
+chat.addEventListener('error', e => { const t = e.target; if (t && t.classList && t.classList.contains('pt')) { const d = document.createElement('div'); d.className = 'pt ph'; d.textContent = '🛍'; t.replaceWith(d); } }, true);
+
 
 /* ───────── 사진으로 질문(카메라·앨범) — 상품을 찍어 "최저가 알려줘" ───────── */
 const ATT = { img: null, file: null };

@@ -13,7 +13,8 @@ import android.service.notification.StatusBarNotification;
 public class KakaoListener extends NotificationListenerService {
     private static final String KAKAO = "com.kakao.talk";
     /** 읽는 메신저 앱: 패키지 → {구분 키, 표시 이름}. 카카오톡 외에는 키를 방 번호 앞에 붙여 서로 섞이지 않게 한다 */
-    private static String[] appOf(String pkg) {
+    static KakaoListener INSTANCE;
+    static String[] appOf(String pkg) {
         if (pkg == null) return null;
         switch (pkg) {
             case "com.kakao.talk": return new String[]{"kakao", "카카오톡"};
@@ -33,6 +34,7 @@ public class KakaoListener extends NotificationListenerService {
 
     @Override
     public void onListenerConnected() {
+        INSTANCE = this;
         try { for (StatusBarNotification n : getActiveNotifications()) handle(n); } catch (Exception e) { /* 새 알림부터 받는다 */ }
     }
 
@@ -42,12 +44,19 @@ public class KakaoListener extends NotificationListenerService {
     private void handle(StatusBarNotification sbn) {
         try {
             if (sbn == null) return;
-            String[] app = appOf(sbn.getPackageName());
-            if (app == null || !KakaoStore.appOn(this, app[0])) return;   // 설정에서 끈 메신저는 읽지 않는다
+            String pkg = sbn.getPackageName();
+            String[] app = appOf(pkg);
+            boolean custom = false;
+            if (app == null) {   // 사용자가 직접 추가한 앱인지, 아니면 '알림을 보낸 적 있는 앱' 목록에만 적어 둔다
+                String lb = KakaoStore.customs(this).optString(pkg, "");
+                if (!lb.isEmpty()) { app = new String[]{"c:" + pkg, lb}; custom = true; }
+                else { if (!getPackageName().equals(pkg)) KakaoStore.seenPkg(this, pkg, labelOf(sbn)); return; }
+            }
+            if (!KakaoStore.appOn(this, app[0])) return;   // 설정에서 끈 메신저는 읽지 않는다
             Notification n = sbn.getNotification();
             if (n == null || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
             KakaoStore.Reply reply = findReply(n);
-            if (reply == null) return;   // 답장 버튼이 없는 알림은 대화가 아니다(광고·안내 등)
+            if (reply == null && !custom) return;   // 답장 버튼이 없는 알림은 대화가 아니다(광고·안내 등) — 직접 추가한 앱은 답장 없이도 받는다
             Bundle x = n.extras;
             String title = str(x, Notification.EXTRA_TITLE), text = str(x, Notification.EXTRA_TEXT);
             if (title.isEmpty() || text.isEmpty()) return;
@@ -71,7 +80,7 @@ public class KakaoListener extends NotificationListenerService {
             String label = app[1];
             if (sbn.getUser() != null && sbn.getUser().hashCode() != 0) { id = id + "@" + sbn.getUser().hashCode(); label = label + " · 듀얼"; }   // 듀얼 메신저 구분
             if (!"kakao".equals(app[0])) id = app[0] + ":" + id;
-            KakaoStore.reply(id, reply);
+            if (reply != null) KakaoStore.reply(id, reply);
             KakaoStore.add(this, id, label, app[0], room, named, group, title, text, n.when > 0 ? n.when : sbn.getPostTime(), dbg.toString());
         } catch (Exception e) { /* 알 수 없는 형식의 알림은 건너뜀 */ }
     }
@@ -98,6 +107,14 @@ public class KakaoListener extends NotificationListenerService {
             }
         } catch (Exception e) { /* 못 찾으면 비워 둔다 */ }
         return "";
+    }
+
+    private String labelOf(StatusBarNotification sbn) {
+        try {
+            Object ai = sbn.getNotification().extras.getParcelable("android.appInfo");
+            if (ai instanceof android.content.pm.ApplicationInfo) { CharSequence cs = getPackageManager().getApplicationLabel((android.content.pm.ApplicationInfo) ai); if (cs != null) return cs.toString(); }
+            return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(sbn.getPackageName(), 0)).toString();
+        } catch (Exception e) { return ""; }
     }
 
     private static String str(Bundle x, String k) {

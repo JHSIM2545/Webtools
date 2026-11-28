@@ -62,6 +62,31 @@ final class KakaoStore {
     static synchronized void setApp(Context c, String key, boolean on) {
         try { JSONObject o = new JSONObject(sp(c).getString("apps", "{}")); o.put(key, on); sp(c).edit().putString("apps", o.toString()).apply(); } catch (Exception e) { /* 그대로 */ }
     }
+    /** 사용자가 직접 추가한 메신저 {패키지: 이름} · 알림을 보낸 적 있는 앱 {패키지: 이름} */
+    static synchronized JSONObject customs(Context c) { try { return new JSONObject(sp(c).getString("customs", "{}")); } catch (Exception e) { return new JSONObject(); } }
+    static synchronized void addCustom(Context c, String pkg, String label) {
+        try { JSONObject o = customs(c); o.put(pkg, label == null || label.isEmpty() ? pkg : label); sp(c).edit().putString("customs", o.toString()).apply(); setApp(c, "c:" + pkg, true); } catch (Exception e) { /* 그대로 */ }
+    }
+    static synchronized JSONObject seenPkgs(Context c) { try { return new JSONObject(sp(c).getString("seenpk", "{}")); } catch (Exception e) { return new JSONObject(); } }
+    static synchronized void seenPkg(Context c, String pkg, String label) {
+        try {
+            JSONObject o = seenPkgs(c); if (o.has(pkg) && !(label != null && !label.isEmpty() && o.optString(pkg).equals(pkg))) return;
+            o.put(pkg, label == null || label.isEmpty() ? pkg : label);
+            while (o.length() > 120) { java.util.Iterator<String> it = o.keys(); if (it.hasNext()) o.remove(it.next()); else break; }
+            sp(c).edit().putString("seenpk", o.toString()).apply();
+        } catch (Exception e) { /* 그대로 */ }
+    }
+    /** 메신저를 목록에서 없앤다: 그 메신저의 방·대화를 지우고 감시를 끈다(직접 추가한 앱이면 추가 목록에서도 뺀다) */
+    static synchronized void removeApp(Context c, String key) {
+        try {
+            JSONObject all = rooms(c); SharedPreferences.Editor ed = sp(c).edit(); java.util.ArrayList<String> del = new java.util.ArrayList<>();
+            for (Iterator<String> it = all.keys(); it.hasNext(); ) { String id = it.next(); String k = all.getJSONObject(id).optString("ak", "kakao"); if (k.equals(key)) del.add(id); }
+            for (String id : del) { all.remove(id); ed.remove("m:" + id); REPLIES.remove(id); }
+            ed.putString("rooms", all.toString());
+            if (key.startsWith("c:")) { JSONObject cu = customs(c); cu.remove(key.substring(2)); ed.putString("customs", cu.toString()); }
+            ed.apply(); setApp(c, key, false);
+        } catch (Exception e) { /* 그대로 */ }
+    }
     static synchronized String apps(Context c) { return sp(c).getString("apps", "{}"); }
     static synchronized void setKeep(Context c, int days) { int d = Math.max(1, Math.min(30, days)); sp(c).edit().putInt("keepDays", d).apply(); KEEP_MS = d * 24L * 3600 * 1000; }
     static synchronized int keep(Context c) { int d = sp(c).getInt("keepDays", 3); KEEP_MS = d * 24L * 3600 * 1000; return d; }

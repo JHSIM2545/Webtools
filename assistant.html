@@ -238,6 +238,7 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 .sm-m{--mc:#888;margin-top:10px;padding:2px 12px 4px;border:1px solid color-mix(in srgb,var(--mc) 50%,transparent);border-left:4px solid var(--mc);border-radius:12px;background:color-mix(in srgb,var(--mc) 8%,var(--panel))}
 .sm-mh{display:flex;align-items:center;gap:8px;padding:10px 0 4px}.sm-mh>i{width:9px;height:9px;border-radius:50%;background:var(--mc)}.sm-mh b{flex:1;font-size:15px}
 .sm-s{padding:6px 10px;font-size:12.5px}
+.sm-app{display:block;width:100%;text-align:left;margin-top:8px;padding:11px 13px}.sm-app b{display:block;font-size:15px}.sm-app small{display:block;color:var(--sub);font-size:11.5px;margin-top:2px;word-break:break-all}.sm-mh .sm-s{margin-right:4px;color:var(--danger)}
 .sm-pv{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:var(--bg);margin-top:10px}
 .sm-sw{display:flex;gap:8px;flex-wrap:wrap}.sm-sw button{width:30px;height:30px;padding:0;border-radius:50%;border:2px solid var(--line)}
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:50;display:none;max-width:90%;text-align:center}
@@ -3672,7 +3673,8 @@ async function kkHandle(it) {
 }
 const KK_APPS = { kakao: ['카카오톡', '#fee500'], sms: ['문자(SMS)', '#4f9dff'], line: ['라인', '#06c755'], telegram: ['텔레그램', '#29b6f6'], whatsapp: ['왓츠앱', '#25a18e'], messenger: ['페이스북 메신저', '#a66bff'], wechat: ['위챗', '#7bd339'], discord: ['디스코드', '#7b8cff'], slack: ['슬랙', '#e8a33d'] };
 function kkCfg() { try { return JSON.parse(ls.get('SIMAS_KKCFG', '{}')) || {}; } catch (e) { return {}; } }
-function kkApp(r) { const k = r.ak || 'kakao', d = KK_APPS[k] || ['기타', '#9aa4b2'], c = kkCfg(); return { n: r.app || d[0], c: (c.colors && c.colors[k]) || d[1] }; }
+const kkHue = k => { let h = 0; for (const ch of String(k)) h = (h * 31 + ch.charCodeAt(0)) % 360; return 'hsl(' + h + ',62%,58%)'; };
+function kkApp(r) { const k = r.ak || 'kakao', d = KK_APPS[k] || [r.app || '기타', kkHue(k)], c = kkCfg(); return { n: r.app || d[0], c: (c.colors && c.colors[k]) || d[1] }; }
 function kkWhen(t) { const d = new Date(t), n = new Date(); return (d.toDateString() === n.toDateString() ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + hmm(t); }
 function renderKakao() {
   const el = $('pKakao'), B = kkB();
@@ -3905,23 +3907,52 @@ function setAlarm() {
 }
 
 const MSGR = [['kakao', '카카오톡'], ['sms', '문자(SMS)'], ['line', '라인'], ['telegram', '텔레그램'], ['whatsapp', '왓츠앱'], ['messenger', '페이스북 메신저'], ['wechat', '위챗'], ['discord', '디스코드'], ['slack', '슬랙']];
+function kkList() {   // 설정에 보일 메신저: 기본 메신저(지운 것 제외) + 직접 추가한 앱
+  const cfg = kkCfg(), hid = cfg.hidden || [], B = kkB(); let cu = []; try { cu = B && B.customs ? JSON.parse(B.customs()) : []; } catch (e) {}
+  return MSGR.filter(m => !hid.includes(m[0])).map(m => ({ k: m[0], n: m[1], c: KK_APPS[m[0]][1] })).concat(cu.map(x => ({ k: 'c:' + x.pkg, n: x.label, c: kkHue('c:' + x.pkg), custom: true })));
+}
 function setMsgr() {
   const B = kkB(), cfg = kkCfg(); let on = {}; try { on = B && B.apps ? JSON.parse(B.apps()) : {}; } catch (e) {}
-  const rows = MSGR.map(([k, n]) => {
-    const col = (cfg.colors && cfg.colors[k]) || KK_APPS[k][1], q = ((cfg.quick || {})[k] || []).join(' / ');
-    return '<div class="sm-m" style="--mc:' + col + '"><div class="sm-mh"><i></i><b>' + n + '</b><label class="sw"><input type="checkbox" data-mon="' + k + '"' + (on[k] === false ? '' : ' checked') + '><i></i></label></div>' +
-      '<div class="sm-r"><div class="tx"><small>카드 색상</small></div><input type="color" data-col="' + k + '" value="' + col + '"><button data-colr="' + k + '" class="sm-s">기본색</button></div>' +
-      '<div class="sm-r" style="align-items:flex-start"><div class="tx"><small>빠른 답장 문구 (／ 로 구분, 답장할 때 버튼으로 떠요)</small><input type="text" data-q="' + k + '" value="' + esc(q) + '" placeholder="예: 지금 통화 어려워요 / 확인하고 연락드릴게요" maxlength="200"></div></div></div>';
+  const rows = kkList().map(({ k, n, c: dc }) => {
+    const col = (cfg.colors && cfg.colors[k]) || dc, q = ((cfg.quick || {})[k] || []).join(' / ');
+    return '<div class="sm-m" style="--mc:' + col + '"><div class="sm-mh"><i></i><b>' + esc(n) + '</b><button class="sm-s" data-del="' + esc(k) + '" aria-label="목록에서 삭제">삭제</button><label class="sw"><input type="checkbox" data-mon="' + esc(k) + '"' + (on[k] === false ? '' : ' checked') + '><i></i></label></div>' +
+      '<div class="sm-r"><div class="tx"><small>카드 색상</small></div><input type="color" data-col="' + esc(k) + '" value="' + (/^#[0-9a-f]{6}$/i.test(col) ? col : '#888888') + '"><button data-colr="' + esc(k) + '" class="sm-s">기본색</button></div>' +
+      '<div class="sm-r" style="align-items:flex-start"><div class="tx"><small>빠른 답장 문구 (／ 로 구분, 답장할 때 버튼으로 떠요)</small><input type="text" data-q="' + esc(k) + '" value="' + esc(q) + '" placeholder="예: 지금 통화 어려워요 / 확인하고 연락드릴게요" maxlength="200"></div></div></div>';
   }).join('');
   const bd = smOpen('💬 메신저설정', (B ? '' : '<div class="sm-note">SIM Tools 안드로이드 앱에서만 감시를 켜고 끌 수 있어요 (색상·빠른 답장은 저장돼요)</div>') +
     '<div class="sm-sec">저장 기간</div>' + smSel('m_keep', '켠 방의 대화 보관', [[1, '1일'], [3, '3일'], [7, '7일'], [14, '14일']], B && B.keepDays ? B.keepDays() : 3) +
-    '<div class="sm-sec">메신저별 설정 (끄면 그 메신저 알림은 읽지 않아요)</div>' + rows);
+    '<div class="sm-sec">메신저별 설정 (끄면 그 메신저 알림은 읽지 않아요)</div>' + (rows || '<div class="sm-note">등록된 메신저가 없어요. 아래에서 추가하세요</div>') +
+    '<div style="margin-top:12px"><button id="m_add" style="width:100%;padding:11px">＋ 메신저 추가</button></div>');
   const save = f => { const c = kkCfg(); f(c); ls.set('SIMAS_KKCFG', JSON.stringify(c)); };
   smBind(bd, 'm_keep', e => { try { B.setKeepDays(+e.value); } catch (x) {} });
   bd.querySelectorAll('[data-mon]').forEach(c => c.onchange = () => { try { B.setApp(c.dataset.mon, c.checked); } catch (x) {} setTimeout(renderKakao, 100); });
   bd.querySelectorAll('[data-col]').forEach(c => c.oninput = () => { save(o => { (o.colors = o.colors || {})[c.dataset.col] = c.value; }); c.closest('.sm-m').style.setProperty('--mc', c.value); renderKakao(); });
-  bd.querySelectorAll('[data-colr]').forEach(b => b.onclick = () => { const k = b.dataset.colr; save(o => { if (o.colors) delete o.colors[k]; }); const c = bd.querySelector('[data-col="' + k + '"]'); c.value = KK_APPS[k][1]; c.closest('.sm-m').style.setProperty('--mc', KK_APPS[k][1]); renderKakao(); });
+  bd.querySelectorAll('[data-colr]').forEach(b => b.onclick = () => { const k = b.dataset.colr; save(o => { if (o.colors) delete o.colors[k]; }); setMsgr(); renderKakao(); });
   bd.querySelectorAll('[data-q]').forEach(i => i.onchange = () => save(o => { (o.quick = o.quick || {})[i.dataset.q] = i.value.split(/[\/／\n]/).map(x => x.trim()).filter(Boolean).slice(0, 6); }));
+  bd.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    const k = b.dataset.del, nm = (kkList().find(x => x.k === k) || {}).n || '이 메신저';
+    if (!confirm('"' + nm + '"을(를) 목록에서 지울까요?\n저장된 대화와 방도 함께 지워지고, 알림은 더 읽지 않아요.')) return;
+    try { B && B.removeApp && B.removeApp(k); } catch (x) {}
+    save(o => { if (!k.startsWith('c:')) { o.hidden = (o.hidden || []).filter(z => z !== k).concat(k); } if (o.colors) delete o.colors[k]; if (o.quick) delete o.quick[k]; });
+    setMsgr(); renderKakao();
+  });
+  bd.querySelector('#m_add').onclick = msgrPick;
+}
+function msgrPick() {   // 알림이 등록된(알림을 보낸 적 있는) 설치 앱 중에서 고르기
+  const B = kkB(); let cands = []; try { cands = B && B.candidates ? JSON.parse(B.candidates()) : []; } catch (e) {}
+  const hid = kkCfg().hidden || [];
+  const list = cands.filter(x => !x.key || hid.includes(x.key));   // 이미 목록에 있는 기본 메신저는 뺀다
+  const bd = smOpen('＋ 메신저 추가', '<div class="sm-note">알림을 보낸 적 있는 앱 목록이에요. 이 목록에 없으면 그 앱에서 알림이 한 번 오게 한 뒤 다시 열어 보세요.</div>' +
+    (B ? '' : '<div class="sm-note">SIM Tools 안드로이드 앱에서만 추가할 수 있어요</div>') +
+    (list.length ? list.map((x, i) => '<button class="sm-app" data-i="' + i + '"><b>' + esc(x.label) + '</b><small>' + esc(x.pkg) + '</small></button>').join('') : '<div class="empty" style="padding:22px 4px">추가할 수 있는 앱이 아직 없어요</div>') +
+    '<div style="margin-top:10px"><button id="p_back" style="width:100%;padding:10px">‹ 메신저설정으로</button></div>');
+  bd.querySelectorAll('.sm-app').forEach(b => b.onclick = () => {
+    const x = list[+b.dataset.i];
+    if (x.key) { const c = kkCfg(); c.hidden = (c.hidden || []).filter(z => z !== x.key); ls.set('SIMAS_KKCFG', JSON.stringify(c)); try { B.setApp(x.key, true); } catch (e) {} }
+    else { try { B.addCustom(x.pkg, x.label); } catch (e) {} }
+    toast(x.label + ' 추가했어요'); setMsgr(); renderKakao();
+  });
+  bd.querySelector('#p_back').onclick = setMsgr;
 }
 
 const UI_DEF = { me: '#fee500', bot: '#2a3145', fs: 15.5, ff: '' };

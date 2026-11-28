@@ -47,6 +47,33 @@ final class KakaoExtra {
         @JavascriptInterface public void rename(String id, String name) { KakaoStore.rename(a, id, name); }
         @JavascriptInterface public void markRead(String id, String upTo) { try { KakaoStore.markRead(a, id, Long.parseLong(upTo)); } catch (Exception e) { /* 무시 */ } }
         @JavascriptInterface public String send(String id, String text) { return KakaoStore.send(a, id, text); }
+        /** 직접 추가한 메신저 [{pkg,label}] */
+        @JavascriptInterface public String customs() {
+            org.json.JSONArray out = new org.json.JSONArray();
+            try { org.json.JSONObject o = KakaoStore.customs(a); for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) { String k = it.next(); out.put(new org.json.JSONObject().put("pkg", k).put("label", o.optString(k))); } } catch (Exception ex) { /* 빈 목록 */ }
+            return out.toString();
+        }
+        /** 알림을 보낸 적 있는(또는 지금 알림이 떠 있는) 앱 [{pkg,label,key}] — 이미 추가한 앱·시스템 앱은 뺀다. key 는 기본 메신저면 그 이름 */
+        @JavascriptInterface public String candidates() {
+            org.json.JSONArray out = new org.json.JSONArray();
+            try {
+                org.json.JSONObject seen = new org.json.JSONObject(KakaoStore.seenPkgs(a).toString()), cu = KakaoStore.customs(a);
+                try { KakaoListener l = KakaoListener.INSTANCE; if (l != null) for (android.service.notification.StatusBarNotification n : l.getActiveNotifications()) { String p = n.getPackageName(); if (!seen.has(p)) seen.put(p, p); } } catch (Exception ex) { /* 현재 알림은 건너뜀 */ }
+                java.util.ArrayList<String> ks = new java.util.ArrayList<>(); for (java.util.Iterator<String> it = seen.keys(); it.hasNext(); ) ks.add(it.next());
+                java.util.Collections.sort(ks);
+                android.content.pm.PackageManager pm = a.getPackageManager();
+                for (String p : ks) {
+                    if (p.equals(a.getPackageName()) || p.equals("android") || p.startsWith("com.android.systemui") || cu.has(p)) continue;
+                    String lb = seen.optString(p, p);
+                    try { lb = pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString(); } catch (Exception ex) { /* 저장된 이름 사용 */ }
+                    String[] b = KakaoListener.appOf(p);
+                    out.put(new org.json.JSONObject().put("pkg", p).put("label", lb).put("key", b == null ? "" : b[0]));
+                }
+            } catch (Exception ex) { /* 빈 목록 */ }
+            return out.toString();
+        }
+        @JavascriptInterface public void addCustom(String pkg, String label) { KakaoStore.addCustom(a, pkg, label); }
+        @JavascriptInterface public void removeApp(String key) { KakaoStore.removeApp(a, key); }
         @JavascriptInterface public String apps() { return KakaoStore.apps(a); }
         @JavascriptInterface public void setApp(String key, boolean on) { KakaoStore.setApp(a, key, on); }
         @JavascriptInterface public int keepDays() { return KakaoStore.keep(a); }

@@ -87,6 +87,10 @@ final class KakaoStore {
             ed.apply(); setApp(c, key, false);
         } catch (Exception e) { /* 그대로 */ }
     }
+    /** 메신저별 '새 방은 자동으로 대화 저장' (기본 꺼짐) */
+    static synchronized boolean auto(Context c, String key) { try { return new JSONObject(sp(c).getString("auto", "{}")).optBoolean(key, false); } catch (Exception e) { return false; } }
+    static synchronized void setAuto(Context c, String key, boolean on) { try { JSONObject o = new JSONObject(sp(c).getString("auto", "{}")); o.put(key, on); sp(c).edit().putString("auto", o.toString()).apply(); } catch (Exception e) { /* 그대로 */ } }
+    static synchronized String autos(Context c) { return sp(c).getString("auto", "{}"); }
     static synchronized String apps(Context c) { return sp(c).getString("apps", "{}"); }
     static synchronized void setKeep(Context c, int days) { int d = Math.max(1, Math.min(30, days)); sp(c).edit().putInt("keepDays", d).apply(); KEEP_MS = d * 24L * 3600 * 1000; }
     static synchronized int keep(Context c) { int d = sp(c).getInt("keepDays", 3); KEEP_MS = d * 24L * 3600 * 1000; return d; }
@@ -95,7 +99,7 @@ final class KakaoStore {
         try {
             keep(c);
             JSONObject all = rooms(c), r = all.optJSONObject(id);
-            if (r == null) r = new JSONObject().put("on", false).put("read", 0);
+            if (r == null) r = new JSONObject().put("on", auto(c, appKey)).put("read", 0);   // 새 방: 그 메신저가 자동 저장이면 처음부터 켬
             // 방 이름이 담긴 알림으로 한 번 알아낸 이름은, 이름 칸이 없는 알림(보낸 사람 이름만 있는 것)으로 덮어쓰지 않는다
             if (!r.optBoolean("alias") && (named || !r.optBoolean("named"))) r.put("name", name).put("group", group).put("named", named);
             r.put("app", appLabel).put("ak", appKey).put("pk", pkg).put("dbg", dbg).put("last", Math.max(at, r.optLong("last"))).put("ls", sender);

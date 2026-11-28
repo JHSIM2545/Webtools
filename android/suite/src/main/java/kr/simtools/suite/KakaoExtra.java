@@ -84,6 +84,8 @@ final class KakaoExtra {
                 return "data:image/png;base64," + android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP);
             } catch (Throwable t) { return ""; }
         }
+        @JavascriptInterface public String autos() { return KakaoStore.autos(a); }
+        @JavascriptInterface public void setAuto(String key, boolean on) { KakaoStore.setAuto(a, key, on); }
         @JavascriptInterface public String apps() { return KakaoStore.apps(a); }
         @JavascriptInterface public void setApp(String key, boolean on) { KakaoStore.setApp(a, key, on); }
         @JavascriptInterface public int keepDays() { return KakaoStore.keep(a); }

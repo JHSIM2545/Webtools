@@ -3701,7 +3701,7 @@ function renderKakao() {
           + '<div class="kx-m">' + (kkMsgs(r.id).slice(-30).map(m => '<div class="kx-i"><b>' + esc(m.s) + '</b> ' + esc(m.t) + ' <em>' + esc(hmm(m.at)) + '</em></div>').join('') || '<div class="kx-i" style="color:var(--sub)">저장된 대화가 아직 없어요</div>') + '</div>'
           + (q.length ? '<div class="kx-q">' + q.map((t, i) => '<button data-kk="qr" data-id="' + id + '" data-i="' + i + '">' + esc(t) + '</button>').join('') + '</div>' : '')
           + '<div class="kx-s"><input type="text" id="kxin' + id + '" data-kxin="' + id + '" placeholder="답장 입력" autocomplete="off" enterkeyhint="send"><button data-kk="send" data-id="' + id + '" class="primary">보내기</button></div></div>' : '')
-        + '</div><div style="display:flex;flex-direction:column;align-items:center;gap:3px;flex:none"><label class="sw"><input type="checkbox" data-kkon="' + id + '"' + (r.on ? ' checked' : '') + '><i></i></label><small style="font-size:10.5px;color:var(--sub);white-space:nowrap">' + (r.on ? '저장 중' : '저장 안 함') + '</small></div></div>'; }).join('')
+        + '</div><div style="display:flex;flex-direction:column;align-items:center;gap:3px;flex:none"><label class="sw"><input type="checkbox" data-kkon="' + id + '"' + (r.on ? ' checked' : '') + '><i></i></label><small style="font-size:10.5px;color:var(--sub);white-space:nowrap">' + (r.on ? '대화 저장' : '저장 안 함') + '</small></div></div>'; }).join('')
       : '<div class="empty">아직 받은 메시지 알림이 없어요</div>')
     + (a.length ? '<div style="text-align:center;margin:6px 0 14px"><button data-kk="clear" style="font-size:12.5px;color:var(--sub)">저장한 메시지 모두 지우기</button></div>' : '');
 }
@@ -3946,10 +3946,11 @@ function kkList() {   // 설정에 보일 메신저: 기본 메신저(지운 것
   return MSGR.filter(m => !hid.includes(m[0])).map(m => ({ k: m[0], n: m[1], c: KK_APPS[m[0]][1] })).concat(cu.map(x => ({ k: 'c:' + x.pkg, n: x.label, c: kkHue('c:' + x.pkg), custom: true })));
 }
 function setMsgr() {
-  const B = kkB(), cfg = kkCfg(); let on = {}; try { on = B && B.apps ? JSON.parse(B.apps()) : {}; } catch (e) {}
+  const B = kkB(), cfg = kkCfg(); let on = {}, au = {}; try { on = B && B.apps ? JSON.parse(B.apps()) : {}; au = B && B.autos ? JSON.parse(B.autos()) : {}; } catch (e) {}
   const rows = kkList().map(({ k, n, c: dc }) => {
     const col = (cfg.colors && cfg.colors[k]) || dc, q = ((cfg.quick || {})[k] || []).join(' / ');
     return '<div class="sm-m" style="--mc:' + col + '"><div class="sm-mh">' + (kkIconPkg(k.startsWith('c:') ? k.slice(2) : KK_PK[k]) ? '<img class="mi" src="' + kkIconPkg(k.startsWith('c:') ? k.slice(2) : KK_PK[k]) + '" alt="">' : '<i></i>') + '<b>' + esc(n) + '</b><button class="sm-s" data-rmapp="' + esc(k) + '" aria-label="목록에서 삭제">삭제</button><label class="sw"><input type="checkbox" data-mon="' + esc(k) + '"' + (on[k] === false ? '' : ' checked') + '><i></i></label></div>' +
+      '<div class="sm-r"><div class="tx"><b style="font-size:14px">새 방은 자동으로 대화 저장</b><small>켜 두면 새로 생기는 방의 카드 스위치가 처음부터 켜져요</small></div><label class="sw"><input type="checkbox" data-auto="' + esc(k) + '"' + (au[k] ? ' checked' : '') + '><i></i></label></div>' +
       '<div class="sm-r"><div class="tx"><small>카드 색상</small></div><input type="color" data-col="' + esc(k) + '" value="' + (/^#[0-9a-f]{6}$/i.test(col) ? col : '#888888') + '"><button data-colr="' + esc(k) + '" class="sm-s">기본색</button></div>' +
       '<div class="sm-r" style="align-items:flex-start"><div class="tx"><small>빠른 답장 문구 (／ 로 구분, 답장할 때 버튼으로 떠요)</small><input type="text" data-q="' + esc(k) + '" value="' + esc(q) + '" placeholder="예: 지금 통화 어려워요 / 확인하고 연락드릴게요" maxlength="200"></div></div></div>';
   }).join('');
@@ -3960,6 +3961,7 @@ function setMsgr() {
   const save = f => { const c = kkCfg(); f(c); ls.set('SIMAS_KKCFG', JSON.stringify(c)); };
   smBind(bd, 'm_keep', e => { try { B.setKeepDays(+e.value); } catch (x) {} });
   bd.querySelectorAll('[data-mon]').forEach(c => c.onchange = () => { try { B.setApp(c.dataset.mon, c.checked); } catch (x) {} setTimeout(renderKakao, 100); });
+  bd.querySelectorAll('[data-auto]').forEach(c => c.onchange = () => { try { B.setAuto(c.dataset.auto, c.checked); } catch (x) {} });
   bd.querySelectorAll('[data-col]').forEach(c => c.oninput = () => { save(o => { (o.colors = o.colors || {})[c.dataset.col] = c.value; }); c.closest('.sm-m').style.setProperty('--mc', c.value); renderKakao(); });
   bd.querySelectorAll('[data-colr]').forEach(b => b.onclick = () => { const k = b.dataset.colr; save(o => { if (o.colors) delete o.colors[k]; }); setMsgr(); renderKakao(); });
   bd.querySelectorAll('[data-q]').forEach(i => i.onchange = () => save(o => { (o.quick = o.quick || {})[i.dataset.q] = i.value.split(/[\/／\n]/).map(x => x.trim()).filter(Boolean).slice(0, 6); }));

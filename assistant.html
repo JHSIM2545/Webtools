@@ -1642,7 +1642,7 @@ async function aicallStart(name, to, purpose, rel) {
   try {
     sys('AI 전화를 거는 중…');
     const r = await acallApi({ action: 'call', to, purpose, ownerName: OWNER_NAME(), relation: rel === 'contact' ? 'contact' : 'business', timeLimit: 300 });
-    rid0 = r.requestId || r.request_id; if (!rid0) throw new Error('접수 번호를 받지 못했어요');
+    rid0 = r.requestId || r.request_id; if (!rid0) throw new Error('접수 번호를 받지 못했어요'); callRemember({ rid: rid0, name, purpose, at: Date.now() });
   } catch (e) { return bot(aicallErr(e)); }
   bot('전화를 걸었어요. 통화가 끝나면 결과를 알려 드릴게요.', { html: '<b>📞 ' + esc(name) + '님께 발신 중</b><span class="sub">연결되면 AI가 용건을 전해요. 이 화면을 닫아도 돼요.</span>', btns: [{ label: '⛔ 중단', fn: async () => { try { await acallApi({ action: 'cancel', requestId: rid0 }); bot('통화를 중단했어요.'); } catch (e) { bot('중단하지 못했어요. ' + (e.message || '')); } } }] });
   const t0 = Date.now(); let st = null, tries = 0; const cp = callPanel(name); callPanelLive(cp, null, t0);
@@ -1655,10 +1655,41 @@ async function aicallStart(name, to, purpose, rel) {
   let ex = null;
   if (!st.summary && st.analysisStatus !== 'READY') for (let i = 0; i < 8 && !(ex && ex.summary); i++) { await sleep(3000); try { ex = await acallApi({ action: 'status', requestId: rid0 }); } catch (e) { break; } if (ex.analysisStatus === 'READY' || ex.analysisStatus === 'FAILED') break; }
   const f = Object.assign({}, st, ex || {}); if (!(ex && ex.events) && st.events) f.events = st.events; callPanelDone(cp, f);
-  const answered = !!(f.answeredAt), sum = f.summary ? (typeof f.summary === 'string' ? f.summary : JSON.stringify(f.summary)) : '';
+  callRemember({ rid: rid0, name, purpose, at: Date.now() });
+  const r = callResult(name, purpose, f); bot(r.say, { html: r.html });
+}
+/* 통화 결과 카드: 방금 끝난 통화와 "통화내역은?" 모두 같은 모양으로 보여 준다 */
+const callRemember = o => { try { localStorage.setItem('simas_lastcall', JSON.stringify(o)); } catch (e) {} };
+const callLast = () => { try { return JSON.parse(localStorage.getItem('simas_lastcall') || 'null'); } catch (e) { return null; } };
+const CALL_END = { AGENT_ENDED: 'AI가 용건을 마치고 통화를 끝냈어요', CUSTOMER_ENDED: '상대가 전화를 끊었어요', CALLER_ENDED: '상대가 전화를 끊었어요', MAX_DURATION: '최대 통화 시간이 되어 끝났어요', NO_ANSWER: '상대가 받지 않았어요', BUSY: '상대가 통화 중이었어요', REJECTED: '상대가 거절했어요', FAILED: '연결에 실패했어요', CANCELED: '내가 중단했어요', CANCELLED: '내가 중단했어요' };
+function callResult(name, purpose, f) {
+  const answered = !!(f.answeredAt || (f.events || []).some(e => e.t === 'call.answered')), tr = f.transcript || [];
+  const sum = f.summary ? (typeof f.summary === 'string' ? f.summary : JSON.stringify(f.summary)) : '';
+  const why = CALL_END[String(f.endReason || '').toUpperCase()] || f.endReason || '';
   const head = answered ? '📞 ' + name + '님과 통화했어요' : '📵 ' + name + '님이 전화를 받지 않았어요';
-  const sub = [f.duration ? Math.round(f.duration) + '초' : '', f.endReason || ''].filter(Boolean).join(' · ');
-  bot(answered ? (sum ? name + '님과 통화를 마쳤어요. ' + sum : name + '님과 통화를 마쳤어요. 요약은 아직 없어요.') : name + '님이 전화를 받지 않았어요.', { html: '<b>' + esc(head) + '</b>' + (sum ? '<div style="margin-top:6px;line-height:1.5">' + esc(sum) + '</div>' : (answered ? '<span class="sub">요약은 녹음·전사 설정이 켜져 있어야 받을 수 있어요</span>' : '')) + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + callTrHtml(f.transcript) });
+  if (!f.duration && f.answeredAt && f.endedAt) { const d0 = (Date.parse(f.endedAt) - Date.parse(f.answeredAt)) / 1000; if (d0 > 0) f = Object.assign({}, f, { duration: d0 }); }
+  const dur = f.duration ? (f.duration >= 60 ? Math.floor(f.duration / 60) + '분 ' : '') + Math.round(f.duration % 60) + '초' : '';
+  const note = !answered ? '' : sum ? '' : tr.length ? '' : f.recordingEnabled === false ? '이 통화는 녹음·받아쓰기가 꺼진 상태라 대화 내용이 남지 않았어요. 지금부터 걸리는 통화는 설정에 따라 기록돼요(KAT 콘솔 설정 › 개인정보·녹음).' : '대화 내용·요약은 아직 준비되지 않았어요. 잠시 뒤 "통화내역은?"이라고 다시 물어보세요.';
+  const html = '<b>' + esc(head) + '</b>' + (purpose ? '<div style="margin-top:6px"><b>용건</b> ' + esc(purpose) + '</div>' : '') +
+    (dur || why ? '<div style="margin-top:4px"><b>결과</b> ' + esc([dur, why].filter(Boolean).join(' · ')) + '</div>' : '') +
+    (sum ? '<div style="margin-top:6px;line-height:1.5"><b>요약</b> ' + esc(sum) + '</div>' : '') +
+    (note ? '<span class="sub">' + esc(note) + '</span>' : '') +
+    ((f.events || []).filter(e => CALL_EV[e.t]).length ? '<div style="margin-top:8px;font-size:11.5px;opacity:.85">' + callEvHtml(f.events) + '</div>' : '') + callTrHtml(tr);
+  const say = answered ? name + '님과 ' + (dur ? dur + ' 동안 ' : '') + '통화했어요. ' + (why ? why + '. ' : '') + (sum || note) : name + '님이 전화를 받지 않았어요.';
+  return { html, say: say.trim() };
+}
+async function aicallLast() {
+  if (!gKey()) return bot('통화 내역을 보려면 등록된 전화번호가 필요해요. ✨에서 먼저 입력해 주세요.', { btns: [{ label: '📱 전화번호 등록', primary: true, fn: openAi }] });
+  let l = callLast();
+  if (!l || !l.rid) {   // 이 기기에 기록이 없으면(업데이트 전에 건 통화 등) 서버에 남은 마지막 발신을 찾는다
+    sys('통화 내역을 찾는 중…');
+    try { const x = await acallApi({ action: 'last' }); if (x && x.requestId) { const no = String(x.to || ''); let nm = no ? '…' + no.slice(-4) + ' 번호' : '상대'; try { await loadContacts(); const c = contacts.find(c => [c.mobile, c.tel].some(v => String(v || '').replace(/\D/g, '') === no)); if (c) nm = c.name || c.company || nm; } catch (e) {} l = { rid: x.requestId, name: nm, purpose: x.purpose || '', at: Date.parse(x.at) || Date.now() }; callRemember(l); } } catch (e) { return bot('통화 내역을 찾지 못했어요. ' + (e.message || '')); }
+  }
+  if (!l || !l.rid) return bot('아직 AI가 대신 건 통화 기록이 없어요. "OO에게 전화해서 …라고 해 줘"로 먼저 걸어 보세요.');
+  sys('통화 내역을 불러오는 중…'); let f;
+  try { f = await acallApi({ action: 'status', requestId: l.rid }); } catch (e) { return bot('통화 내역을 불러오지 못했어요. ' + (e.message || '')); }
+  const r = callResult(l.name || '상대', l.purpose || '', f);
+  bot(r.say, { html: r.html + '<span class="sub">' + esc(new Date(l.at || Date.now()).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + ' 통화</span>', btns: [{ label: '🔄 다시 불러오기', fn: aicallLast }] });
 }
 async function navFlow(sl) {
   if (sl.dest && !sl.noAlias) {   // 기억한 장소(집·사무실·어머니댁…)면 저장된 주소로 바로
@@ -2573,6 +2604,7 @@ function memIntent(text) {
   const t = String(text).trim();
   { const ti = tripIntent(t); if (ti) return ti; }
   { const ac = aicallIntent(t); if (ac) return ac; }
+  if (/^(방금|아까|마지막|최근|지난)?\s*(AI\s*)?(통화|전화)\s*(내역|결과|내용|기록|요약)/.test(t) || /^(방금|아까)\s*(건)?\s*(전화|통화).{0,6}(어떻게|결과|뭐)/.test(t)) return { k: 'aicalllast' };
   if (/^(AI\s*전화|AI\s*발신|전화\s*대행)\s*(연결\s*)?(점검|확인|상태|테스트)/i.test(t)) return { k: 'aicheck' };
   { const di = dailyIntent(t); if (di) return di; }
   { const bi = briefIntent(t); if (bi) return bi; }
@@ -2636,6 +2668,7 @@ async function memHandle(m) {
   if (m.k === 'eta' || m.k === 'arrive' || m.k === 'tripcancel') return tripHandle(m);
   if (m.k === 'aicall') return aicallHandle(m);
   if (m.k === 'aicheck') return aicheckRun();
+  if (m.k === 'aicalllast') return aicallLast();
   if (m.k === 'daily') return dailyShow(m);
   if (m.k === 'recipe') return recipeShow(m);
   if (m.k === 'shop') return shopShow(m);

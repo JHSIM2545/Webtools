@@ -81,7 +81,7 @@ public class KakaoListener extends NotificationListenerService {
             if (sbn.getUser() != null && sbn.getUser().hashCode() != 0) { id = id + "@" + sbn.getUser().hashCode(); label = label + " · 듀얼"; }   // 듀얼 메신저 구분
             if (!"kakao".equals(app[0])) id = app[0] + ":" + id;
             if (reply != null) KakaoStore.reply(id, reply);
-            KakaoStore.add(this, id, label, app[0], room, named, group, title, text, n.when > 0 ? n.when : sbn.getPostTime(), dbg.toString());
+            KakaoStore.add(this, id, label, app[0], pkg, room, named, group, title, text, n.when > 0 ? n.when : sbn.getPostTime(), dbg.toString());
         } catch (Exception e) { /* 알 수 없는 형식의 알림은 건너뜀 */ }
     }
 

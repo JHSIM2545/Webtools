@@ -74,6 +74,16 @@ final class KakaoExtra {
         }
         @JavascriptInterface public void addCustom(String pkg, String label) { KakaoStore.addCustom(a, pkg, label); }
         @JavascriptInterface public void removeApp(String key) { KakaoStore.removeApp(a, key); }
+        /** 앱 아이콘(48px PNG) 을 data URL 로. 못 찾으면 빈 문자열 */
+        @JavascriptInterface public String icon(String pkg) {
+            try {
+                android.graphics.drawable.Drawable d = a.getPackageManager().getApplicationIcon(pkg);
+                int n = 72; android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888);
+                android.graphics.Canvas cv = new android.graphics.Canvas(bm); d.setBounds(0, 0, n, n); d.draw(cv);
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(); bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bo);
+                return "data:image/png;base64," + android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP);
+            } catch (Throwable t) { return ""; }
+        }
         @JavascriptInterface public String apps() { return KakaoStore.apps(a); }
         @JavascriptInterface public void setApp(String key, boolean on) { KakaoStore.setApp(a, key, on); }
         @JavascriptInterface public int keepDays() { return KakaoStore.keep(a); }

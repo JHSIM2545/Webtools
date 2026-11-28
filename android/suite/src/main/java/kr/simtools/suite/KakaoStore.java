@@ -91,14 +91,14 @@ final class KakaoStore {
     static synchronized void setKeep(Context c, int days) { int d = Math.max(1, Math.min(30, days)); sp(c).edit().putInt("keepDays", d).apply(); KEEP_MS = d * 24L * 3600 * 1000; }
     static synchronized int keep(Context c) { int d = sp(c).getInt("keepDays", 3); KEEP_MS = d * 24L * 3600 * 1000; return d; }
 
-    static synchronized void add(Context c, String id, String appLabel, String appKey, String name, boolean named, boolean group, String sender, String text, long at, String dbg) {
+    static synchronized void add(Context c, String id, String appLabel, String appKey, String pkg, String name, boolean named, boolean group, String sender, String text, long at, String dbg) {
         try {
             keep(c);
             JSONObject all = rooms(c), r = all.optJSONObject(id);
             if (r == null) r = new JSONObject().put("on", false).put("read", 0);
             // 방 이름이 담긴 알림으로 한 번 알아낸 이름은, 이름 칸이 없는 알림(보낸 사람 이름만 있는 것)으로 덮어쓰지 않는다
             if (!r.optBoolean("alias") && (named || !r.optBoolean("named"))) r.put("name", name).put("group", group).put("named", named);
-            r.put("app", appLabel).put("ak", appKey).put("dbg", dbg).put("last", Math.max(at, r.optLong("last"))).put("ls", sender);
+            r.put("app", appLabel).put("ak", appKey).put("pk", pkg).put("dbg", dbg).put("last", Math.max(at, r.optLong("last"))).put("ls", sender);
             if (!r.optBoolean("on")) {   // 저장하지 않는 방도 새 카톡이 몇 개 왔는지는 센다(내용은 저장하지 않는다). 같은 알림이 다시 올라온 것은 세지 않는다
                 String k = at + "|" + sender + "|" + text.hashCode();
                 if (!k.equals(r.optString("offk"))) r.put("offk", k).put("offn", r.optInt("offn") + 1);

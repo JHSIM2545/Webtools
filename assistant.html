@@ -129,6 +129,14 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 .card.off{opacity:.55}
 .card.mc{border-color:color-mix(in srgb,var(--mc) 45%,transparent);background:color-mix(in srgb,var(--mc) 9%,var(--panel));border-left:4px solid var(--mc)}
 .card.mc .mapp{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:color-mix(in srgb,var(--mc) 80%,#fff);margin-bottom:3px;letter-spacing:.2px}
+.card.mc .mapp .mi{width:1.45em;height:1.45em;border-radius:5px;object-fit:cover;display:block}
+.card.mc.op{cursor:pointer}
+.card.mc .pen{background:none;border:0;padding:0 6px;margin-left:4px;font-size:13px;color:var(--sub);vertical-align:1px}
+.kx{margin-top:10px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--mc) 30%,transparent);cursor:default}
+.kx-h{display:flex;align-items:center;justify-content:space-between;color:var(--sub);font-size:12px;font-weight:700}.kx-h button{padding:5px 12px;font-size:13px}
+.kx-m{max-height:240px;overflow-y:auto;margin-top:6px}.kx-i{font-size:13.5px;line-height:1.5;padding:4px 0;word-break:break-word}.kx-i b{font-weight:700}.kx-i em{font-style:normal;color:var(--sub);font-size:11px}
+.kx-q{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.kx-q button{padding:5px 11px;font-size:13px;border-radius:99px}
+.kx-s{display:flex;gap:8px;margin-top:8px}.kx-s input{flex:1;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;font-size:14.5px}.kx-s button{flex:none;padding:9px 14px}
 .card.mc .mapp i{width:7px;height:7px;border-radius:50%;background:var(--mc);display:block}
 .pill{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--panel2);color:var(--sub);margin-left:6px;vertical-align:1px}
 .pill.on{background:#10304a;color:var(--accent)}
@@ -238,7 +246,8 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 .sm-m{--mc:#888;margin-top:10px;padding:2px 12px 4px;border:1px solid color-mix(in srgb,var(--mc) 50%,transparent);border-left:4px solid var(--mc);border-radius:12px;background:color-mix(in srgb,var(--mc) 8%,var(--panel))}
 .sm-mh{display:flex;align-items:center;gap:8px;padding:10px 0 4px}.sm-mh>i{width:9px;height:9px;border-radius:50%;background:var(--mc)}.sm-mh b{flex:1;font-size:15px}
 .sm-s{padding:6px 10px;font-size:12.5px}
-.sm-app{display:block;width:100%;text-align:left;margin-top:8px;padding:11px 13px}.sm-app b{display:block;font-size:15px}.sm-app small{display:block;color:var(--sub);font-size:11.5px;margin-top:2px;word-break:break-all}.sm-mh .sm-s{margin-right:4px;color:var(--danger)}
+.sm-app{display:flex;align-items:center;gap:11px;width:100%;text-align:left;margin-top:8px;padding:11px 13px}.sm-app b{display:block;font-size:15px}.sm-app small{display:block;color:var(--sub);font-size:11.5px;margin-top:2px;word-break:break-all}.sm-ic{width:34px;height:34px;flex:none}.sm-ic img{width:34px;height:34px;border-radius:8px;display:block}
+.sm-mh .sm-s{margin-right:4px;color:var(--danger)}
 .sm-pv{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:var(--bg);margin-top:10px}
 .sm-sw{display:flex;gap:8px;flex-wrap:wrap}.sm-sw button{width:30px;height:30px;padding:0;border-radius:50%;border:2px solid var(--line)}
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:50;display:none;max-width:90%;text-align:center}
@@ -3682,16 +3691,28 @@ function renderKakao() {
   const ok = B.allowed(), a = kkRooms();
   kkBadge(a);
   el.innerHTML = (ok ? '' : '<div class="banner"><b>알림 접근을 허용해 주세요.</b><br>① 앱 정보 → ⋮ → <b>제한된 설정 허용</b> ② 알림 접근 켜기</div><div class="card"><div class="tx"><b>설정 열기</b></div><button data-kk="info">① 앱 정보</button><button data-kk="access">② 알림 접근</button></div>')
-    + (a.length ? a.map(r => { const off = !r.on, n = kkNew(r), id = esc(r.id), ap = kkApp(r); return '<div class="card mc" style="--mc:' + ap.c + '"><div class="tx"><span class="mapp"><i></i>' + esc(ap.n) + '</span><b>' + esc(r.name) + (n ? '<span class="pill' + (off ? '' : ' on') + '">' + n + '</span>' : '') + '</b><small>' + (r.group ? '👥 단체방' : '👤 1:1') + (r.group && !r.named && r.ls ? ' · 최근 보낸 사람 ' + esc(r.ls) : '') + (r.last ? ' · ' + esc(kkWhen(r.last)) : '') + (r.on ? ' · 저장 ' + (r.count || 0) + '개' : '') + '</small>'
-      + (off && n ? '<div><button data-kk="seen" data-id="' + id + '">확인했어요</button></div>' : '')
-      + (r.on ? '<div><button data-kk="view" data-id="' + id + '">' + (KK.open === r.id ? '접기' : '내용') + '</button> <button data-kk="sum" data-id="' + id + '">요약</button> <button data-kk="reply" data-id="' + id + '">답장</button></div>' : '')
-      + (r.on && KK.open === r.id ? kkMsgs(r.id).slice(-30).map(m => '<small style="display:block;margin-top:6px"><b style="display:inline">' + esc(m.s) + '</b> ' + esc(m.t) + ' (' + esc(hmm(m.at)) + ')</small>').join('') : '')
-      + '<div style="margin-top:6px"><button data-kk="ren" data-id="' + id + '">✏ 이름</button>' + (r.dbg ? ' <button data-kk="dbg" data-id="' + id + '">🔍 정보</button>' : '') + '</div>'
-      + (r.dbg && KK.dbg === r.id ? '<small style="display:block;margin-top:6px;word-break:break-all">' + esc(r.dbg) + '</small>' : '')
-      + '</div><div style="display:flex;flex-direction:column;align-items:center;gap:3px;flex:none"><label class="sw"><input type="checkbox" data-kkon="' + id + '"' + (r.on ? ' checked' : '') + '><i></i></label><small style="font-size:10.5px;color:var(--sub);white-space:nowrap">' + (r.on ? '저장 중' : '저장 안 함') + '</small></div></div>'; }).join('')
+    + (a.length ? a.map(r => { const off = !r.on, n = kkNew(r), id = esc(r.id), ap = kkApp(r), open = r.on && KK.open === r.id, ic = kkIcon(r);
+      const q = ((kkCfg().quick || {})[r.ak || 'kakao'] || []).filter(Boolean).slice(0, 6);
+      return '<div class="card mc' + (r.on ? ' op' : '') + '" data-room="' + id + '" style="--mc:' + ap.c + '"><div class="tx"><span class="mapp">' + (ic ? '<img class="mi" src="' + ic + '" alt="">' : '<i></i>') + esc(ap.n) + '</span>'
+        + '<b>' + esc(r.name) + '<button class="pen" data-kk="ren" data-id="' + id + '" aria-label="방 이름 바꾸기">✏</button>' + (n ? '<span class="pill' + (off ? '' : ' on') + '">' + n + '</span>' : '') + '</b>'
+        + '<small>' + (r.group ? '👥 단체방' : '👤 1:1') + (r.group && !r.named && r.ls ? ' · 최근 보낸 사람 ' + esc(r.ls) : '') + (r.last ? ' · ' + esc(kkWhen(r.last)) : '') + (r.on ? ' · 저장 ' + (r.count || 0) + '개' : '') + '</small>'
+        + (off && n ? '<div><button data-kk="seen" data-id="' + id + '">확인했어요</button></div>' : '')
+        + (open ? '<div class="kx"><div class="kx-h"><span>최근 대화</span><button data-kk="sum" data-id="' + id + '">요약</button></div>'
+          + '<div class="kx-m">' + (kkMsgs(r.id).slice(-30).map(m => '<div class="kx-i"><b>' + esc(m.s) + '</b> ' + esc(m.t) + ' <em>' + esc(hmm(m.at)) + '</em></div>').join('') || '<div class="kx-i" style="color:var(--sub)">저장된 대화가 아직 없어요</div>') + '</div>'
+          + (q.length ? '<div class="kx-q">' + q.map((t, i) => '<button data-kk="qr" data-id="' + id + '" data-i="' + i + '">' + esc(t) + '</button>').join('') + '</div>' : '')
+          + '<div class="kx-s"><input type="text" id="kxin' + id + '" data-kxin="' + id + '" placeholder="답장 입력" autocomplete="off" enterkeyhint="send"><button data-kk="send" data-id="' + id + '" class="primary">보내기</button></div></div>' : '')
+        + '</div><div style="display:flex;flex-direction:column;align-items:center;gap:3px;flex:none"><label class="sw"><input type="checkbox" data-kkon="' + id + '"' + (r.on ? ' checked' : '') + '><i></i></label><small style="font-size:10.5px;color:var(--sub);white-space:nowrap">' + (r.on ? '저장 중' : '저장 안 함') + '</small></div></div>'; }).join('')
       : '<div class="empty">아직 받은 메시지 알림이 없어요</div>')
     + (a.length ? '<div style="text-align:center;margin:6px 0 14px"><button data-kk="clear" style="font-size:12.5px;color:var(--sub)">저장한 메시지 모두 지우기</button></div>' : '');
 }
+const KK_PK = { kakao: 'com.kakao.talk', sms: 'com.samsung.android.messaging', line: 'jp.naver.line.android', telegram: 'org.telegram.messenger', whatsapp: 'com.whatsapp', messenger: 'com.facebook.orca', wechat: 'com.tencent.mm', discord: 'com.discord', slack: 'com.Slack' };
+const kkIcons = {};
+function kkIconPkg(pkg) {
+  if (!pkg) return ''; if (pkg in kkIcons) return kkIcons[pkg];
+  let v = ''; try { v = ls.get('SIMAS_ICON_' + pkg, ''); if (!v && kkB() && kkB().icon) { v = kkB().icon(pkg) || ''; if (v) ls.set('SIMAS_ICON_' + pkg, v); } } catch (e) {}
+  return (kkIcons[pkg] = v);
+}
+function kkIcon(r) { const k = r.ak || 'kakao'; return kkIconPkg(r.pk || (k.startsWith('c:') ? k.slice(2) : KK_PK[k])); }
 $('pKakao').addEventListener('click', e => {
   const b = e.target.closest('[data-kk]'); if (!b || !kkB()) return; e.preventDefault();
   const k = b.dataset.kk, r = b.dataset.id && kkRooms().find(x => x.id === b.dataset.id);
@@ -3699,15 +3720,28 @@ $('pKakao').addEventListener('click', e => {
   else if (k === 'clear') { if (confirm('저장한 카톡과 방 선택을 모두 지울까요?')) { kkB().clear(); pending = null; renderKakao(); } }
   else if (r && k === 'seen') { if (kkB().seen) kkB().seen(r.id); renderKakao(); }
   else if (r && k === 'ren') { if (!kkB().rename) return alert('앱을 최신 버전으로 업데이트하면 방 이름을 바꿀 수 있어요'); const nm = prompt('이 방의 이름을 입력하세요', r.named ? r.name : ''); if (nm && nm.trim()) { kkB().rename(r.id, nm.trim()); renderKakao(); } }
-  else if (r && (k === 'view' || k === 'dbg')) { const f = k === 'view' ? 'open' : 'dbg'; KK[f] = KK[f] === r.id ? '' : r.id; renderKakao(); }
+  else if (r && k === 'qr') { const t = ((kkCfg().quick || {})[r.ak || 'kakao'] || []).filter(Boolean)[+b.dataset.i]; if (t) kkSendInline(r, t); }
+  else if (r && k === 'send') { const i = $('pKakao').querySelector('[data-kxin="' + b.dataset.id.replace(/"/g, '') + '"]'); const t = i ? i.value.trim() : ''; if (!t) return toast('보낼 내용을 입력해 주세요'); kkSendInline(r, t, i); }
   else if (r && k === 'sum') { unlockAudio(); setTab('chat'); kkSummary(r); }
   else if (r && k === 'reply') { unlockAudio(); kkAskText(r); }
 });
+function kkSendInline(r, t, inp) {   // 메신저 확인창에서 바로 보낸다(메인 대화창으로 가지 않는다)
+  const res = kkDeliver(r, t);
+  if (res.ok) { if (inp) inp.value = ''; toast('보냈어요'); } else toast(res.msg);
+}
+$('pKakao').addEventListener('click', e => {   // 카드를 누르면 내용이 펼쳐진다
+  if (e.target.closest('[data-kk],input,label,button,.kx')) return;
+  const c = e.target.closest('.card.op[data-room]'); if (!c || !kkB()) return;
+  const id = c.dataset.room; KK.open = KK.open === id ? '' : id;
+  if (KK.open) { try { kkB().markRead(id, String(Date.now())); } catch (x) {} }
+  renderKakao();
+});
+$('pKakao').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-kxin]')) { e.preventDefault(); const b = $('pKakao').querySelector('[data-kk="send"][data-id="' + e.target.dataset.kxin + '"]'); if (b) b.click(); } });
 $('pKakao').addEventListener('change', e => { const c = e.target.closest('input[data-kkon]'); if (c && kkB()) { kkB().setRoom(c.dataset.kkon, c.checked); renderKakao(); } });
 document.querySelector('#tabs button[data-t="kakao"]').addEventListener('click', renderKakao);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) renderKakao(); });
+document.addEventListener('visibilitychange', () => { const ae = document.activeElement; if (!document.hidden && !(ae && ae.matches && ae.matches('[data-kxin]') && ae.value)) renderKakao(); });
 setInterval(() => { if (!document.hidden && kkB()) kkBadge(); }, 4000); setTimeout(() => kkBadge(), 800);
-setInterval(() => { if (!document.hidden && kkB() && $('pKakao').classList.contains('on')) renderKakao(); }, 5000);
+setInterval(() => { const ae = document.activeElement; if (ae && ae.matches && ae.matches('[data-kxin]') && ae.value) return; if (!document.hidden && kkB() && $('pKakao').classList.contains('on')) renderKakao(); }, 5000);
 
 /* ───────── 상품 검색(쿠팡·다나와) — 서버가 대신 접속해 가격·사양을 읽어 온다(읽기 전용) ───────── */
 const SHOPURL = 'https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-shop';
@@ -3944,7 +3978,7 @@ function msgrPick() {   // 알림이 등록된(알림을 보낸 적 있는) 설�
   const list = cands.filter(x => !x.key || hid.includes(x.key));   // 이미 목록에 있는 기본 메신저는 뺀다
   const bd = smOpen('＋ 메신저 추가', '<div class="sm-note">알림을 보낸 적 있는 앱 목록이에요. 이 목록에 없으면 그 앱에서 알림이 한 번 오게 한 뒤 다시 열어 보세요.</div>' +
     (B ? '' : '<div class="sm-note">SIM Tools 안드로이드 앱에서만 추가할 수 있어요</div>') +
-    (list.length ? list.map((x, i) => '<button class="sm-app" data-i="' + i + '"><b>' + esc(x.label) + '</b><small>' + esc(x.pkg) + '</small></button>').join('') : '<div class="empty" style="padding:22px 4px">추가할 수 있는 앱이 아직 없어요</div>') +
+    (list.length ? list.map((x, i) => '<button class="sm-app" data-i="' + i + '"><span class="sm-ic">' + (kkIconPkg(x.pkg) ? '<img src="' + kkIconPkg(x.pkg) + '" alt="">' : '') + '</span><span><b>' + esc(x.label) + '</b><small>' + esc(x.pkg) + '</small></span></button>').join('') : '<div class="empty" style="padding:22px 4px">추가할 수 있는 앱이 아직 없어요</div>') +
     '<div style="margin-top:10px"><button id="p_back" style="width:100%;padding:10px">‹ 메신저설정으로</button></div>');
   bd.querySelectorAll('.sm-app').forEach(b => b.onclick = () => {
     const x = list[+b.dataset.i];

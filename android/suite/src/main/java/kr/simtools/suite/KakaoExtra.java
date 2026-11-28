@@ -47,6 +47,10 @@ final class KakaoExtra {
         @JavascriptInterface public void rename(String id, String name) { KakaoStore.rename(a, id, name); }
         @JavascriptInterface public void markRead(String id, String upTo) { try { KakaoStore.markRead(a, id, Long.parseLong(upTo)); } catch (Exception e) { /* 무시 */ } }
         @JavascriptInterface public String send(String id, String text) { return KakaoStore.send(a, id, text); }
+        @JavascriptInterface public String apps() { return KakaoStore.apps(a); }
+        @JavascriptInterface public void setApp(String key, boolean on) { KakaoStore.setApp(a, key, on); }
+        @JavascriptInterface public int keepDays() { return KakaoStore.keep(a); }
+        @JavascriptInterface public void setKeepDays(int d) { KakaoStore.setKeep(a, d); }
         @JavascriptInterface public void clear() { KakaoStore.clear(a); }
     }
 }

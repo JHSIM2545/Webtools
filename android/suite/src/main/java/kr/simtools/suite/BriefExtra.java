@@ -40,6 +40,9 @@ final class BriefExtra {
         @JavascriptInterface public boolean setAlarms(String json) {
             try { new JSONObject(json); AlarmReceiver.prefs(a).edit().putString("cfg", json).apply(); AlarmReceiver.scheduleAll(a); return true; } catch (Exception e) { return false; }
         }
+        /** 설정 화면의 '알람 테스트': 지금 바로 같은 방식으로 울려 본다 */
+        @JavascriptInterface public void testAlarm() { new Thread(new Runnable() { @Override public void run() { AlarmReceiver.ring(a, "⏰ 알람 테스트", "이렇게 울려요"); } }).start(); }
+        @JavascriptInterface public void stopAlarm() { try { a.sendBroadcast(new Intent(a, AlarmReceiver.class).setAction(AlarmReceiver.ACT_STOP)); } catch (Exception ignore) {} }
         /** 정확한 알람 권한(안드로이드 12+) 여부 — setAlarmClock 은 필요 없지만 설정 안내용 */
         @JavascriptInterface public boolean alarmOk() {
             try { return android.os.Build.VERSION.SDK_INT < 31 || ((AlarmManager) a.getSystemService(Context.ALARM_SERVICE)).canScheduleExactAlarms(); } catch (Exception e) { return true; }

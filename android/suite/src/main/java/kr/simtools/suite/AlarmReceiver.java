@@ -92,7 +92,7 @@ public final class AlarmReceiver extends BroadcastReceiver {
         }
     }
 
-    private static void ring(Context c, String title, String sub) {
+    static void ring(Context c, String title, String sub) {
         channel(c);
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         Intent open = new Intent(c, MainActivity.class).setData(Uri.parse("simtools://tool/assistant")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -107,8 +107,9 @@ public final class AlarmReceiver extends BroadcastReceiver {
         stop = false;
         String sid = cfg(c).optString("sound", "");
         Vibrator v = (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
-        for (int k = 0; k < 6 && !stop; k++) {       // 알림음을 몇 번 반복(끄기·알림 지우기로 멈춤)
-            try { if (v != null) { if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createWaveform(new long[]{0, 400, 200, 400}, -1)); else v.vibrate(new long[]{0, 400, 200, 400}, -1); } } catch (Exception ignore) {}
+        int times = Math.max(1, Math.min(20, cfg(c).optInt("repeat", 6))); boolean vib = cfg(c).optBoolean("vib", true);
+        for (int k = 0; k < times && !stop; k++) {       // 알림음을 설정한 횟수만큼 반복(끄기·알림 지우기로 멈춤)
+            try { if (v != null && vib) { if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createWaveform(new long[]{0, 400, 200, 400}, -1)); else v.vibrate(new long[]{0, 400, 200, 400}, -1); } } catch (Exception ignore) {}
             BriefReceiver.play(c, sid, false);
             for (int w = 0; w < 12 && !stop; w++) { try { Thread.sleep(100); } catch (InterruptedException e) { return; } }
         }

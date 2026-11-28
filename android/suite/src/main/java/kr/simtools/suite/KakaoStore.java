@@ -23,7 +23,7 @@ final class KakaoStore {
     private KakaoStore() {}
 
     private static final int MAX_MSG = 200, MAX_ROOM = 100;
-    private static final long KEEP_MS = 3L * 24 * 3600 * 1000;
+    private static volatile long KEEP_MS = 3L * 24 * 3600 * 1000;
 
     /** 방별 답장 창구(알림의 '답장' 버튼). 앱 프로세스가 살아 있는 동안만 유효 */
     private static final Map<String, Reply> REPLIES = new HashMap<>();
@@ -55,8 +55,20 @@ final class KakaoStore {
 
     static synchronized void reply(String id, Reply r) { REPLIES.put(id, r); }
 
+    /** 메신저별 감시 켜기/끄기(기본은 모두 켬) · 대화 보관 기간(일) */
+    static synchronized boolean appOn(Context c, String key) {
+        try { return new JSONObject(sp(c).getString("apps", "{}")).optBoolean(key, true); } catch (Exception e) { return true; }
+    }
+    static synchronized void setApp(Context c, String key, boolean on) {
+        try { JSONObject o = new JSONObject(sp(c).getString("apps", "{}")); o.put(key, on); sp(c).edit().putString("apps", o.toString()).apply(); } catch (Exception e) { /* 그대로 */ }
+    }
+    static synchronized String apps(Context c) { return sp(c).getString("apps", "{}"); }
+    static synchronized void setKeep(Context c, int days) { int d = Math.max(1, Math.min(30, days)); sp(c).edit().putInt("keepDays", d).apply(); KEEP_MS = d * 24L * 3600 * 1000; }
+    static synchronized int keep(Context c) { int d = sp(c).getInt("keepDays", 3); KEEP_MS = d * 24L * 3600 * 1000; return d; }
+
     static synchronized void add(Context c, String id, String appLabel, String appKey, String name, boolean named, boolean group, String sender, String text, long at, String dbg) {
         try {
+            keep(c);
             JSONObject all = rooms(c), r = all.optJSONObject(id);
             if (r == null) r = new JSONObject().put("on", false).put("read", 0);
             // 방 이름이 담긴 알림으로 한 번 알아낸 이름은, 이름 칸이 없는 알림(보낸 사람 이름만 있는 것)으로 덮어쓰지 않는다

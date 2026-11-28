@@ -33,9 +33,9 @@ input:focus{border-color:var(--accent)}
 .pane.on{display:block}
 #pChat.on{display:flex;flex-direction:column;padding-bottom:84px}
 #chat{flex:1;display:flex;flex-direction:column;gap:10px}
-.msg{max-width:78%;padding:9px 12px;border-radius:16px;font-size:15.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
-.msg.bot{max-width:88%;background:#2a3145;color:#f1f4fa;border:0;border-top-left-radius:4px;align-self:flex-start}
-.msg.me{background:#fee500;color:#191919;border:0;border-top-right-radius:4px;align-self:flex-end;font-weight:500}
+.msg{max-width:78%;padding:9px 12px;border-radius:16px;font-size:var(--chat-fs,15.5px);font-family:var(--chat-ff,inherit);line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.msg.bot{max-width:88%;background:var(--bot-bg,#2a3145);color:var(--bot-fg,#f1f4fa);border:0;border-top-left-radius:4px;align-self:flex-start}
+.msg.me{background:var(--me-bg,#fee500);color:var(--me-fg,#191919);border:0;border-top-right-radius:4px;align-self:flex-end;font-weight:500}
 .msg.sys{align-self:center;background:none;color:var(--sub);font-size:12.5px;text-align:center;max-width:94%}
 .msg .sub{display:block;color:var(--sub);font-size:12.5px;margin-top:2px}
 .msg .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
@@ -218,6 +218,25 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 @keyframes abSpin{0%{transform:rotate(-14deg) scale(1)}50%{transform:rotate(14deg) scale(1.15)}100%{transform:rotate(-14deg) scale(1)}}
 #aiBusy::after{content:'';position:absolute;left:14px;right:14px;bottom:3px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#6aa6ff,transparent);background-size:200% 100%;animation:abBar 1.2s linear infinite}
 @keyframes abBar{from{background-position:200% 0}to{background-position:-200% 0}}
+
+.sm-ov{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:14px}
+.sm-card{width:min(440px,100%);max-height:calc(100dvh - 28px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 50px #000a}
+.sm-hd{display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}.sm-hd b{flex:1;font-size:17px}.sm-x{background:none;border:0;color:var(--sub);font-size:20px;padding:2px 8px}
+.sm-bd{padding:4px 16px 16px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.sm-r{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}.sm-r:last-child{border-bottom:0}
+.sm-r .tx{flex:1;min-width:0}.sm-r .tx b{display:block;font-size:15px}.sm-r .tx small{display:block;color:var(--sub);font-size:12.5px;margin-top:2px;line-height:1.45}
+.sm-r select,.sm-r input[type=text]{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;font-size:14px;max-width:62%}
+.sm-r .tx input[type=text]{width:100%;max-width:100%;margin-top:5px}
+.sm-r input[type=range]{flex:1;max-width:48%}.sm-v{width:34px;text-align:right;color:var(--sub);font-size:13px}
+.sm-r input[type=color]{width:44px;height:34px;padding:0;border:1px solid var(--line);border-radius:8px;background:none}
+.sm-sec{margin:14px 0 2px;color:var(--sub);font-size:12.5px;font-weight:700}
+.sm-note{margin:10px 0 0;padding:9px 11px;border-radius:10px;background:var(--panel2);color:var(--sub);font-size:12.5px;line-height:1.5}
+.sm-snd{display:flex;flex-wrap:wrap;gap:7px;padding:8px 0}.sm-snd button{padding:8px 12px;border-radius:99px;font-size:13.5px}.sm-snd button.on{background:var(--accent2);border-color:transparent;color:#fff;font-weight:700}
+.sm-m{--mc:#888;margin-top:10px;padding:2px 12px 4px;border:1px solid color-mix(in srgb,var(--mc) 50%,transparent);border-left:4px solid var(--mc);border-radius:12px;background:color-mix(in srgb,var(--mc) 8%,var(--panel))}
+.sm-mh{display:flex;align-items:center;gap:8px;padding:10px 0 4px}.sm-mh>i{width:9px;height:9px;border-radius:50%;background:var(--mc)}.sm-mh b{flex:1;font-size:15px}
+.sm-s{padding:6px 10px;font-size:12.5px}
+.sm-pv{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:var(--bg);margin-top:10px}
+.sm-sw{display:flex;gap:8px;flex-wrap:wrap}.sm-sw button{width:30px;height:30px;padding:0;border-radius:50%;border:2px solid var(--line)}
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:50;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
@@ -268,7 +287,7 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
   <div class="big">⏰</div>
   <h2 id="ringTitle">알람</h2>
   <p id="ringSub"></p>
-  <div class="btns"><button id="ringSnooze">5분 뒤 다시</button><button class="primary" id="ringStop">끄기</button></div>
+  <div class="btns"><button id="ringSnooze">다시 알림</button><button class="primary" id="ringStop">끄기</button></div>
 </div>
 <div id="live">
   <button id="liveHistBtn" class="ib0" title="지난 대화 기록">🕘 기록</button>
@@ -605,6 +624,7 @@ async function saveContact(c) {
 }
 
 /* ───────── 알람·일정 알림 엔진 ───────── */
+const evRemind = () => { const v = ls.get('SIMAS_REMIND', '10'); return v === '' ? 10 : +v; };
 let ringing = null, actx = null, ringT = null, wakeLock = null;
 function unlockAudio() {
   try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; if (!actx) actx = new AC(); if (actx.state === 'suspended') actx.resume(); } catch (e) {}
@@ -613,7 +633,7 @@ function unlockAudio() {
 const BriefSnd = (() => {
   let a = null, loopT = null, on = false;
   const src = () => {
-    let id = ''; try { const c = JSON.parse(localStorage.getItem('simbrief.v1') || 'null'); id = c && c.soundId || ''; } catch (e) {}
+    let id = ls.get('SIMAS_ASND', ''); if (!id) try { const c = JSON.parse(localStorage.getItem('simbrief.v1') || 'null'); id = c && c.soundId || ''; } catch (e) {}
     let v = ''; try { v = localStorage.getItem('simbrief.voice') || ''; } catch (e) {}
     if (!id) id = v ? 'voice' : 'chime';
     if (id === 'voice' && v) return 'data:audio/wav;base64,' + v;
@@ -731,8 +751,8 @@ function tick() {
 $('ringStop').onclick = () => { stopRing(); ringing = null; $('ring').classList.remove('on'); };
 $('ringSnooze').onclick = async () => {
   const lab = ringing && ringing.snoozeLabel; stopRing(); ringing = null; $('ring').classList.remove('on');
-  await put('alarms', { id: rid(), at: new Date(Date.now() + 5 * 60000).toISOString(), label: (lab || '알람') + ' (다시 알림)', repeat: null, active: true });
-  renderAll(); toast('5분 뒤에 다시 알려드릴게요');
+  await put('alarms', { id: rid(), at: new Date(Date.now() + (+ls.get('SIMAS_SNOOZE', '5') || 5) * 60000).toISOString(), label: (lab || '알람') + ' (다시 알림)', repeat: null, active: true });
+  renderAll(); toast((+ls.get('SIMAS_SNOOZE', '5') || 5) + '분 뒤에 다시 알려드릴게요');
 };
 async function wakeOn() {
   try { if (ls.get('SIMAS_WAKE', '0') === '1' && 'wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) {}
@@ -807,7 +827,7 @@ function nativeSync() {
     });
     MEM.events.filter(e => !e.allDay && !e.notified && e.remind != null).forEach(e => { const t = new Date(e.start).getTime() - e.remind * 60000; if (t > now) items.push({ at: t, title: '📅 ' + e.title, sub: fmtDT(new Date(e.start)) + (e.remind ? ' · ' + e.remind + '분 뒤 시작' : '') }); });
     items.sort((a, b) => a.at - b.at);
-    const c = briefCfg(); B.setAlarms(JSON.stringify({ sound: c.soundId || '', items: items.slice(0, 60) }));
+    const c = briefCfg(); B.setAlarms(JSON.stringify({ sound: ls.get('SIMAS_ASND', '') || c.soundId || '', repeat: +ls.get('SIMAS_AREP', '6') || 6, vib: ls.get('SIMAS_AVIB', '1') === '1', items: items.slice(0, 60) }));
   } catch (e) {}
 }
 setInterval(nativeSync, 5 * 60000);
@@ -835,11 +855,11 @@ document.addEventListener('change', async e => {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let ttsOn = ls.get('SIMAS_TTS', '1') === '1', lastVoice = false, listening = false, rec = null, autoTried = false, speaking = false, bargeN = 0;
 function setTtsBtn() {}   // 상단 🔊 버튼은 ⋯ 메뉴의 '음성 답변' 스위치로 옮겼다
-(window.simAppMenuExtra = window.simAppMenuExtra || []).push({
-  icon: '🔊', label: '음성 답변', hint: '음성으로 물으면 음성으로 답해요',
-  get: () => ttsOn,
-  set: v => { ttsOn = !!v; ls.set('SIMAS_TTS', ttsOn ? '1' : '0'); if (!ttsOn) stopSpeak(); toast(ttsOn ? '음성 입력으로 말하면 음성으로 답해요' : '음성 답변을 껐어요'); }
-});
+(window.simAppMenuExtra = window.simAppMenuExtra || []).push(
+  { icon: '🎙', label: '음성대화', run: () => setOpen('voice') },
+  { icon: '⏰', label: '알람설정', run: () => setOpen('alarm') },
+  { icon: '💬', label: '메신저설정', run: () => setOpen('msgr') },
+  { icon: '🎨', label: '기본설정', run: () => setOpen('base') });
 let koVoice = null;
 function pickVoice() { try { koVoice = (speechSynthesis.getVoices() || []).find(v => /^ko/i.test(v.lang)) || null; } catch (e) {} }
 if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
@@ -1027,7 +1047,7 @@ async function saveNow(p) {
       bot(row.name + '님을 ' + (p.dup ? '업데이트' : '저장') + '했어요.', { btns: [{ label: 'SIM Phone에서 보기', href: 'phone.html' }] });
     } else if (p.intent === 'event_add') {
       const d = p.when || whenOf(p);
-      await saveEvent({ id: rid(), title: s.title, start: d.toISOString(), allDay: !!s.when.allDay, remind: s.when.allDay ? null : 10, notified: false }); renderAll(); pending = null;
+      await saveEvent({ id: rid(), title: s.title, start: d.toISOString(), allDay: !!s.when.allDay, remind: s.when.allDay ? null : evRemind(), notified: false }); renderAll(); pending = null;
       askNotifPerm();
       bot('일정을 저장했어요.', { html: '<b>일정을 저장했어요</b>' + kvRows([['제목', s.title], ['일시', fmtDT(d, s.when.allDay)]]), btns: [{ label: '일정 보기', fn: () => setTab('event') }] });
     } else if (p.intent === 'alarm_add') {
@@ -1838,15 +1858,6 @@ const Busy = (() => {
   const all = () => { n = 1; stop(); };
   return { start, stop, all, isOn: () => n > 0 };
 })();
-(window.simAppMenuExtra = window.simAppMenuExtra || []).push({
-  icon: '✋', label: '스피커폰 끼어들기', hint: 'AI가 말하는 중 큰 목소리로 끊기 (에코로 말이 끊기면 끄세요)',
-  get: () => ls.get('SIMAS_BARGE', '1') === '1', set: v => { ls.set('SIMAS_BARGE', v ? '1' : '0'); toast(v ? '스피커폰 끼어들기를 켰어요' : '스피커폰 끼어들기를 껐어요'); }
-});
-(window.simAppMenuExtra = window.simAppMenuExtra || []).push({
-  icon: '🥁', label: '처리 중 효과음', hint: 'AI가 찾는 동안 뚜둑뚜두 소리를 들려줘요',
-  get: () => ls.get('SIMAS_BUSYSND', '1') === '1',
-  set: v => { ls.set('SIMAS_BUSYSND', v ? '1' : '0'); toast(v ? '처리 중 효과음을 켰어요' : '처리 중 효과음을 껐어요'); }
-});
 async function askGemini(text) {   // true=처리함, false=실패 → 호출한 쪽이 로컬 엔진으로 처리
   sys('Gemini가 해석하는 중…');
   Busy.start();
@@ -2034,7 +2045,7 @@ const LTOOLS = {
   async add_event(a) {
     const d = L_DT(a.date, a.all_day ? '' : a.time); if (!d) return { ok: false, error: '날짜 형식이 맞지 않아요' };
     const title = String(a.title || '').trim(); if (!title) return { ok: false, error: '제목이 필요해요' };
-    await saveEvent({ id: rid(), title, start: d.toISOString(), allDay: !!a.all_day || !a.time, remind: (a.all_day || !a.time) ? null : 10, notified: false }); renderAll(); askNotifPerm();
+    await saveEvent({ id: rid(), title, start: d.toISOString(), allDay: !!a.all_day || !a.time, remind: (a.all_day || !a.time) ? null : evRemind(), notified: false }); renderAll(); askNotifPerm();
     liveCard('<b>일정을 저장했어요</b>' + kvRows([['제목', title], ['일시', fmtDT(d, !!a.all_day || !a.time)]]), [{ label: '일정 보기', fn: () => { liveEnd(); setTab('event'); } }]);
     return { ok: true };
   },
@@ -2551,7 +2562,7 @@ async function addFound(list, src, cts) {
     if ((allDay ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59).getTime() : d.getTime()) < now) { past++; continue; }
     const title = String(a.title || '일정').trim();
     if (MEM.events.some(e => e.title === title && Math.abs(new Date(e.start) - d) < 60000)) { dup++; continue; }
-    const ev = { id: rid(), title, start: d.toISOString(), allDay, remind: allDay ? null : 10, notified: false };
+    const ev = { id: rid(), title, start: d.toISOString(), allDay, remind: allDay ? null : evRemind(), notified: false };
     const type = pickKind(a.kind, title + ' ' + (a.place || '')); if (type) ev.type = type;
     if (a.place) ev.loc = a.place;
     if (a.address) {
@@ -3592,7 +3603,8 @@ async function kkSummary(room) {
 }
 function kkAskText(room) {
   pending = newP('kakao', {}); pending.stage = 'kktext'; pending.room = room;
-  setTab('chat'); kkSay(room.name + ' 방에 뭐라고 보낼까요?', null, null);
+  const q = ((kkCfg().quick || {})[room.ak || 'kakao'] || []).filter(Boolean).slice(0, 6);
+  setTab('chat'); kkSay(room.name + ' 방에 뭐라고 보낼까요?', null, q.length ? q.map(t => ({ label: t, fn: () => { pending = null; kkConfirm(room, t); } })) : null);
 }
 function kkDeliver(room, text) {   // 실제 전송. 성공 여부를 { ok, msg } 로
   const r = kkB() ? kkB().send(room.id, text) : 'fail';
@@ -3646,7 +3658,8 @@ async function kkHandle(it) {
   return true;
 }
 const KK_APPS = { kakao: ['카카오톡', '#fee500'], sms: ['문자(SMS)', '#4f9dff'], line: ['라인', '#06c755'], telegram: ['텔레그램', '#29b6f6'], whatsapp: ['왓츠앱', '#25a18e'], messenger: ['페이스북 메신저', '#a66bff'], wechat: ['위챗', '#7bd339'], discord: ['디스코드', '#7b8cff'], slack: ['슬랙', '#e8a33d'] };
-function kkApp(r) { const k = r.ak || 'kakao', d = KK_APPS[k] || ['기타', '#9aa4b2']; return { n: r.app || d[0], c: d[1] }; }
+function kkCfg() { try { return JSON.parse(ls.get('SIMAS_KKCFG', '{}')) || {}; } catch (e) { return {}; } }
+function kkApp(r) { const k = r.ak || 'kakao', d = KK_APPS[k] || ['기타', '#9aa4b2'], c = kkCfg(); return { n: r.app || d[0], c: (c.colors && c.colors[k]) || d[1] }; }
 function kkWhen(t) { const d = new Date(t), n = new Date(); return (d.toDateString() === n.toDateString() ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + hmm(t); }
 function renderKakao() {
   const el = $('pKakao'), B = kkB();
@@ -3819,6 +3832,109 @@ $('txt').addEventListener('paste', () => setTimeout(() => { if (looksLikeMessage
 $('txt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendTyped(); } });
 let autoSend = ls.get('SIMAS_AUTOSEND', '0') === '1', autoT = 0;
 $('txt').addEventListener('input', () => { clearTimeout(autoT); if (autoSend && $('txt').value.trim()) autoT = setTimeout(sendTyped, 1600); });
+
+/* ───────── 설정 팝업: ⋮ 메뉴 → 음성대화 · 알람설정 · 메신저설정 · 기본설정 ───────── */
+const SM = { el: null };
+function smClose() { if (SM.el) { SM.el.remove(); SM.el = null; } try { window.SimBrief && SimBrief.stopAlarm && SimBrief.stopAlarm(); } catch (e) {} }
+function smOpen(title, body) {
+  smClose(); const ov = document.createElement('div'); ov.className = 'sm-ov';
+  ov.innerHTML = '<div class="sm-card"><div class="sm-hd"><b>' + esc(title) + '</b><button class="sm-x" aria-label="닫기">✕</button></div><div class="sm-bd">' + body + '</div></div>';
+  ov.addEventListener('mousedown', e => { if (e.target === ov) smClose(); }); ov.querySelector('.sm-x').onclick = smClose;
+  document.body.appendChild(ov); SM.el = ov; return ov.querySelector('.sm-bd');
+}
+const smSw = (id, name, hint, on) => '<div class="sm-r"><div class="tx"><b>' + name + '</b>' + (hint ? '<small>' + hint + '</small>' : '') + '</div><label class="sw"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '><i></i></label></div>';
+const smSel = (id, name, opts, cur) => '<div class="sm-r"><div class="tx"><b>' + name + '</b></div><select id="' + id + '">' + opts.map(o => '<option value="' + o[0] + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>';
+const smBind = (bd, id, fn, evt) => { const e = bd.querySelector('#' + id); if (e) e.addEventListener(evt || 'change', () => fn(e)); };
+function setOpen(k) { ({ voice: setVoice, alarm: setAlarm, msgr: setMsgr, base: setBase })[k](); }
+
+function setVoice() {
+  const bd = smOpen('🎙 음성대화',
+    smSw('v_tts', '음성 답변', '음성으로 물으면 음성으로 답해요', ttsOn) +
+    smSw('v_greet', '먼저 인사하며 시작', '음성대화를 켜면 비서가 먼저 말을 걸어요', ls.get('SIMAS_LIVE_GREET', '1') === '1') +
+    smSw('v_spk', '스피커폰 모드', '끄면 이어폰 모드(말하는 중에도 끼어들기 쉬워요)', LIVE.speaker) +
+    smSw('v_barge', '스피커폰 끼어들기', 'AI가 말하는 중 큰 목소리로 끊기 (에코로 말이 끊기면 끄세요)', ls.get('SIMAS_BARGE', '1') === '1') +
+    smSw('v_busy', '처리 중 효과음', 'AI가 찾는 동안 뚜둑뚜두 소리를 들려줘요', ls.get('SIMAS_BUSYSND', '1') === '1') +
+    smSw('v_auto', '받아쓰기 자동 전송', '키보드 받아쓰기 후 잠시 뒤 자동으로 보내요', autoSend) +
+    '<div class="sm-r"><div class="tx"><b>음성대화 볼륨</b></div><input type="range" id="v_vol" min="1" max="4" step="0.5" value="' + LIVE.vol + '"><span id="v_volv" class="sm-v">' + LIVE.vol + '</span></div>');
+  smBind(bd, 'v_tts', e => { ttsOn = e.checked; ls.set('SIMAS_TTS', ttsOn ? '1' : '0'); if (!ttsOn) stopSpeak(); });
+  smBind(bd, 'v_greet', e => ls.set('SIMAS_LIVE_GREET', e.checked ? '1' : '0'));
+  smBind(bd, 'v_spk', e => { LIVE.speaker = e.checked; ls.set('SIMAS_LIVE_SPK', e.checked ? '1' : '0'); try { spkLabel(); } catch (x) {} if (LIVE.on) toast('다음 음성대화부터 적용돼요'); });
+  smBind(bd, 'v_barge', e => ls.set('SIMAS_BARGE', e.checked ? '1' : '0'));
+  smBind(bd, 'v_busy', e => ls.set('SIMAS_BUSYSND', e.checked ? '1' : '0'));
+  smBind(bd, 'v_auto', e => { autoSend = e.checked; ls.set('SIMAS_AUTOSEND', e.checked ? '1' : '0'); });
+  smBind(bd, 'v_vol', e => { LIVE.vol = +e.value; ls.set('SIMAS_LIVE_VOL', String(LIVE.vol)); if (LIVE.gain) LIVE.gain.gain.value = LIVE.vol; try { $('liveVol').value = LIVE.vol; } catch (x) {} bd.querySelector('#v_volv').textContent = e.value; }, 'input');
+}
+
+const AL_SND = [['', '기본(내 SIM Brief 알림음)'], ['tts', '심툴즈 (폰 음성)'], ['chime', '차임'], ['pop', '팝'], ['bell', '벨'], ['harp', '하프'], ['game', '게임'], ['morning', '모닝'], ['synth', '신스']];
+function alPreview(id) {
+  try { if (window.SimBrief && SimBrief.preview) return SimBrief.preview(id || ''); } catch (e) {}
+  const keep = ls.get('SIMAS_ASND', ''); ls.set('SIMAS_ASND', id || ''); BriefSnd.play(); setTimeout(() => ls.set('SIMAS_ASND', keep), 400);
+}
+function setAlarm() {
+  const NB = !!(window.SimBrief && SimBrief.setAlarms), cur = ls.get('SIMAS_ASND', '');
+  let html = '<div class="sm-sec">알림음</div><div class="sm-snd">' + AL_SND.map(o => '<button data-sid="' + o[0] + '" class="' + (o[0] === cur ? 'on' : '') + '">' + esc(o[1]) + '</button>').join('') + '</div>' +
+    smSel('a_rep', '알림음 반복 횟수', [[1, '1번'], [3, '3번'], [6, '6번'], [10, '10번'], [20, '20번']], ls.get('SIMAS_AREP', '6')) +
+    smSw('a_vib', '진동', '알람이 울릴 때 함께 진동해요', ls.get('SIMAS_AVIB', '1') === '1') +
+    smSel('a_snz', '다시 알림 간격', [[3, '3분'], [5, '5분'], [10, '10분'], [15, '15분']], ls.get('SIMAS_SNOOZE', '5')) +
+    smSel('a_rem', '새 일정 기본 알림', [[0, '정시'], [5, '5분 전'], [10, '10분 전'], [30, '30분 전'], [60, '1시간 전']], ls.get('SIMAS_REMIND', '10'));
+  if (NB) html += '<div class="sm-r"><div class="tx"><b>알람 테스트</b><small>앱이 꺼져 있을 때와 같은 방식으로 울려요</small></div><button id="a_test">울려 보기</button></div>';
+  else html += smSw('a_wake', '알람 대기 중 화면 켜짐 유지', '켜 두면 알람이 안정적으로 울려요 (배터리 소모 증가)', ls.get('SIMAS_WAKE', '0') === '1');
+  const bd = smOpen('⏰ 알람설정', html);
+  bd.querySelectorAll('[data-sid]').forEach(b => b.onclick = () => { ls.set('SIMAS_ASND', b.dataset.sid); bd.querySelectorAll('[data-sid]').forEach(x => x.classList.toggle('on', x === b)); alPreview(b.dataset.sid); nativeSyncSoon(); });
+  smBind(bd, 'a_rep', e => { ls.set('SIMAS_AREP', e.value); nativeSyncSoon(); });
+  smBind(bd, 'a_vib', e => { ls.set('SIMAS_AVIB', e.checked ? '1' : '0'); nativeSyncSoon(); });
+  smBind(bd, 'a_snz', e => ls.set('SIMAS_SNOOZE', e.value));
+  smBind(bd, 'a_rem', e => ls.set('SIMAS_REMIND', e.value));
+  smBind(bd, 'a_wake', e => { ls.set('SIMAS_WAKE', e.checked ? '1' : '0'); if (e.checked) { unlockAudio(); wakeOn(); } });
+  const t = bd.querySelector('#a_test'); if (t) t.onclick = () => { nativeSync(); try { SimBrief.testAlarm(); } catch (x) {} };
+}
+
+const MSGR = [['kakao', '카카오톡'], ['sms', '문자(SMS)'], ['line', '라인'], ['telegram', '텔레그램'], ['whatsapp', '왓츠앱'], ['messenger', '페이스북 메신저'], ['wechat', '위챗'], ['discord', '디스코드'], ['slack', '슬랙']];
+function setMsgr() {
+  const B = kkB(), cfg = kkCfg(); let on = {}; try { on = B && B.apps ? JSON.parse(B.apps()) : {}; } catch (e) {}
+  const rows = MSGR.map(([k, n]) => {
+    const col = (cfg.colors && cfg.colors[k]) || KK_APPS[k][1], q = ((cfg.quick || {})[k] || []).join(' / ');
+    return '<div class="sm-m" style="--mc:' + col + '"><div class="sm-mh"><i></i><b>' + n + '</b><label class="sw"><input type="checkbox" data-mon="' + k + '"' + (on[k] === false ? '' : ' checked') + '><i></i></label></div>' +
+      '<div class="sm-r"><div class="tx"><small>카드 색상</small></div><input type="color" data-col="' + k + '" value="' + col + '"><button data-colr="' + k + '" class="sm-s">기본색</button></div>' +
+      '<div class="sm-r" style="align-items:flex-start"><div class="tx"><small>빠른 답장 문구 (／ 로 구분, 답장할 때 버튼으로 떠요)</small><input type="text" data-q="' + k + '" value="' + esc(q) + '" placeholder="예: 지금 통화 어려워요 / 확인하고 연락드릴게요" maxlength="200"></div></div></div>';
+  }).join('');
+  const bd = smOpen('💬 메신저설정', (B ? '' : '<div class="sm-note">SIM Tools 안드로이드 앱에서만 감시를 켜고 끌 수 있어요 (색상·빠른 답장은 저장돼요)</div>') +
+    '<div class="sm-sec">저장 기간</div>' + smSel('m_keep', '켠 방의 대화 보관', [[1, '1일'], [3, '3일'], [7, '7일'], [14, '14일']], B && B.keepDays ? B.keepDays() : 3) +
+    '<div class="sm-sec">메신저별 설정 (끄면 그 메신저 알림은 읽지 않아요)</div>' + rows);
+  const save = f => { const c = kkCfg(); f(c); ls.set('SIMAS_KKCFG', JSON.stringify(c)); };
+  smBind(bd, 'm_keep', e => { try { B.setKeepDays(+e.value); } catch (x) {} });
+  bd.querySelectorAll('[data-mon]').forEach(c => c.onchange = () => { try { B.setApp(c.dataset.mon, c.checked); } catch (x) {} setTimeout(renderKakao, 100); });
+  bd.querySelectorAll('[data-col]').forEach(c => c.oninput = () => { save(o => { (o.colors = o.colors || {})[c.dataset.col] = c.value; }); c.closest('.sm-m').style.setProperty('--mc', c.value); renderKakao(); });
+  bd.querySelectorAll('[data-colr]').forEach(b => b.onclick = () => { const k = b.dataset.colr; save(o => { if (o.colors) delete o.colors[k]; }); const c = bd.querySelector('[data-col="' + k + '"]'); c.value = KK_APPS[k][1]; c.closest('.sm-m').style.setProperty('--mc', KK_APPS[k][1]); renderKakao(); });
+  bd.querySelectorAll('[data-q]').forEach(i => i.onchange = () => save(o => { (o.quick = o.quick || {})[i.dataset.q] = i.value.split(/[\/／\n]/).map(x => x.trim()).filter(Boolean).slice(0, 6); }));
+}
+
+const UI_DEF = { me: '#fee500', bot: '#2a3145', fs: 15.5, ff: '' };
+const UI_FONTS = [['', '기본'], ['sans-serif', '고딕'], ['serif', '명조'], ['monospace', '고정폭'], ['cursive', '손글씨'], ["'Noto Sans KR',sans-serif", '노토 산스 (온라인)'], ["'Nanum Gothic',sans-serif", '나눔고딕 (온라인)'], ["'Nanum Myeongjo',serif", '나눔명조 (온라인)'], ["'Gowun Dodum',sans-serif", '고운돋움 (온라인)']];
+function uiCfg() { try { return Object.assign({}, UI_DEF, JSON.parse(ls.get('SIMAS_UI', '{}')) || {}); } catch (e) { return Object.assign({}, UI_DEF); } }
+const uiFg = h => { const n = parseInt(String(h).replace('#', ''), 16) || 0, r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#191919' : '#f4f6fb'; };
+function uiApply() {
+  const c = uiCfg(), st = document.documentElement.style;
+  st.setProperty('--me-bg', c.me); st.setProperty('--me-fg', uiFg(c.me)); st.setProperty('--bot-bg', c.bot); st.setProperty('--bot-fg', uiFg(c.bot));
+  st.setProperty('--chat-fs', c.fs + 'px'); if (c.ff) st.setProperty('--chat-ff', c.ff); else st.removeProperty('--chat-ff');
+  const m = /'([^']+)'/.exec(c.ff || ''); if (m && !document.getElementById('uiFont' + m[1].replace(/\W/g, ''))) { const l = document.createElement('link'); l.id = 'uiFont' + m[1].replace(/\W/g, ''); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(m[1]).replace(/%20/g, '+') + '&display=swap'; document.head.appendChild(l); }
+}
+function setBase() {
+  const c = uiCfg(), sw = (cols, key) => '<div class="sm-sw">' + cols.map(x => '<button data-pk="' + key + '" data-c="' + x + '" style="background:' + x + '"></button>').join('') + '</div>';
+  const bd = smOpen('🎨 기본설정',
+    '<div class="sm-pv" id="pv"><div class="msg bot">비서 말풍선 미리보기예요</div><div class="msg me">내 말풍선이에요</div></div>' +
+    '<div class="sm-sec">내 말풍선 색</div><div class="sm-r"><input type="color" id="u_me" value="' + c.me + '">' + sw(['#fee500', '#4cc9f0', '#34c38f', '#ff8fab', '#b794f6', '#ffffff'], 'me') + '</div>' +
+    '<div class="sm-sec">비서 말풍선 색</div><div class="sm-r"><input type="color" id="u_bot" value="' + c.bot + '">' + sw(['#2a3145', '#1f3b4d', '#2d4a3e', '#4a2d3e', '#3b2f5c', '#444444'], 'bot') + '</div>' +
+    '<div class="sm-sec">대화 글자</div><div class="sm-r"><div class="tx"><b>글자 크기</b></div><input type="range" id="u_fs" min="12" max="24" step="0.5" value="' + c.fs + '"><span id="u_fsv" class="sm-v">' + c.fs + '</span></div>' +
+    smSel('u_ff', '글꼴', UI_FONTS, c.ff) + '<div class="sm-r"><div class="tx"><small>(온라인) 글꼴은 인터넷이 연결돼 있을 때 받아와요</small></div><button id="u_reset">기본값으로</button></div>');
+  const set = (k, v) => { const o = uiCfg(); o[k] = v; ls.set('SIMAS_UI', JSON.stringify(o)); uiApply(); };
+  smBind(bd, 'u_me', e => set('me', e.value), 'input'); smBind(bd, 'u_bot', e => set('bot', e.value), 'input');
+  bd.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { set(b.dataset.pk, b.dataset.c); bd.querySelector('#u_' + b.dataset.pk).value = b.dataset.c; });
+  smBind(bd, 'u_fs', e => { set('fs', +e.value); bd.querySelector('#u_fsv').textContent = e.value; }, 'input');
+  smBind(bd, 'u_ff', e => set('ff', e.value));
+  bd.querySelector('#u_reset').onclick = () => { ls.set('SIMAS_UI', '{}'); uiApply(); setBase(); };
+}
+uiApply();
 
 (async () => {
   setTtsBtn();

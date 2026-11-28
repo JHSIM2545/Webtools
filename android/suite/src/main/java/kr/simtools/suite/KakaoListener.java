@@ -43,7 +43,7 @@ public class KakaoListener extends NotificationListenerService {
         try {
             if (sbn == null) return;
             String[] app = appOf(sbn.getPackageName());
-            if (app == null) return;
+            if (app == null || !KakaoStore.appOn(this, app[0])) return;   // 설정에서 끈 메신저는 읽지 않는다
             Notification n = sbn.getNotification();
             if (n == null || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
             KakaoStore.Reply reply = findReply(n);

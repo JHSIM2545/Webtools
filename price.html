@@ -130,7 +130,7 @@ button.gbtn.save{background:#ffe14d;color:#1a1a1a;border:0;font:inherit;font-wei
 #lsum .sub2{font-size:12px;color:var(--sub);margin-top:4px}
 
 /* 차량 디스플레이처럼 가로로 길고 세로가 짧은 화면: 좌우 배치 */
-@media (orientation:landscape) and (max-height:560px){
+@media (orientation:landscape) and (max-height:560px) and (min-width:760px){
   main{max-width:none;grid-template-columns:1fr 1fr;align-items:start}
   #cShelf{grid-column:2;grid-row:1 / span 2}
 }

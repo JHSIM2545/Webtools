@@ -98,12 +98,20 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 .cpm{max-width:88%;padding:4px 8px;border-radius:9px;font-size:11.5px;line-height:1.4;word-break:break-word}
 .cpm.a{align-self:flex-start;background:#1b2a3a}
 .cpm.c{align-self:flex-end;background:#27344a}
-.cam{width:40px;height:40px;border-radius:50%;padding:0;flex:none;font-size:19px;display:flex;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);box-shadow:none}
-#attach{display:none;align-items:center;gap:10px;padding:6px 12px;background:var(--bg);border-top:1px solid var(--line)}
-#attach.on{display:flex}
-#attach img{width:48px;height:48px;object-fit:cover;border-radius:8px;flex:none}
-#attach span{flex:1;font-size:13px;color:var(--sub)}
-#attach button{width:30px;height:30px;padding:0;border-radius:50%;flex:none}
+#chatBar{position:relative}
+.plus{width:42px;height:42px;border-radius:50%;padding:0;flex:none;display:flex;align-items:center;justify-content:center;background:var(--panel2);border:1px solid var(--line);color:var(--text);box-shadow:none}
+.plus svg{width:22px;height:22px;transition:transform .15s}.plus.open svg{transform:rotate(45deg)}
+#attMenu{display:none;position:absolute;left:10px;bottom:calc(100% - 2px);z-index:30;gap:8px;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 28px #0008}
+#attMenu.on{display:flex}
+#attMenu button{display:flex;flex-direction:column;align-items:center;gap:7px;width:92px;padding:12px 6px 10px;border-radius:14px;background:var(--bg);border:1px solid var(--line);color:var(--text);font-size:14px;font-weight:600}
+#attMenu button i{width:46px;height:46px;border-radius:50%;background:var(--panel2);display:flex;align-items:center;justify-content:center}
+#attMenu svg{width:24px;height:24px}
+#attChip{display:none;position:absolute;left:7px;top:50%;transform:translateY(-50%);z-index:2;max-width:46%}
+#attChip.on{display:flex}
+#attChip .th{position:relative;display:flex;align-items:center;gap:6px;height:36px;padding:0;border-radius:9px;background:var(--panel2);border:1px solid var(--line);overflow:visible}
+#attChip .th img{width:36px;height:36px;object-fit:cover;border-radius:9px;display:block}
+#attChip .th em{font-style:normal;font-size:12.5px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 10px 0 9px}
+#attChip .x{position:absolute;right:-7px;top:-7px;width:20px;height:20px;padding:0;border-radius:50%;font-size:11px;line-height:1;background:#222c;color:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
 .mic.on{animation:micwave 1.6s ease-out infinite}
 @keyframes micwave{0%{box-shadow:0 0 0 0 rgba(76,201,240,.7),0 0 0 0 rgba(76,201,240,.45)}70%{box-shadow:0 0 0 22px rgba(76,201,240,0),0 0 0 40px rgba(76,201,240,0)}100%{box-shadow:0 0 0 0 rgba(76,201,240,0),0 0 0 0 rgba(76,201,240,0)}}
 @media (prefers-reduced-motion:reduce){.mic.on{animation:none;box-shadow:0 0 0 6px rgba(76,201,240,.5)}}
@@ -229,10 +237,14 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 
 <div id="chatBar">
   <div class="listen" id="listen"><em id="interim">듣고 있어요…</em></div>
-  <div id="attach"><img id="attImg" alt=""><span>사진이 첨부됐어요. 질문을 입력하고 보내세요 (그냥 보내면 "최저가 알려줘")</span><button id="attX" title="첨부 취소">✕</button></div>
+  <div id="attMenu" role="menu">
+    <button data-a="cam" type="button"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2a1 1 0 0 0 .8-.4l.8-1.1A1 1 0 0 1 10.1 4h3.8a1 1 0 0 1 .8.5l.8 1.1a1 1 0 0 0 .8.4h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.2"/></svg></i>카메라</button>
+    <button data-a="photo" type="button"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="14.5" cy="9.5" r="1.6"/><path d="M4.5 17.5l4.6-4.6a1.6 1.6 0 0 1 2.3 0L20 21"/></svg></i>사진</button>
+    <button data-a="file" type="button"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21H13"/><path d="M13 3l6 6v3"/><path d="M13 3v4a2 2 0 0 0 2 2h4"/><circle cx="17.5" cy="17.5" r="3.5"/><path d="M17.5 19.2v-3.4M16 17.2l1.5-1.5 1.5 1.5"/></svg></i>파일</button>
+  </div>
   <div class="composer">
-    <button class="cam" id="btnCam" title="사진으로 질문 (카메라·앨범)" aria-label="사진">📷</button>
-    <div class="inwrap"><input id="txt" type="text" placeholder="메시지 입력" autocomplete="off" enterkeyhint="send">
+    <button class="plus" id="btnPlus" title="첨부 (카메라·사진·파일)" aria-label="첨부" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <div class="inwrap"><div id="attChip"></div><input id="txt" type="text" placeholder="메시지 입력" autocomplete="off" enterkeyhint="send">
     <button class="send" id="btnSend" title="보내기">➤</button></div>
     <button class="mic" id="btnMic" title="대화 (실시간 음성 대화)">
       <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="60" fill="#4cc9f0"/><g stroke="#031a2b" stroke-width="7" stroke-linecap="round"><path d="M42 44v32"/><path d="M60 32v56"/><path d="M78 52v16"/></g></svg>
@@ -241,6 +253,7 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 </div>
 
 <input type="file" id="camIn" accept="image/*" style="display:none">
+<input type="file" id="fileIn" accept=".pdf,application/pdf,.txt,.md,.csv,.json,.log,.xml,.html,.htm,.js,.py,.ini,.yaml,.yml,.tsv,text/*" style="display:none">
 <div id="camOv"><video id="camVid" playsinline muted autoplay></video><div id="camGuide"><i></i><i></i><i></i><i></i></div><div id="camLoad">카메라 준비 중…</div><div id="camNote"></div><button id="camClose" title="닫기">✕</button><div id="camBar"><button id="camAlbum" title="앨범">🖼</button><button id="camShot" title="촬영" aria-label="촬영"></button><button id="camFlip" title="앞·뒤 카메라 전환">🔄</button></div></div>
 <div id="ring">
   <div class="big">⏰</div>
@@ -3657,7 +3670,7 @@ async function shopShow(m) {
 }
 
 /* ───────── 사진으로 질문(카메라·앨범) — 상품을 찍어 "최저가 알려줘" ───────── */
-const ATT = { img: null };
+const ATT = { img: null, file: null };
 function camShrink(file, max, q) {
   return new Promise((res, rej) => {
     const u = URL.createObjectURL(file), im = new Image();
@@ -3665,7 +3678,53 @@ function camShrink(file, max, q) {
     im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('img')); }; im.src = u;
   });
 }
-function attClear() { ATT.img = null; $('attach').classList.remove('on'); $('txt').placeholder = '메시지 입력'; }
+function attRender() {   // 채팅창 안에 작은 썸네일(사진) 또는 파일 이름 칩을 붙인다. ✕ 로 삭제
+  const c = $('attChip'), has = !!(ATT.img || ATT.file);
+  c.innerHTML = ATT.img ? '<span class="th"><img src="' + ATT.img.url + '" alt="첨부한 사진"><button type="button" class="x" aria-label="첨부 삭제">✕</button></span>' : ATT.file ? '<span class="th"><em>📄 ' + esc(ATT.file.name) + '</em><button type="button" class="x" aria-label="첨부 삭제">✕</button></span>' : '';
+  c.classList.toggle('on', has);
+  $('txt').style.paddingLeft = has ? (c.offsetWidth + 16) + 'px' : '';
+  $('txt').placeholder = ATT.img ? '사진에 대해 물어보세요 (예: 이거 최저가 알려줘)' : ATT.file ? '파일에 대해 물어보세요 (비우면 요약해요)' : '메시지 입력';
+}
+function attClear() { ATT.img = null; ATT.file = null; attRender(); }
+function attImage(img) { ATT.file = null; ATT.img = img; attRender(); $('txt').focus(); }
+$('attChip').addEventListener('click', e => { if (e.target.closest('.x')) attClear(); });
+const attMenu = on => { const m = $('attMenu'); m.classList.toggle('on', on); $('btnPlus').classList.toggle('open', on); $('btnPlus').setAttribute('aria-expanded', on ? 'true' : 'false'); };
+$('btnPlus').onclick = e => { e.stopPropagation(); unlockAudio(); attMenu(!$('attMenu').classList.contains('on')); };
+document.addEventListener('click', e => { if ($('attMenu').classList.contains('on') && !e.target.closest('#attMenu')) attMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') attMenu(false); });
+$('attMenu').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (!b) return; attMenu(false); const a = b.dataset.a; if (a === 'cam') camOpen(false); else if (a === 'photo') camPick(); else if (a === 'file') { $('fileIn').value = ''; $('fileIn').click(); } });
+$('fileIn').onchange = async () => {
+  const f = $('fileIn').files && $('fileIn').files[0]; if (!f) return;
+  const isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+  if (/^image\//.test(f.type)) return toast('사진은 + 메뉴의 "사진"으로 첨부해 주세요');
+  if (!isPdf && /\.(docx?|xlsx?|pptx?|hwp|hwpx|zip|mp[34]|m4a)$/i.test(f.name)) return toast('지금은 PDF와 txt·csv·md·json 같은 글자 파일만 첨부할 수 있어요');
+  if (f.size > (isPdf ? 2.2e6 : 3e6)) return toast('파일이 너무 커요 (' + (isPdf ? 'PDF 2MB' : '3MB') + ' 이하)');
+  try {
+    if (isPdf) {
+      const buf = new Uint8Array(await f.arrayBuffer()); let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+      ATT.img = null; ATT.file = { name: f.name.slice(0, 60), mime: 'application/pdf', data: btoa(bin) };
+    } else {
+      const t = await f.text(); if (t.indexOf('\u0000') >= 0) return toast('글자 파일이 아니에요');
+      ATT.img = null; ATT.file = { name: f.name.slice(0, 60), text: t.slice(0, 60000) };
+    }
+  } catch (e) { return toast('파일을 읽지 못했어요'); }
+  attRender(); $('txt').focus();
+};
+async function fileHandle(raw, f) {
+  const q = String(raw || '').trim() || '이 파일 내용을 요약해 줘';
+  addMsg('me', '<span style="display:inline-block;padding:3px 9px;border-radius:8px;background:#0003;margin-bottom:6px;font-size:13px">📄 ' + esc(f.name) + '</span><br>' + esc(q));
+  hEnsure(); hLog('me', '[파일 ' + f.name + '] ' + q); if (RES) RES.turns.push({ r: 'me', t: '[파일] ' + q, at: Date.now() });
+  if (!gKey()) return bot('파일 질문은 AI 연결이 필요해요. 런처의 AI 설정에서 연결해 주세요.');
+  sys('파일을 읽는 중…'); Busy.start(); let j = {};
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 50000);
+  try {
+    const r = await fetch(GURL.replace('assistant-ai', 'assistant-doc'), { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: gKey(), q, file: f.data ? { name: f.name, mime: f.mime, data: f.data } : { name: f.name, text: f.text } }) });
+    j = await r.json().catch(() => ({})); if (!r.ok && !j.error) j.error = 'http' + r.status;
+  } catch (e) { j = { error: e && e.name === 'AbortError' ? '응답이 늦어요' : '연결 실패' }; } finally { clearTimeout(to); Busy.stop(); }
+  if (!j.text) return bot('파일을 분석하지 못했어요 (' + (j.error === 'limit' ? '오늘 AI 사용 한도를 넘었어요' : j.error === 'rate' ? '잠시 후 다시' : j.error || '오류') + ')');
+  const ans = String(j.text).trim();
+  bot(ans.slice(0, 1800), { html: '<b>📄 ' + esc(f.name) + '</b><br>' + esc(ans).replace(/\n/g, '<br>'), say: ans.slice(0, 300) });
+}
 function liveImage(img) {
   if (!LIVE.on || !LIVE.ready) return toast('음성 연결이 준비되면 다시 보내 주세요');
   liveSend({ realtimeInput: { video: { data: img.data, mimeType: img.mime } } });
@@ -3686,19 +3745,17 @@ async function camOpen(live) {
   if (!(await camStart())) { camStop(); toast('카메라를 열지 못해 사진 선택으로 열어요'); return camPick(); }
   if (live) { clearInterval(CAM.t); CAM.t = setInterval(() => { if (!LIVE.on || !LIVE.ready) return; const f = camFrame(640, 0.6); if (f) liveSend({ realtimeInput: { video: { data: f.data, mimeType: f.mime } } }); }, 1000); }
 }
-$('btnCam').onclick = () => { unlockAudio(); camOpen(false); };
 $('liveCam').onclick = () => camOpen(true);
 $('camClose').onclick = camStop;
 $('camFlip').onclick = async () => { CAM.facing = CAM.facing === 'environment' ? 'user' : 'environment'; if (!(await camStart())) toast('카메라를 전환하지 못했어요'); };
 $('camAlbum').onclick = camPick;
-$('camShot').onclick = () => { const f = camFrame(1280, 0.85); if (!f) return toast('카메라가 아직 준비되지 않았어요'); camStop(); ATT.img = f; $('attImg').src = f.url; $('attach').classList.add('on'); $('txt').placeholder = '예: 이거 최저가 알려줘'; $('txt').focus(); };
+$('camShot').onclick = () => { const f = camFrame(1280, 0.85); if (!f) return toast('카메라가 아직 준비되지 않았어요'); camStop(); attImage(f); };
 window.addEventListener('pagehide', camStop);
-$('attX').onclick = attClear;
 $('camIn').onchange = async () => {
   const f = $('camIn').files && $('camIn').files[0]; if (!f) return;
   let img; try { img = await camShrink(f, 1280, 0.82); if (img.data.length > 2400000) img = await camShrink(f, 900, 0.7); } catch (e) { return toast('사진을 읽지 못했어요'); }
   if (LIVE.on) return liveImage(img);
-  camStop(); ATT.img = img; $('attImg').src = img.url; $('attach').classList.add('on'); $('txt').placeholder = '예: 이거 최저가 알려줘'; $('txt').focus();
+  camStop(); attImage(img);
 };
 const CONF_KO = { high: '높음', mid: '보통', low: '낮음' };
 async function imgHandle(raw, img) {
@@ -3716,7 +3773,7 @@ async function imgHandle(raw, img) {
 }
 
 /* ───────── 입력창·시작 ───────── */
-function sendTyped() { const v = $('txt').value.trim(); if (!v && !ATT.img) return; $('txt').value = ''; lastVoice = false; unlockAudio(); if (ATT.img) { const im = ATT.img; attClear(); return void imgHandle(v, im); } handleText(v); }
+function sendTyped() { const v = $('txt').value.trim(); if (!v && !ATT.img && !ATT.file) return; $('txt').value = ''; lastVoice = false; unlockAudio(); if (ATT.img) { const im = ATT.img; attClear(); return void imgHandle(v, im); } if (ATT.file) { const fl = ATT.file; attClear(); return void fileHandle(v, fl); } handleText(v); }
 $('btnSend').onclick = sendTyped;
 $('txt').addEventListener('paste', () => setTimeout(() => { if (looksLikeMessage($('txt').value)) sendTyped(); }, 30));
 $('txt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendTyped(); } });

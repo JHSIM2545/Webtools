@@ -127,6 +127,9 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 .card .tx small{display:block;color:var(--sub);font-size:12.5px;margin-top:3px;line-height:1.5}
 .card .x{flex:none;padding:4px 9px;border-radius:8px;color:var(--sub)}
 .card.off{opacity:.55}
+.card.mc{border-color:color-mix(in srgb,var(--mc) 45%,transparent);background:color-mix(in srgb,var(--mc) 9%,var(--panel));border-left:4px solid var(--mc)}
+.card.mc .mapp{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:color-mix(in srgb,var(--mc) 80%,#fff);margin-bottom:3px;letter-spacing:.2px}
+.card.mc .mapp i{width:7px;height:7px;border-radius:50%;background:var(--mc);display:block}
 .pill{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--panel2);color:var(--sub);margin-left:6px;vertical-align:1px}
 .pill.on{background:#10304a;color:var(--accent)}
 .empty{padding:50px 10px;text-align:center;color:var(--sub);line-height:1.7;font-size:14px}
@@ -2339,7 +2342,7 @@ function drwRender() {
     b.appendChild(it);
   });
 }
-const DNAV = [['chat', '💬', '대화', ''], ['memo', '📝', '메모', 'cMemo'], ['event', '📅', '일정', 'cEvent'], ['alarm', '⏰', '알람', 'cAlarm'], ['kakao', '💛', '카톡', 'cKakao']];
+const DNAV = [['chat', '🤖', '대화', ''], ['memo', '📝', '메모', 'cMemo'], ['event', '📅', '일정', 'cEvent'], ['alarm', '⏰', '알람', 'cAlarm'], ['kakao', '💬', '메신저', 'cKakao']];
 function drwNavRender() {
   const cur = (document.querySelector('#tabs button.on') || {}).dataset; const t = cur ? cur.t : 'chat', n = $('drwNav'); n.innerHTML = '';
   DNAV.forEach(([k, ic, nm, cid]) => {
@@ -3622,22 +3625,24 @@ async function kkHandle(it) {
   else kkSay('새 메시지가 있는 방이 ' + un.length + '곳이에요. ' + un.slice(0, 5).map(r => r.name + ' ' + r.unread + '개').join(', ') + '. 어느 방을 요약할까요?', '<b>새 메시지가 있는 방</b>', un.slice(0, 8).map(r => ({ label: r.name + ' ' + r.unread, fn: () => kkSummary(r) })));
   return true;
 }
+const KK_APPS = { kakao: ['카카오톡', '#fee500'], sms: ['문자(SMS)', '#4f9dff'], line: ['라인', '#06c755'], telegram: ['텔레그램', '#29b6f6'], whatsapp: ['왓츠앱', '#25a18e'], messenger: ['페이스북 메신저', '#a66bff'], wechat: ['위챗', '#7bd339'], discord: ['디스코드', '#7b8cff'], slack: ['슬랙', '#e8a33d'] };
+function kkApp(r) { const k = r.ak || 'kakao', d = KK_APPS[k] || ['기타', '#9aa4b2']; return { n: r.app || d[0], c: d[1] }; }
+function kkWhen(t) { const d = new Date(t), n = new Date(); return (d.toDateString() === n.toDateString() ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + hmm(t); }
 function renderKakao() {
   const el = $('pKakao'), B = kkB();
-  if (!B) { $('cKakao').textContent = 0; el.innerHTML = '<div class="empty">카톡 도우미는 SIM Tools 안드로이드 앱에서만 쓸 수 있어요<br>앱이 구버전이면 업데이트해 주세요</div>'; return; }
+  if (!B) { $('cKakao').textContent = 0; el.innerHTML = '<div class="empty">SIM Tools 안드로이드 앱에서만 쓸 수 있어요</div>'; return; }
   const ok = B.allowed(), a = kkRooms();
   kkBadge(a);
-  el.innerHTML = (ok ? '' : '<div class="banner"><b>알림 접근을 허용해 주세요.</b><br>스위치가 회색으로 막혀 있으면 ① 앱 정보 → 오른쪽 위 ⋮ → <b>제한된 설정 허용</b> ② 알림 접근 설정에서 켜기</div><div class="card"><div class="tx"><b>설정 열기</b></div><button data-kk="info">① 앱 정보</button><button data-kk="access">② 알림 접근</button></div>')
-    + '<div class="banner">오른쪽 <b>스위치를 켠 방</b>만 대화 내용을 <b>이 폰에 3일간</b> 저장해요(요약·답장은 켠 방에서만 돼요). 꺼 둔 방은 내용은 저장하지 않고 <b>새 카톡이 몇 개 왔는지</b>만 세요. 요약하면 그 대화가 AI(Gemini)로 전송돼요.</div>'
-    + (a.length ? a.map(r => { const off = !r.on, n = kkNew(r), id = esc(r.id); return '<div class="card"><div class="tx"><b>' + esc(r.name) + (n ? '<span class="pill' + (off ? '' : ' on') + '">' + n + '</span>' : '') + '</b><small>' + (r.group ? '👥 단체방' : '👤 1:1') + (r.group && !r.named && r.ls ? ' · 최근 보낸 사람 ' + esc(r.ls) : '') + ' · ' + esc(fmtDT(new Date(r.last))) + (r.on ? ' · 저장 ' + r.count + '개' + (r.canReply ? '' : ' · 새 메시지가 와야 답장 가능') : ' · 저장 안 함') + '</small>'
-      + (off ? '<small style="display:block;margin-top:5px;color:var(--text)">' + (n ? '📩 새 카톡 <b>' + n + '개</b>가 왔어요. ' : '') + '내용을 보려면 오른쪽 스위치를 켜세요(켠 뒤부터 저장돼요).</small>' + (n ? '<div><button data-kk="seen" data-id="' + id + '">확인했어요</button></div>' : '') : '')
+  el.innerHTML = (ok ? '' : '<div class="banner"><b>알림 접근을 허용해 주세요.</b><br>① 앱 정보 → ⋮ → <b>제한된 설정 허용</b> ② 알림 접근 켜기</div><div class="card"><div class="tx"><b>설정 열기</b></div><button data-kk="info">① 앱 정보</button><button data-kk="access">② 알림 접근</button></div>')
+    + (a.length ? a.map(r => { const off = !r.on, n = kkNew(r), id = esc(r.id), ap = kkApp(r); return '<div class="card mc" style="--mc:' + ap.c + '"><div class="tx"><span class="mapp"><i></i>' + esc(ap.n) + '</span><b>' + esc(r.name) + (n ? '<span class="pill' + (off ? '' : ' on') + '">' + n + '</span>' : '') + '</b><small>' + (r.group ? '👥 단체방' : '👤 1:1') + (r.group && !r.named && r.ls ? ' · 최근 보낸 사람 ' + esc(r.ls) : '') + (r.last ? ' · ' + esc(kkWhen(r.last)) : '') + (r.on ? ' · 저장 ' + (r.count || 0) + '개' : '') + '</small>'
+      + (off && n ? '<div><button data-kk="seen" data-id="' + id + '">확인했어요</button></div>' : '')
       + (r.on ? '<div><button data-kk="view" data-id="' + id + '">' + (KK.open === r.id ? '접기' : '내용') + '</button> <button data-kk="sum" data-id="' + id + '">요약</button> <button data-kk="reply" data-id="' + id + '">답장</button></div>' : '')
-      + (r.on && KK.open === r.id ? kkMsgs(r.id).slice(-30).map(m => '<small style="display:block;margin-top:6px"><b>' + esc(m.s) + '</b> ' + esc(m.t) + ' (' + esc(hmm(m.at)) + ')</small>').join('') : '')
-      + '<div style="margin-top:6px"><button data-kk="ren" data-id="' + id + '">✏ 방 이름 바꾸기</button>' + (r.dbg ? ' <button data-kk="dbg" data-id="' + id + '">🔍 알림 정보</button>' : '') + '</div>'
+      + (r.on && KK.open === r.id ? kkMsgs(r.id).slice(-30).map(m => '<small style="display:block;margin-top:6px"><b style="display:inline">' + esc(m.s) + '</b> ' + esc(m.t) + ' (' + esc(hmm(m.at)) + ')</small>').join('') : '')
+      + '<div style="margin-top:6px"><button data-kk="ren" data-id="' + id + '">✏ 이름</button>' + (r.dbg ? ' <button data-kk="dbg" data-id="' + id + '">🔍 정보</button>' : '') + '</div>'
       + (r.dbg && KK.dbg === r.id ? '<small style="display:block;margin-top:6px;word-break:break-all">' + esc(r.dbg) + '</small>' : '')
       + '</div><div style="display:flex;flex-direction:column;align-items:center;gap:3px;flex:none"><label class="sw"><input type="checkbox" data-kkon="' + id + '"' + (r.on ? ' checked' : '') + '><i></i></label><small style="font-size:10.5px;color:var(--sub);white-space:nowrap">' + (r.on ? '저장 중' : '저장 안 함') + '</small></div></div>'; }).join('')
-      : '<div class="empty">아직 받은 카톡 알림이 없어요<br>새 카톡이 오면 방이 여기에 나타나요</div>')
-    + (a.length ? '<div class="card"><div class="tx"><b>저장한 카톡 모두 지우기</b></div><button data-kk="clear">삭제</button></div>' : '');
+      : '<div class="empty">아직 받은 메시지 알림이 없어요</div>')
+    + (a.length ? '<div style="text-align:center;margin:6px 0 14px"><button data-kk="clear" style="font-size:12.5px;color:var(--sub)">저장한 메시지 모두 지우기</button></div>' : '');
 }
 $('pKakao').addEventListener('click', e => {
   const b = e.target.closest('[data-kk]'); if (!b || !kkB()) return; e.preventDefault();

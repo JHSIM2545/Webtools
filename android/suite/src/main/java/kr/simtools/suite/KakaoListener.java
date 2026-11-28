@@ -9,9 +9,26 @@ import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
-/** 카카오톡 알림만 읽는다(다른 앱 알림은 바로 버린다). 사용자가 '알림 접근'을 허용해야 동작한다. */
+/** 카카오톡·문자 등 메신저 알림만 읽는다(다른 앱 알림은 바로 버린다). 사용자가 '알림 접근'을 허용해야 동작한다. */
 public class KakaoListener extends NotificationListenerService {
     private static final String KAKAO = "com.kakao.talk";
+    /** 읽는 메신저 앱: 패키지 → {구분 키, 표시 이름}. 카카오톡 외에는 키를 방 번호 앞에 붙여 서로 섞이지 않게 한다 */
+    private static String[] appOf(String pkg) {
+        if (pkg == null) return null;
+        switch (pkg) {
+            case "com.kakao.talk": return new String[]{"kakao", "카카오톡"};
+            case "com.samsung.android.messaging": case "com.google.android.apps.messaging": case "com.android.mms":
+            case "com.samsung.android.app.messaging": case "com.sec.android.app.messaging": return new String[]{"sms", "문자(SMS)"};
+            case "jp.naver.line.android": return new String[]{"line", "라인"};
+            case "org.telegram.messenger": case "org.telegram.messenger.web": return new String[]{"telegram", "텔레그램"};
+            case "com.whatsapp": case "com.whatsapp.w4b": return new String[]{"whatsapp", "왓츠앱"};
+            case "com.facebook.orca": return new String[]{"messenger", "페이스북 메신저"};
+            case "com.tencent.mm": return new String[]{"wechat", "위챗"};
+            case "com.discord": return new String[]{"discord", "디스코드"};
+            case "com.Slack": return new String[]{"slack", "슬랙"};
+            default: return null;
+        }
+    }
     private static final String[] ROOM_KEYS = {"android.conversationTitle", "android.subText", "android.summaryText", "android.hiddenConversationTitle"};
 
     @Override
@@ -24,7 +41,9 @@ public class KakaoListener extends NotificationListenerService {
 
     private void handle(StatusBarNotification sbn) {
         try {
-            if (sbn == null || !KAKAO.equals(sbn.getPackageName())) return;
+            if (sbn == null) return;
+            String[] app = appOf(sbn.getPackageName());
+            if (app == null) return;
             Notification n = sbn.getNotification();
             if (n == null || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
             KakaoStore.Reply reply = findReply(n);
@@ -49,9 +68,11 @@ public class KakaoListener extends NotificationListenerService {
             if (!named) room = group ? "이름 확인 안 된 단체방" : title;   // 단체방인데 방 이름을 못 찾았을 때 보낸 사람 이름을 방 이름으로 쓰지 않는다
             if (!named) { String ks = String.valueOf(x.keySet()); dbg.append(" / 알림칸=").append(ks.length() > 300 ? ks.substring(0, 300) : ks); }
             String id = sbn.getTag() != null ? sbn.getTag() : (group && !named ? "g:" + sbn.getId() : "n:" + room);   // 이름을 못 찾은 단체방끼리 한 방으로 합쳐지지 않게 알림 번호로 구분
-            if (sbn.getUser() != null && sbn.getUser().hashCode() != 0) id = id + "@" + sbn.getUser().hashCode();   // 듀얼 메신저 구분
+            String label = app[1];
+            if (sbn.getUser() != null && sbn.getUser().hashCode() != 0) { id = id + "@" + sbn.getUser().hashCode(); label = label + " · 듀얼"; }   // 듀얼 메신저 구분
+            if (!"kakao".equals(app[0])) id = app[0] + ":" + id;
             KakaoStore.reply(id, reply);
-            KakaoStore.add(this, id, room, named, group, title, text, n.when > 0 ? n.when : sbn.getPostTime(), dbg.toString());
+            KakaoStore.add(this, id, label, app[0], room, named, group, title, text, n.when > 0 ? n.when : sbn.getPostTime(), dbg.toString());
         } catch (Exception e) { /* 알 수 없는 형식의 알림은 건너뜀 */ }
     }
 

@@ -1,7 +1,10 @@
 package kr.simtools.suite;
 
 import android.app.Notification;
+import android.app.NotificationChannel;
 import android.app.RemoteInput;
+import android.content.pm.ShortcutInfo;
+import android.os.Build;
 import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -38,16 +41,42 @@ public class KakaoListener extends NotificationListenerService {
                 dbg.append(" / ").append(k.replace("android.", "")).append('=').append(v);
                 if (room.isEmpty() && !v.matches(".*(\\d+\\s*개|새\\s*메시지|안\\s*읽은).*")) room = v;
             }
+            if (room.isEmpty()) room = rankName(sbn, dbg);   // 알림 칸에 방 이름이 없으면 대화 바로가기·대화 채널 이름에서 찾는다
             boolean groupFlag = x.getBoolean("android.isGroupConversation", false);
             if (groupFlag) dbg.append(" / 단체방 표시");
             boolean named = !room.isEmpty();
             boolean group = groupFlag || (named && !room.equals(title));
-            if (!named) room = title;
-            String id = sbn.getTag() != null ? sbn.getTag() : "n:" + room;
+            if (!named) room = group ? "이름 확인 안 된 단체방" : title;   // 단체방인데 방 이름을 못 찾았을 때 보낸 사람 이름을 방 이름으로 쓰지 않는다
+            if (!named) { String ks = String.valueOf(x.keySet()); dbg.append(" / 알림칸=").append(ks.length() > 300 ? ks.substring(0, 300) : ks); }
+            String id = sbn.getTag() != null ? sbn.getTag() : (group && !named ? "g:" + sbn.getId() : "n:" + room);   // 이름을 못 찾은 단체방끼리 한 방으로 합쳐지지 않게 알림 번호로 구분
             if (sbn.getUser() != null && sbn.getUser().hashCode() != 0) id = id + "@" + sbn.getUser().hashCode();   // 듀얼 메신저 구분
             KakaoStore.reply(id, reply);
             KakaoStore.add(this, id, room, named, group, title, text, n.when > 0 ? n.when : sbn.getPostTime(), dbg.toString());
         } catch (Exception e) { /* 알 수 없는 형식의 알림은 건너뜀 */ }
+    }
+
+    /** 방 이름을 알림 정보에서 못 찾았을 때: 대화 바로가기(ShortcutInfo)의 이름 → 대화 채널의 이름 순서로 찾는다(안드로이드 11 이상) */
+    private String rankName(StatusBarNotification sbn, StringBuilder dbg) {
+        try {
+            if (Build.VERSION.SDK_INT < 30) return "";
+            RankingMap rm = getCurrentRanking();
+            if (rm == null) return "";
+            Ranking r = new Ranking();
+            if (!rm.getRanking(sbn.getKey(), r)) return "";
+            ShortcutInfo si = r.getConversationShortcutInfo();
+            if (si != null && si.getShortLabel() != null) {
+                String v = si.getShortLabel().toString().trim();
+                dbg.append(" / 바로가기=").append(v);
+                if (!v.isEmpty() && !v.matches(".*(\\d+\\s*개|새\\s*메시지|안\\s*읽은).*")) return v;
+            }
+            NotificationChannel ch = r.getChannel();
+            if (ch != null && ch.getConversationId() != null && ch.getName() != null) {
+                String v = ch.getName().toString().trim();
+                dbg.append(" / 대화채널=").append(v);
+                if (!v.isEmpty()) return v;
+            }
+        } catch (Exception e) { /* 못 찾으면 비워 둔다 */ }
+        return "";
     }
 
     private static String str(Bundle x, String k) {

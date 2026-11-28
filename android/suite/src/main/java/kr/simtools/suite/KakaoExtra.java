@@ -43,6 +43,8 @@ final class KakaoExtra {
         @JavascriptInterface public String rooms() { return KakaoStore.list(a); }
         @JavascriptInterface public void setRoom(String id, boolean on) { KakaoStore.setOn(a, id, on); }
         @JavascriptInterface public String messages(String id) { return KakaoStore.messages(a, id); }
+        @JavascriptInterface public void seen(String id) { KakaoStore.seen(a, id); }
+        @JavascriptInterface public void rename(String id, String name) { KakaoStore.rename(a, id, name); }
         @JavascriptInterface public void markRead(String id, String upTo) { try { KakaoStore.markRead(a, id, Long.parseLong(upTo)); } catch (Exception e) { /* 무시 */ } }
         @JavascriptInterface public String send(String id, String text) { return KakaoStore.send(a, id, text); }
         @JavascriptInterface public void clear() { KakaoStore.clear(a); }

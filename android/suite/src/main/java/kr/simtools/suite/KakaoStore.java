@@ -60,8 +60,12 @@ final class KakaoStore {
             JSONObject all = rooms(c), r = all.optJSONObject(id);
             if (r == null) r = new JSONObject().put("on", false).put("read", 0);
             // 방 이름이 담긴 알림으로 한 번 알아낸 이름은, 이름 칸이 없는 알림(보낸 사람 이름만 있는 것)으로 덮어쓰지 않는다
-            if (named || !r.optBoolean("named")) r.put("name", name).put("group", group).put("named", named);
-            r.put("dbg", dbg).put("last", Math.max(at, r.optLong("last")));
+            if (!r.optBoolean("alias") && (named || !r.optBoolean("named"))) r.put("name", name).put("group", group).put("named", named);
+            r.put("dbg", dbg).put("last", Math.max(at, r.optLong("last"))).put("ls", sender);
+            if (!r.optBoolean("on")) {   // 저장하지 않는 방도 새 카톡이 몇 개 왔는지는 센다(내용은 저장하지 않는다). 같은 알림이 다시 올라온 것은 세지 않는다
+                String k = at + "|" + sender + "|" + text.hashCode();
+                if (!k.equals(r.optString("offk"))) r.put("offk", k).put("offn", r.optInt("offn") + 1);
+            }
             all.put(id, r);
             if (all.length() > MAX_ROOM) {   // 오래된 '꺼진 방'부터 정리
                 String old = null; long t = Long.MAX_VALUE;
@@ -105,7 +109,7 @@ final class KakaoStore {
         try {
             JSONObject all = rooms(c), r = all.optJSONObject(id);
             if (r == null) return;
-            r.put("on", on);
+            r.put("on", on).put("offn", 0);
             SharedPreferences.Editor ed = sp(c).edit().putString("rooms", all.toString());
             if (!on) ed.remove("m:" + id);   // 끄면 저장해 둔 대화도 지운다
             ed.apply();
@@ -118,6 +122,26 @@ final class KakaoStore {
         JSONArray a = fresh(msgs(c, id));
         try { for (int i = 0; i < a.length(); i++) a.getJSONObject(i).put("new", a.getJSONObject(i).optLong("at") > r.optLong("read")); } catch (Exception e) { /* 표시만 생략 */ }
         return a.toString();
+    }
+
+    /** 저장하지 않는 방의 '새 카톡 N개' 표시를 지운다 */
+    static synchronized void seen(Context c, String id) {
+        try {
+            JSONObject all = rooms(c), r = all.optJSONObject(id);
+            if (r == null) return;
+            r.put("offn", 0);
+            sp(c).edit().putString("rooms", all.toString()).apply();
+        } catch (Exception e) { /* 그대로 둠 */ }
+    }
+
+    /** 방 이름을 사용자가 직접 정한다(자동으로 찾은 이름보다 우선) */
+    static synchronized void rename(Context c, String id, String name) {
+        try {
+            JSONObject all = rooms(c), r = all.optJSONObject(id);
+            if (r == null || name == null || name.trim().isEmpty()) return;
+            r.put("name", name.trim().length() > 40 ? name.trim().substring(0, 40) : name.trim()).put("named", true).put("alias", true);
+            sp(c).edit().putString("rooms", all.toString()).apply();
+        } catch (Exception e) { /* 그대로 둠 */ }
     }
 
     static synchronized void markRead(Context c, String id, long upTo) {

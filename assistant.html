@@ -212,6 +212,8 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #aiBusy{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translate(-50%,-14px);z-index:120;display:flex;align-items:center;gap:10px;padding:11px 18px;border-radius:99px;background:rgba(18,24,38,.96);border:1px solid #2b6cff66;color:#e8f0ff;font-size:15px;font-weight:600;box-shadow:0 8px 28px rgba(43,108,255,.35);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;white-space:nowrap}
 #aiBusy.on{opacity:1;transform:translate(-50%,0)}
 #aiBusy .ico{font-size:18px;display:inline-block;animation:abSpin 1.6s ease-in-out infinite}
+#aiBusy{display:none!important}
+.msg.busy{color:var(--sub)}.msg.busy .dots{display:inline-flex;gap:4px;margin-left:6px;vertical-align:middle}.msg.busy .dots i{width:6px;height:6px;border-radius:50%;background:var(--accent);display:block;animation:abDot 1s infinite ease-in-out}.msg.busy .dots i:nth-child(2){animation-delay:.16s}.msg.busy .dots i:nth-child(3){animation-delay:.32s}
 #aiBusy .dots{display:inline-flex;gap:4px;margin-left:2px}
 #aiBusy .dots i{width:7px;height:7px;border-radius:50%;background:#6aa6ff;display:block;animation:abDot 1s infinite ease-in-out}
 #aiBusy .dots i:nth-child(2){animation-delay:.16s}#aiBusy .dots i:nth-child(3){animation-delay:.32s}
@@ -1600,7 +1602,7 @@ function briefIntent(t) {
 async function briefHandle(m) {
   try {
     if (m.k === 'bwx' || m.k === 'bbrief') {
-      sys('날씨를 확인하는 중…'); const v = await brWeather(), text = brWxText(v, m.day || 0);
+      const v = await brWeather(), text = brWxText(v, m.day || 0);
       if (!text) { if (m.k === 'bwx') return bot('날씨 정보를 가져오지 못했어요.'); }
       else if (m.k === 'bwx') return bot(text, { html: brWxHtml(v), btns: [{ label: 'SIM Brief 열기', href: 'brief.html' }] });
       else bot(text, { html: brWxHtml(v) });
@@ -1638,7 +1640,7 @@ function aicallIntent(t) {
 const aicallErr = e => ({ AO002: 'AI 발신이 막혀 있어요. KAT 운영자가 발신을 멈췄거나 체험·이용이 중지된 상태예요(KAT 콘솔에서 확인).', AO016: '체험 발신 시간을 모두 사용했어요.', KC008: 'KAT Cloud 체험 기간이 끝났어요.', KC161: '프로젝트 예산 설정 때문에 AI 발신이 멈춰 있어요(KAT 콘솔 사용량·예산).', AO013: '이미 통화 중인 AI 발신이 있어요. 끝난 뒤 다시 걸어 주세요.', AO014: '오늘 AI 발신 한도를 넘었어요.' }[e && e.code] || (e && e.status === 429 ? '오늘 전화 대행 한도를 넘었어요.' : '전화를 걸지 못했어요. ' + (e && e.message || '')));
 async function aicheckRun() {
   if (!gKey()) return bot('AI 전화 점검을 하려면 등록된 전화번호가 필요해요. ✨에서 먼저 입력해 주세요.', { btns: [{ label: '📱 전화번호 등록', primary: true, fn: openAi }] });
-  sys('AI 전화 연결을 점검하는 중…'); Busy.start(); let r = null, err = null;
+  Busy.start(); let r = null, err = null;
   try { r = await acallApi({ action: 'setup' }); } catch (e) { err = e; } finally { Busy.stop(); }
   const again = [{ label: '🔄 다시 점검', fn: () => aicheckRun() }];
   if (err) {
@@ -1751,12 +1753,12 @@ async function aicallLast() {
   if (!gKey()) return bot('통화 내역을 보려면 등록된 전화번호가 필요해요. ✨에서 먼저 입력해 주세요.', { btns: [{ label: '📱 전화번호 등록', primary: true, fn: openAi }] });
   let l = callLast();
   if (!l || !l.rid) {   // 이 기기에 기록이 없으면(업데이트 전에 건 통화 등) 서버에 남은 마지막 발신을 찾는다
-    sys('통화 내역을 찾는 중…');
+    
     try { const x = await acallApi({ action: 'last' }); if (x && x.requestId) { const no = String(x.to || ''); let nm = no ? '…' + no.slice(-4) + ' 번호' : '상대'; try { await loadContacts(); const c = contacts.find(c => [c.mobile, c.tel].some(v => String(v || '').replace(/\D/g, '') === no)); if (c) nm = c.name || c.company || nm; } catch (e) {} l = { rid: x.requestId, name: nm, purpose: x.purpose || '', at: Date.parse(x.at) || Date.now() }; callRemember(l); } } catch (e) { return bot('통화 내역을 찾지 못했어요. ' + (e.message || '')); }
   }
   if (!l || !l.rid) return bot('아직 AI가 대신 건 통화 기록이 없어요. "OO에게 전화해서 …라고 해 줘"로 먼저 걸어 보세요.');
-  sys('통화 내역을 불러오는 중…'); let f;
-  try { f = await acallApi({ action: 'status', requestId: l.rid }); } catch (e) { return bot('통화 내역을 불러오지 못했어요. ' + (e.message || '')); }
+  let f;
+  Busy.start(); try { f = await acallApi({ action: 'status', requestId: l.rid }); } catch (e) { return bot('통화 내역을 불러오지 못했어요. ' + (e.message || '')); } finally { Busy.stop(); }
   const r = callResult(l.name || '상대', l.purpose || '', f);
   bot(r.say, { html: r.html + '<span class="sub">' + esc(new Date(l.at || Date.now()).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + ' 통화</span>', btns: [{ label: '🔄 다시 불러오기', fn: aicallLast }] });
 }
@@ -1846,21 +1848,22 @@ const Busy = (() => {
       nextAt = t + 1.15;
     } catch (e) {}
   }
+  let bub = null;
   function start(txt) {
-    n++; const el = $('aiBusy'); if (txt) el.querySelector('.txt').textContent = txt;
-    if (n > 1) return; el.classList.add('on');
+    n++; if (n > 1) return;
+    if (!LIVE.on) { try { bub = document.createElement('div'); bub.className = 'msg bot busy'; bub.innerHTML = esc(txt || 'AI가 응답을 준비하고 있습니다') + '<span class="dots"><i></i><i></i><i></i></span>'; $('chat').appendChild(bub); scrollEnd(); } catch (e) { bub = null; } }
     if (on()) { cycle(); timer = setInterval(() => { if (!on()) return; cycle(); if (LIVE.on) LIVE.quietUntil = Date.now() + 700; }, 1150); }
     clearTimeout(guard); guard = setTimeout(() => { n = 1; stop(); }, 120000);
   }
   function stop() {
     if (n > 0) n--; if (n > 0) return;
-    clearInterval(timer); timer = null; clearTimeout(guard); $('aiBusy').classList.remove('on'); $('aiBusy').querySelector('.txt').textContent = 'AI가 찾아보고 있습니다';
+    clearInterval(timer); timer = null; clearTimeout(guard); if (bub) { try { bub.remove(); } catch (e) {} bub = null; }
   }
   const all = () => { n = 1; stop(); };
   return { start, stop, all, isOn: () => n > 0 };
 })();
 async function askGemini(text) {   // true=처리함, false=실패 → 호출한 쪽이 로컬 엔진으로 처리
-  sys('Gemini가 해석하는 중…');
+  
   Busy.start();
   try {
     let out; try { out = await geminiCall(gKey(), text, undefined, { ctx: ctxTurns() }); } finally { Busy.stop(); }
@@ -2606,9 +2609,9 @@ async function addFound(list, src, cts) {
 async function importMessage(text) {   // true=처리함, false=일정으로 못 읽음 → 기존 흐름
   let res = null, src = '';
   if (aiUsable()) {
-    sys('문자에서 일정·연락처를 찾는 중…');
-    try { res = parseEv(await geminiCall(gKey(), text, 'events', { kinds: loadKinds().map(k => k.name) })); src = 'AI'; }
-    catch (e) { if (!/등록되지/.test(e.message || '')) aiDownUntil = Date.now() + 3 * 60 * 1000; sys('AI 연결이 불안정해 기본 분석으로 처리해요 (' + (e.message || e) + ')'); }
+    
+    Busy.start(); try { res = parseEv(await geminiCall(gKey(), text, 'events', { kinds: loadKinds().map(k => k.name) })); src = 'AI'; }
+    catch (e) { if (!/등록되지/.test(e.message || '')) aiDownUntil = Date.now() + 3 * 60 * 1000; sys('AI 연결이 불안정해 기본 분석으로 처리해요 (' + (e.message || e) + ')'); } finally { Busy.stop(); }
   }
   if (!res) { const ev = localEvents(text); res = { events: ev, contacts: localContacts(text, (ev[0] && (ev[0].place || ev[0].title)) || '') }; src = '기본'; if (!ev.length && !res.contacts.length) return false; }
   else if (!res.contacts.length) res.contacts = localContacts(text, (res.events[0] && (res.events[0].place || res.events[0].title)) || '');   // AI가 번호를 놓쳐도 보충
@@ -2861,7 +2864,7 @@ async function dailyFetch(m) {
   return { j };
 }
 async function dailyShow(m) {
-  sys('일일실적보고를 만드는 중…');
+  
   const r = await dailyFetch(m); if (r.err) return bot(r.err);
   const j = r.j, copied = await copyText(j.text);
   return bot(j.speech, { html: dailyHtml(j, copied), btns: [{ label: '📋 다시 복사', primary: true, fn: async () => { const ok = await copyText(j.text); sys(ok ? '복사했어요.' : '복사하지 못했어요. 글을 길게 눌러 직접 복사해 주세요.'); } }] });
@@ -2973,7 +2976,7 @@ async function salesAsk(m) {
   const phone = gKey();
   if (!phone) return bot('일보를 조회하려면 등록된 전화번호가 필요해요. 런처의 AI 설정에서 전화번호를 등록해 주세요.', { btns: [{ label: 'AI 설정 열기', primary: true, fn: openAi }] });
   if (m.k === 'lookup' && !m.q && !m.kind) { pending = newP('sales', {}); pending.ask = 'salescust'; return bot('어떤 계약처를 조회할까요? 이름의 일부만 말씀하셔도 돼요.', { tok: pending.tok, btns: [{ label: '취소', fn: () => cancelP('취소했어요.') }] }); }
-  sys('영업일보를 조회하는 중…');
+  
   const { j, err } = await salesCall(m);
   if (err || !j || !j.text) return bot('일보를 조회하지 못했어요' + (err ? ' (' + err + ')' : '') + '. 잠시 뒤 다시 시도해 주세요.');
   let html = salesHtml(m, j);
@@ -3536,7 +3539,7 @@ function recipeIntent(raw) {
   return { k: 'recipe', q: t };
 }
 async function recipeShow(m) {
-  sys('레시피를 찾는 중…');
+  
   let rows; try { rows = await recFind(m.q); } catch (e) { return bot(e.message || '레시피를 불러오지 못했어요.'); }
   if (!rows.length) return bot('SIM Recipe에서 해당 레시피를 찾지 못했어요. 이름을 조금 다르게 말씀해 보세요.');
   const named = String(m.q).replace(/레시피|알려|줘|읽어|보여|찾아|말해|들려|내|뭐|있어/g, '').trim();
@@ -3726,7 +3729,7 @@ function shopHtml(j, q) {
   return '<b>🛒 "' + esc(q) + '" 검색 (' + (web ? '웹 검색' : j.site === 'danawa' ? '다나와' : '쿠팡') + ')</b>' + rows + src + warn;
 }
 async function shopShow(m) {
-  sys('상품을 검색하는 중…'); Busy.start(); let r; try { r = await shopCall({ q: m.q, site: m.site }); } finally { Busy.stop(); }
+  Busy.start(); let r; try { r = await shopCall({ q: m.q, site: m.site }); } finally { Busy.stop(); }
   if (r.err) return bot(r.err);
   const j = r.j; if (!j.ok) return bot(j.text || '검색하지 못했어요.', { html: '<b>🛒 검색하지 못했어요</b><span class="sub">' + esc(j.text || '') + ' (' + esc(Object.entries(j.blocked || {}).map(([k, v]) => k + ': ' + v).join(', ')) + ')</span>' });
   return bot(j.text, { html: shopHtml(j, m.q), say: j.text });
@@ -3778,7 +3781,7 @@ async function fileHandle(raw, f) {
   addMsg('me', '<span style="display:inline-block;padding:3px 9px;border-radius:8px;background:#0003;margin-bottom:6px;font-size:13px">📄 ' + esc(f.name) + '</span><br>' + esc(q));
   hEnsure(); hLog('me', '[파일 ' + f.name + '] ' + q); if (RES) RES.turns.push({ r: 'me', t: '[파일] ' + q, at: Date.now() });
   if (!gKey()) return bot('파일 질문은 AI 연결이 필요해요. 런처의 AI 설정에서 연결해 주세요.');
-  sys('파일을 읽는 중…'); Busy.start(); let j = {};
+  Busy.start(); let j = {};
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 50000);
   try {
     const r = await fetch(GURL.replace('assistant-ai', 'assistant-doc'), { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: gKey(), q, file: f.data ? { name: f.name, mime: f.mime, data: f.data } : { name: f.name, text: f.text } }) });
@@ -3825,7 +3828,7 @@ async function imgHandle(raw, img) {
   const text = String(raw || '').trim() || '이거 최저가 알려줘';
   addMsg('me', '<img src="' + img.url + '" alt="" style="display:block;max-width:180px;max-height:180px;border-radius:10px;margin-bottom:6px">' + esc(text));
   hEnsure(); hLog('me', '[사진] ' + text); if (RES) RES.turns.push({ r: 'me', t: '[사진] ' + text, at: Date.now() }); pmNote('me', '[사진] ' + text);
-  sys('사진을 분석하는 중…'); Busy.start(); let r; try { r = await shopCall({ q: text, image: { mime: img.mime, data: img.data } }, 60000); } finally { Busy.stop(); }
+  Busy.start(); let r; try { r = await shopCall({ q: text, image: { mime: img.mime, data: img.data } }, 60000); } finally { Busy.stop(); }
   if (r.err) return bot(r.err);
   const j = r.j || {}, id = j.identified;
   if (j.error) return bot('사진을 처리하지 못했어요. 잠시 뒤 다시 보내 주세요.');
@@ -3844,6 +3847,8 @@ let autoSend = ls.get('SIMAS_AUTOSEND', '0') === '1', autoT = 0;
 $('txt').addEventListener('input', () => { clearTimeout(autoT); if (autoSend && $('txt').value.trim()) autoT = setTimeout(sendTyped, 1600); });
 
 /* ───────── 설정 팝업: ⋮ 메뉴 → 음성대화 · 알람설정 · 메신저설정 · 기본설정 ───────── */
+/* AI·서버에서 답을 기다리는 동안 대화창에 '응답을 준비하고 있습니다' 말풍선(+뚜두둑 소리)을 띄우고, 답이 오면 지운다 */
+[['brWeather'], ['recFind'], ['salesCall']].forEach(([n]) => { try { const f = window[n] || eval(n); if (typeof f !== 'function') return; const w = async function () { Busy.start(); try { return await f.apply(this, arguments); } finally { Busy.stop(); } }; eval(n + ' = w'); } catch (e) {} });
 const SM = { el: null };
 function smClose() { if (SM.el) { SM.el.remove(); SM.el = null; } try { window.SimBrief && SimBrief.stopAlarm && SimBrief.stopAlarm(); } catch (e) {} }
 function smOpen(title, body) {

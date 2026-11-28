@@ -6,7 +6,7 @@
   const URL_ = 'https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-sync';
   const DBS = ['simmemo', 'simphone', 'simaitel', 'simcalendar', 'simassistant', 'simorch-img', 'simmap'];
   const BG = /[?&]bg=1/.test((document.currentScript && document.currentScript.src) || '');   // 도구 화면에서 불러오면 화면 없이 계정 동기화만 한다
-  const LS_JSON = ['onlineTv.v1', 'simcal_types', 'simmsg_opts', 'simmsg_sender', 'simorch.v1', 'simorch.q.v1', 'simorch.set.v1', 'simkbo.team', 'simbrief.v1', 'simkbo.asked', 'simradio.v1', 'simcalc.v1', 'SIMPH_CARDOPT', 'SIMAS_AUTOSEND', 'SIMAS_TTS', 'SIMAS_WAKE', 'simtools_order', 'simpad.v1', 'simteams.v1', 'simprice.v1', 'simmirror.v1'], LS_FILL = ['SIMAS_AI_PHONE', 'S1_KAKAO_MAP_KEY'], LS_KB = 'simas_memory', BASE_KEY = 'SIM_SYNC_BASE', CHUNK = 380000;
+  const LS_JSON = ['onlineTv.v1', 'simcal_types', 'simmsg_opts', 'simmsg_sender', 'simorch.v1', 'simorch.q.v1', 'simorch.set.v1', 'simkbo.team', 'simbrief.v1', 'simkbo.asked', 'simradio.v1', 'simcalc.v1', 'SIMPH_CARDOPT', 'SIMAS_AUTOSEND', 'SIMAS_TTS', 'SIMAS_WAKE', 'simtools_order', 'simpad.v1', 'simteams.v1', 'simprice.v1', 'simmirror.v1', 'simrecipe.v1'], LS_FILL = ['SIMAS_AI_PHONE', 'S1_KAKAO_MAP_KEY'], LS_KB = 'simas_memory', BASE_KEY = 'SIM_SYNC_BASE', CHUNK = 380000;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const lget = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -225,6 +225,7 @@
     if (BG) return bgBoot();
     const hd = document.querySelector('header'), ins = $('btnInstall');
     if (!$('simHdStyle')) { const st = document.createElement('style'); st.id = 'simHdStyle'; st.textContent = 'header button{white-space:nowrap}#btnAcct{flex:none;max-width:140px;display:inline-flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis}@media(max-width:480px){#btnInstall{display:none!important}#btnAcct{max-width:104px}}'; document.head.appendChild(st); }
+    if (!hasTok()) loginWall(true);   // 로그인 흔적이 없으면 확인 전에 먼저 막는다
     if (hd && !$('btnAcct')) { const a = document.createElement('button'); a.id = 'btnAcct'; a.title = '계정 로그인·자동 백업'; a.textContent = '👤 로그인'; a.onclick = acctMenu; hd.insertBefore(a, ins || null); cloudBoot(); }
     if (hd && !$('btnMore')) {   // ⋯ 더보기 메뉴 (기기 동기화)
       const w = document.createElement('div'); w.style.cssText = 'position:relative;flex:none';
@@ -367,36 +368,34 @@
   function acctBtn() { const b = $('btnAcct'); if (!b) return; if (cUser && !photo(cUser) && !photoTried) { photoTried = true; client().then(c => c.auth.getUser()).then(r => { if (r && r.data && r.data.user) { cUser = r.data.user; if (photo(cUser)) acctBtn(); else autoPhoto(); } }).catch(() => {}); } if (cUser) { b.innerHTML = avatar(cUser, 28) + ' <span style="vertical-align:middle">' + esc(who(cUser)) + '</span>'; } else b.textContent = '👤 로그인'; }
   function schedule() { clearInterval(cTimer); if (cUser) cTimer = setInterval(() => { if (!document.hidden) cloudSync().catch(() => {}); }, 5 * 60e3); }
   async function setUser(u, first) {
-    cUser = u || null; acctBtn(); schedule();
+    cUser = u || null; acctBtn(); schedule(); loginWall(!cUser);
     if (cUser && first) { try { const st = await cloudSync(); if (st && (st.put || st.del)) { const b = modal('내 데이터 복원 완료', '<p>서버에 저장된 데이터 ' + st.put + '건을 이 기기에 복원했어요.</p><p style="' + sub + ';margin-top:6px">열려 있는 다른 도구는 새로고침해야 보여요.</p><div style="' + okBtn + '"><button id="syOk">확인</button></div>'); b.querySelector('#syOk').onclick = close; } } catch (e) {} }
   }
+  /* 로그인은 구글 계정만 쓴다 (앱: 기본 브라우저로 구글 로그인 → 앱으로 복귀 / 웹: 바로 구글로 이동) */
+  async function googleLogin(say) {
+    if (NS && NS.openBrowser) { say('브라우저가 열려요. 구글 로그인을 마치면 이 앱으로 돌아와요.'); try { NS.openBrowser(new URL('app-login.html', location.href).href); } catch (e) { say('브라우저를 열지 못했어요: ' + (e.message || e), 1); } return; }
+    say('구글 로그인으로 이동해요…');
+    try { const c = await client(), r = await c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname.replace(/[^/]*$/, 'index.html') } }); if (r.error) throw r.error; } catch (e) { say('구글 로그인을 시작하지 못했어요: ' + (e.message || e), 1); }
+  }
   function authView(msg) {
-    const inp = 'width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;margin-top:6px';
-    const b = modal('로그인', '<p style="' + sub + '">로그인하면 데이터가 내 계정에 자동 백업돼요. 앱을 지우고 다시 깔아도 같은 계정으로 로그인하면 그대로 돌아와요. (SIM Folder와 같은 계정이에요)</p>' +
-      '<label style="' + sub + ';display:block;margin-top:10px">이메일</label><input id="acEm" type="email" inputmode="email" placeholder="name@example.com" autocomplete="email" style="' + inp + '">' +
-      '<label style="' + sub + ';display:block;margin-top:10px">비밀번호 (6자 이상)</label><input id="acPw" type="password" autocomplete="current-password" style="' + inp + '">' +
+    const b = modal('로그인', '<p style="' + sub + '">구글 계정으로 로그인하면 내 데이터가 계정에 자동 백업돼요. 앱을 지우고 다시 깔아도 같은 계정으로 로그인하면 그대로 돌아와요.</p>' +
       '<p id="acMsg" style="margin-top:8px;font-size:13px;color:' + (msg ? '#ff8a8a' : 'var(--sub)') + '">' + esc(msg || '') + '</p>' +
-      '<div style="margin-top:8px;display:flex;gap:8px"><button id="acIn" class="primary" style="flex:1">로그인</button><button id="acUp" style="flex:1">처음이면 가입</button></div>' +
-      '<div style="margin:12px 0 4px;text-align:center;color:var(--sub);font-size:12px">또는</div><button id="acGoogle" style="width:100%">Google로 계속하기</button>' +
+      '<button id="acGoogle" class="primary" style="width:100%;margin-top:8px">Google로 계속하기</button>' +
       '<div style="' + okBtn + '"><button id="acX">닫기</button></div>');
     const say = (t, bad) => { const e = b.querySelector('#acMsg'); e.textContent = t; e.style.color = bad ? '#ff8a8a' : 'var(--sub)'; };
     b.querySelector('#acX').onclick = close;
-    const go = async signup => {
-      const email = b.querySelector('#acEm').value.trim().toLowerCase(), password = b.querySelector('#acPw').value;
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || password.length < 6) return say('이메일과 6자 이상의 비밀번호를 입력해 주세요.', 1);
-      say(signup ? '가입하는 중…' : '로그인하는 중…');
-      try {
-        const c = await client(), r = signup ? await c.auth.signUp({ email, password }) : await c.auth.signInWithPassword({ email, password });
-        if (r.error) throw r.error;
-        if (r.data.session) { close(); await setUser(r.data.session.user, true); }
-        else say('가입했어요. 받은 편지함(스팸함 포함)의 확인 메일 링크를 누른 뒤 로그인해 주세요.');
-      } catch (e) { const m = (e.message || '').toLowerCase(); say(m.includes('not confirmed') ? '이메일 인증이 필요해요. 확인 메일의 링크를 누른 뒤 로그인해 주세요.' : m.includes('invalid login') ? '이메일 또는 비밀번호가 맞지 않아요. 처음이면 "처음이면 가입"을 눌러 주세요.' : m.includes('already') ? '이미 가입된 이메일이에요. 로그인을 눌러 주세요.' : m.includes('rate') || m.includes('seconds') ? '요청이 너무 잦아요. 잠시 후 다시 시도해 주세요.' : '실패했어요: ' + (e.message || e), 1); }
-    };
-    b.querySelector('#acIn').onclick = () => go(false); b.querySelector('#acUp').onclick = () => go(true);
-    b.querySelector('#acPw').addEventListener('keydown', e => { if (e.key === 'Enter') go(false); });
-    b.querySelector('#acGoogle').onclick = async () => {
-      if (NS && NS.openBrowser) { say('브라우저가 열려요. 구글 로그인을 마치면 이 앱으로 돌아와요.'); try { NS.openBrowser(new URL('app-login.html', location.href).href); } catch (e) { say('브라우저를 열지 못했어요: ' + (e.message || e), 1); } return; }   // 구글은 앱 안(WebView) 로그인을 막는다
-      try { const c = await client(), r = await c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname.replace(/[^/]*$/, 'index.html') } }); if (r.error) throw r.error; } catch (e) { say('구글 로그인을 시작하지 못했어요: ' + (e.message || e), 1); } };
+    b.querySelector('#acGoogle').onclick = () => googleLogin(say);
+  }
+  /* 로그인 전에는 런처의 모든 기능을 막고 구글 로그인만 보여 준다 */
+  function loginWall(on) {
+    let g = document.getElementById('simWall');
+    if (!on) { if (g) g.remove(); return; }
+    if (g) return;
+    g = document.createElement('div'); g.id = 'simWall';
+    g.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:var(--bg,#0f1115);color:var(--text,#fff);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;touch-action:none';
+    g.innerHTML = '<div style="max-width:320px;width:100%"><div style="font-size:46px">🔒</div><h2 style="margin:10px 0 6px;font-size:19px">SIM Tools</h2><p style="margin:0 0 18px;color:var(--sub,#9aa);font-size:14px;line-height:1.5">구글 계정으로 로그인해야 모든 앱과 기능을 쓸 수 있어요.<br>내 정보는 계정별로 따로 보관돼요.</p><button id="wallGo" style="width:100%;padding:14px;border-radius:12px;border:0;background:#4a8cff;color:#fff;font:inherit;font-weight:800;font-size:16px">Google로 계속하기</button><p id="wallMsg" style="margin:12px 0 0;font-size:13px;color:var(--sub,#9aa);min-height:18px"></p></div>';
+    (document.body || document.documentElement).appendChild(g);
+    g.querySelector('#wallGo').onclick = () => googleLogin((t, bad) => { const m = g.querySelector('#wallMsg'); m.textContent = t; m.style.color = bad ? '#ff8a8a' : 'var(--sub,#9aa)'; });
   }
   /* ── 로그아웃: 서버에 마지막 백업 → 이 기기의 모든 데이터 삭제 → 로그아웃 ── */
   async function wipeLocal() {
@@ -454,7 +453,7 @@
   }
   const toast_ = t => { const e = $('toast'); if (e) { e.textContent = t; e.classList.add('show'); setTimeout(() => e.classList.remove('show'), 2200); } };
   async function cloudBoot() {
-    try { const c = await client(), { data } = await c.auth.getSession(); if (data.session) { grabPhoto(data.session); await setUser(data.session.user, false), cloudSync().catch(() => {}); }
+    try { const c = await client(), { data } = await c.auth.getSession(); if (data.session) { grabPhoto(data.session); await setUser(data.session.user, false), cloudSync().catch(() => {}); } else loginWall(true);
       c.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_IN' && s) grabPhoto(s); if (ev === 'SIGNED_IN' && s && !cUser) setUser(s.user, true); else if (ev === 'SIGNED_OUT') setUser(null); });
       document.addEventListener('visibilitychange', () => { if (document.hidden && cUser) cloudSync().catch(() => {}); });
       window.addEventListener('pagehide', () => { if (cUser) cloudSync().catch(() => {}); });
@@ -464,7 +463,7 @@
   const notify = st => { if (st && (st.put || st.del)) { try { window.dispatchEvent(new CustomEvent('simsync', { detail: st })); } catch (e) {} } return st; };   // 도구 화면이 듣고 새로 그림
   let bgOn = false;
   const OWNER = 'simyou0928@gmail.com';   // 영업일보 조회 허용 계정(심정환)
-  const GATED = /\/(message|assistant)\.html$/i.test(location.pathname);   // 로그인해야 쓰는 화면
+  const GATED = BG;   // 도구 화면은 전부 로그인해야 쓴다
   const hasTok = () => { try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^sb-.*-auth-token$/.test(k) && localStorage.getItem(k)) return true; } } catch (e) {} return false; };
   function gate(on) {
     let g = document.getElementById('simGate');
@@ -472,7 +471,7 @@
     if (g) return;
     g = document.createElement('div'); g.id = 'simGate';
     g.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:var(--bg,#0f1115);color:var(--text,#fff);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;touch-action:none';
-    g.innerHTML = '<div style="max-width:320px"><div style="font-size:42px">🔒</div><h2 style="margin:10px 0 6px;font-size:18px">로그인 후 사용할 수 있어요</h2><p style="margin:0 0 16px;color:var(--sub,#9aa);font-size:14px;line-height:1.5">SIM 툴즈 첫 화면에서 로그인하면 이 기능을 쓸 수 있어요.</p><a href="index.html" style="display:inline-block;padding:11px 20px;border-radius:10px;background:var(--accent,#4c8dff);color:#fff;text-decoration:none;font-weight:600">로그인하러 가기</a></div>';
+    g.innerHTML = '<div style="max-width:320px"><div style="font-size:42px">🔒</div><h2 style="margin:10px 0 6px;font-size:18px">로그인 후 사용할 수 있어요</h2><p style="margin:0 0 16px;color:var(--sub,#9aa);font-size:14px;line-height:1.5">SIM Tools 첫 화면에서 구글 계정으로 로그인하면 쓸 수 있어요.</p><a href="index.html" style="display:inline-block;padding:11px 20px;border-radius:10px;background:var(--accent,#4c8dff);color:#fff;text-decoration:none;font-weight:600">로그인하러 가기</a></div>';
     (document.body || document.documentElement).appendChild(g);
     ['keydown', 'keyup', 'keypress'].forEach(e => document.addEventListener(e, ev => { if (document.getElementById('simGate')) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true));
   }

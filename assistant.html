@@ -3346,12 +3346,24 @@ function pmMerge(j) {
 document.addEventListener('visibilitychange', () => { if (document.hidden) pmExtractSoon(600); });
 window.addEventListener('pagehide', () => { pmExtractSoon(0); });
 /* 처음 만났을 때 기본 정보 묻기 */
-const ONB_STEPS = [{ k: 'name', q: '먼저, 어떻게 불러드릴까요? 성함을 알려 주세요.' }, { k: 'birth', q: '생년월일(또는 나이)을 알려 주세요. 예: 1975년 3월 12일' }, { k: 'gender', q: '성별은요? (남성 / 여성)' }, { k: 'job', q: '하시는 일(직업)은 무엇인가요?' }, { k: 'title', q: '직위나 직책은요? 없으면 "건너뛰기"라고 해 주세요.' }];
+const ONB_STEPS = [{ k: 'name', q: '먼저, 어떻게 불러드릴까요? 성함을 알려 주세요.' }, { k: 'birth', q: '생년월일을 골라 주세요. (월·일을 모르면 해만 골라도 돼요)' }, { k: 'gender', q: '성별을 선택해 주세요.' }, { k: 'job', q: '하시는 일(직업)을 선택하거나 직접 말씀해 주세요.' }, { k: 'title', q: '직위나 직책을 선택하거나 직접 말씀해 주세요. 없으면 건너뛰기를 눌러 주세요.' }];
 let ONB = null;
 const onbMissing = () => ONB_STEPS.filter(s => s.k === 'birth' ? !(PM.prof.birth || PM.prof.age) : !PM.prof[s.k]);
+const ONB_JOBS = ['직장인', '영업·마케팅', '자영업', '전문직', '공무원·교사', '학생', '주부', '은퇴'], ONB_TITLES = ['사원', '대리', '과장', '차장', '부장', '임원', '대표'];
 function onbAsk() {
-  const s = ONB.steps[ONB.i];
-  bot(s.q, { btns: [{ label: '건너뛰기', fn: () => handleText('건너뛰기') }, { label: '나중에', fn: () => handleText('나중에') }] });
+  const s = ONB.steps[ONB.i], ok = () => ONB && ONB.steps[ONB.i] === s, say = t => () => { if (ok()) handleText(t); };
+  const skip = [{ label: '건너뛰기', fn: say('건너뛰기') }, { label: '나중에', fn: () => handleText('나중에') }];
+  let html, btns = skip;
+  if (s.k === 'name') { const nm = OWNER_NAME(); btns = [{ label: '✔ ' + nm + '님이에요', primary: true, fn: say(nm) }].concat(skip); }
+  else if (s.k === 'gender') btns = [{ label: '남성', primary: true, fn: say('남성') }, { label: '여성', primary: true, fn: say('여성') }].concat(skip);
+  else if (s.k === 'job') btns = ONB_JOBS.map(j => ({ label: j, fn: say(j) })).concat(skip);
+  else if (s.k === 'title') btns = ONB_TITLES.map(j => ({ label: j, fn: say(j) })).concat(skip);
+  else if (s.k === 'birth') {
+    const id = 'bp' + Date.now(), yr = new Date().getFullYear(), st = 'padding:9px 6px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:inherit;font-size:15px;flex:1;min-width:0', opt = (n, from, to, rev) => { let o = '<option value="">' + n + '</option>'; if (rev) for (let i = from; i >= to; i--) o += '<option>' + i + '</option>'; else for (let i = from; i <= to; i++) o += '<option>' + i + '</option>'; return o; };
+    html = '<b>' + esc(s.q) + '</b><div style="display:flex;gap:6px;margin-top:10px"><select id="' + id + 'Y" style="' + st + '">' + opt('년', yr - 5, 1930, true) + '</select><select id="' + id + 'M" style="' + st + '">' + opt('월', 1, 12) + '</select><select id="' + id + 'D" style="' + st + '">' + opt('일', 1, 31) + '</select></div><label style="display:block;margin-top:8px;font-size:13px;opacity:.85"><input type="checkbox" id="' + id + 'L"> 음력</label>';
+    btns = [{ label: '✔ 선택 완료', primary: true, fn: () => { if (!ok()) return; const y = $(id + 'Y').value, m = $(id + 'M').value, d = $(id + 'D').value; if (!y) return toast('태어난 해를 골라 주세요'); const lun = $(id + 'L').checked ? ' 음력' : ''; handleText(m && d ? y + '년 ' + m + '월 ' + d + '일' + lun : y + '년생'); } }].concat(skip);
+  }
+  bot(s.q, { html, btns });
 }
 function onbStart(force) {
   if (ONB || LIVE.on) return;

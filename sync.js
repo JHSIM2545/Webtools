@@ -6,7 +6,7 @@
   const URL_ = 'https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-sync';
   const DBS = ['simmemo', 'simphone', 'simaitel', 'simcalendar', 'simassistant', 'simorch-img', 'simmap'];
   const BG = /[?&]bg=1/.test((document.currentScript && document.currentScript.src) || '');   // 도구 화면에서 불러오면 화면 없이 계정 동기화만 한다
-  const LS_JSON = ['onlineTv.v1', 'simcal_types', 'simmsg_opts', 'simmsg_sender', 'simorch.v1', 'simorch.q.v1', 'simorch.set.v1', 'simkbo.team', 'simbrief.v1', 'simkbo.asked', 'simradio.v1', 'simcalc.v1', 'SIMPH_CARDOPT', 'SIMAS_AUTOSEND', 'SIMAS_TTS', 'SIMAS_WAKE', 'simtools_order', 'simpad.v1', 'simteams.v1', 'simprice.v1', 'simmirror.v1', 'simrecipe.v1'], LS_FILL = ['SIMAS_AI_PHONE', 'S1_KAKAO_MAP_KEY'], LS_KB = 'simas_memory', BASE_KEY = 'SIM_SYNC_BASE', CHUNK = 380000;
+  const LS_JSON = ['onlineTv.v1', 'simcal_types', 'simmsg_opts', 'simmsg_sender', 'simorch.v1', 'simorch.q.v1', 'simorch.set.v1', 'simkbo.team', 'simbrief.v1', 'simkbo.asked', 'simradio.v1', 'simcalc.v1', 'SIMPH_CARDOPT', 'SIMAS_AUTOSEND', 'SIMAS_TTS', 'SIMAS_WAKE', 'simtools_order', 'simpad.v1', 'simteams.v1', 'simprice.v1', 'simmirror.v1', 'simrecipe.v1'], LS_FILL = ['SIMAS_AI_PHONE', 'S1_KAKAO_MAP_KEY'], LS_KB = 'simas_memory', LS_PM = 'simas_pmem', LS_CALL = 'simas_lastcall', BASE_KEY = 'SIM_SYNC_BASE', CHUNK = 380000;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const lget = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -65,7 +65,7 @@
       }
       db.close(); if (Object.keys(d).length) snap.idb[name] = d;
     }
-    [...LS_JSON, ...LS_FILL, LS_KB].forEach(k => { const v = lget(k); if (v != null) snap.ls[k] = v; });
+    [...LS_JSON, ...LS_FILL, LS_KB, LS_PM, LS_CALL].forEach(k => { const v = lget(k); if (v != null) snap.ls[k] = v; });
     return snap;
   }
   const hashes = snap => { const m = {}; for (const d in snap.idb) for (const s in snap.idb[d]) { const { kp, rows } = snap.idb[d][s]; rows.forEach(r => { m[d + '/' + s + '/' + r[kp]] = hash(r); }); } for (const k in snap.ls) m['ls/' + k] = hash(snap.ls[k]); return m; };
@@ -123,6 +123,12 @@
     if (p !== undefined) return bl !== undefined && hp === bp ? undefined : p;   // 내가 지움
     return undefined;
   }
+  /* 어시스턴트 개인 기억(프로필·가족·상황·대화 요약): 양쪽 내용을 합친다. 같은 칸은 이 기기 값을 우선한다. */
+  function mergePM(l, p) {
+    let a, b; try { a = JSON.parse(l) || {}; b = JSON.parse(p) || {}; } catch (e) { return l || p; }
+    const uni = (x, y, key, n) => { const seen = new Set(), o = []; [].concat(x || [], y || []).forEach(v => { const k = key(v); if (k && !seen.has(k)) { seen.add(k); o.push(v); } }); return n ? o.slice(-n) : o; };
+    return JSON.stringify({ prof: Object.assign({}, b.prof || {}, a.prof || {}), fam: uni(a.fam, b.fam, f => (f.rel || '') + '|' + (f.name || '')), situ: uni(b.situ, a.situ, s => (s.date || '') + '|' + (s.text || ''), 40), summ: uni(b.summ, a.summ, s => s.text, 12), onb: Object.assign({}, b.onb || {}, a.onb || {}) });
+  }
   function merge(L, P, bl, bp) {
     const F = { idb: {}, ls: {} };
     const names = new Set([...Object.keys(L.idb), ...Object.keys(P.idb)]);
@@ -135,6 +141,7 @@
     for (const k of new Set([...Object.keys(L.ls), ...Object.keys(P.ls)])) {
       const l = L.ls[k], p = P.ls[k];
       if (k === LS_KB) F.ls[k] = l != null && p != null ? mergeKB(l, p) : (l != null ? l : p);
+      else if (k === LS_PM) F.ls[k] = l != null && p != null ? mergePM(l, p) : (l != null ? l : p);
       else if (LS_FILL.includes(k)) F.ls[k] = l || p;
       else { const r = pick(l, p, bl['ls/' + k], bp['ls/' + k]); if (r !== undefined) F.ls[k] = r; }
     }

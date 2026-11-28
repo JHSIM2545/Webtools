@@ -82,6 +82,10 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 @media (prefers-reduced-motion:reduce){#camOv.load #camGuide i{animation:none}}
 #camClose{position:absolute;top:calc(12px + env(safe-area-inset-top));right:14px;width:42px;height:42px;border-radius:50%;padding:0;background:rgba(0,0,0,.55);border:1px solid #556;color:#fff;font-size:18px}
 #camNote{position:absolute;top:calc(16px + env(safe-area-inset-top));left:14px;right:70px;color:#fff;font-size:14px;text-shadow:0 1px 4px #000}
+.tchat{margin-top:10px;display:flex;flex-direction:column;gap:6px}.tchat .th{font-weight:700;font-size:12px;opacity:.8}
+.tchat .tm{max-width:86%;padding:7px 10px;border-radius:12px;font-size:13px;line-height:1.45;word-break:break-word}.tchat .tm small{display:block;font-size:10px;opacity:.65;margin-bottom:2px}
+.tchat .tm.a{align-self:flex-start;background:rgba(124,92,255,.22);border-bottom-left-radius:4px}.tchat .tm.c{align-self:flex-end;background:rgba(34,184,126,.22);border-bottom-right-radius:4px}
+.tcon{margin-top:8px;padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.06);line-height:1.5}.tcon ul{margin:6px 0 0;padding-left:18px}.tcon li{margin:3px 0}
 #callPanel{position:fixed;right:10px;bottom:calc(76px + env(safe-area-inset-bottom));width:min(84vw,300px);max-height:42vh;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.45);z-index:80;display:none;flex-direction:column;font-size:11.5px;overflow:hidden}
 #callPanel.on{display:flex}
 #callPanel .cph{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--line);font-size:12.5px}
@@ -1615,7 +1619,7 @@ function aicallConfirm(name, to, purpose, rel) {
   const html = '<b>🤖 AI가 대신 전화할까요?</b>' +
     '<div style="margin-top:8px"><b>받는 분</b> ' + esc(name) + ' · ' + esc(to) + '</div>' +
     '<div style="margin-top:4px"><b>용건</b> ' + esc(purpose) + '</div>' +
-    '<span class="sub">' + (rel === 'contact' ? '연락처에 있는 분이라 "' + esc(OWNER_NAME()) + '님 대신 전화 드렸어요"라고 말해요.' : '등록되지 않은 곳이라 "문의가 있어 전화 드렸습니다"처럼 용건부터 바로 말해요.') + ' 통화 시작 때 AI임을 알리는 안내는 통신 서비스(KAT) 규칙이라 뺄 수 없어요. 용건 범위 안에서만 말하고 약속·결제·개인정보는 말하지 않아요. 통화는 최대 5분이에요.</span>';
+    '<span class="sub">' + (rel === 'contact' ? '연락처에 있는 분이라 "' + esc(OWNER_NAME()) + '님 대신 전화 드렸어요"라고 말해요.' : '등록되지 않은 곳이라 "문의가 있어 전화 드렸습니다"처럼 용건부터 바로 말해요.') + ' 통화 시작 때 AI임을 알리는 안내는 통신 서비스(KAT) 규칙이라 뺄 수 없어요. 용건이 여러 개면 하나씩 묻고 답을 들은 뒤 다음으로 넘어가요. 용건 범위 안에서만 말하고 약속·결제·개인정보는 말하지 않아요. 통화는 최대 5분이에요. 끝나면 녹취록과 결론을 자동으로 보여 드려요.</span>';
   bot(name + '님께 AI가 전화해서 "' + purpose + '" 용건을 전할까요?', { html, btns: [{ label: '📞 AI가 전화 걸기', primary: true, fn: () => { if (used) return; used = true; aicallStart(name, d, purpose, rel); } }, { label: '취소', fn: () => { used = true; bot('취소했어요.'); } }] });
 }
 const OWNER_NAME = () => (window.simAuth && window.simAuth.user && (((window.simAuth.user() || {}).user_metadata || {}).full_name)) || '심정환';
@@ -1653,7 +1657,8 @@ async function aicallStart(name, to, purpose, rel) {
   }
   if (!st) return bot('통화 결과를 받지 못했어요.');
   let ex = null;
-  if (!st.summary && st.analysisStatus !== 'READY') for (let i = 0; i < 8 && !(ex && ex.summary); i++) { await sleep(3000); try { ex = await acallApi({ action: 'status', requestId: rid0 }); } catch (e) { break; } if (ex.analysisStatus === 'READY' || ex.analysisStatus === 'FAILED') break; }
+  if (st.analysisStatus !== 'READY' && st.recordingEnabled !== false) { sys('통화가 끝났어요. 녹취록과 결론을 정리하는 중…'); for (let i = 0; i < 45; i++) { await sleep(4000); try { ex = await acallApi({ action: 'status', requestId: rid0 }); } catch (e) { continue; } if (ex.analysisStatus === 'FAILED' || (ex.analysisStatus === 'READY' && (ex.conclusion || !(ex.transcript || []).length || i > 6))) break; } }
+  else if (st.analysisStatus === 'READY' && !st.conclusion) { try { ex = await acallApi({ action: 'status', requestId: rid0 }); } catch (e) {} }
   const f = Object.assign({}, st, ex || {}); if (!(ex && ex.events) && st.events) f.events = st.events; callPanelDone(cp, f);
   callRemember({ rid: rid0, name, purpose, at: Date.now() });
   const r = callResult(name, purpose, f); bot(r.say, { html: r.html });
@@ -1662,6 +1667,7 @@ async function aicallStart(name, to, purpose, rel) {
 const callRemember = o => { try { localStorage.setItem('simas_lastcall', JSON.stringify(o)); } catch (e) {} };
 const callLast = () => { try { return JSON.parse(localStorage.getItem('simas_lastcall') || 'null'); } catch (e) { return null; } };
 const CALL_END = { AGENT_ENDED: 'AI가 용건을 마치고 통화를 끝냈어요', CUSTOMER_ENDED: '상대가 전화를 끊었어요', CALLER_ENDED: '상대가 전화를 끊었어요', MAX_DURATION: '최대 통화 시간이 되어 끝났어요', NO_ANSWER: '상대가 받지 않았어요', BUSY: '상대가 통화 중이었어요', REJECTED: '상대가 거절했어요', FAILED: '연결에 실패했어요', CANCELED: '내가 중단했어요', CANCELLED: '내가 중단했어요' };
+const callChatHtml = (tr, name) => (tr && tr.length) ? '<div class="tchat"><div class="th">💬 통화 녹취록</div>' + tr.map(x => '<div class="tm ' + (x.role === 'agent' ? 'a' : 'c') + '"><small>' + (x.role === 'agent' ? 'AI 비서' : esc(name || '상대')) + '</small>' + esc(x.text) + '</div>').join('') + '</div>' : '';
 function callResult(name, purpose, f) {
   const answered = !!(f.answeredAt || (f.events || []).some(e => e.t === 'call.answered')), tr = f.transcript || [];
   const sum = f.summary ? (typeof f.summary === 'string' ? f.summary : JSON.stringify(f.summary)) : '';
@@ -1672,10 +1678,10 @@ function callResult(name, purpose, f) {
   const note = !answered ? '' : sum ? '' : tr.length ? '' : f.recordingEnabled === false ? '이 통화는 녹음·받아쓰기가 꺼진 상태라 대화 내용이 남지 않았어요. 지금부터 걸리는 통화는 설정에 따라 기록돼요(KAT 콘솔 설정 › 개인정보·녹음).' : '대화 내용·요약은 아직 준비되지 않았어요. 잠시 뒤 "통화내역은?"이라고 다시 물어보세요.';
   const html = '<b>' + esc(head) + '</b>' + (purpose ? '<div style="margin-top:6px"><b>용건</b> ' + esc(purpose) + '</div>' : '') +
     (dur || why ? '<div style="margin-top:4px"><b>결과</b> ' + esc([dur, why].filter(Boolean).join(' · ')) + '</div>' : '') +
-    (sum ? '<div style="margin-top:6px;line-height:1.5"><b>요약</b> ' + esc(sum) + '</div>' : '') +
+    (f.conclusion ? '<div class="tcon"><b>📌 결론</b><div>' + esc(f.conclusion) + '</div>' + ((f.items || []).length ? '<ul>' + f.items.map(x => '<li><b>' + esc(x.q) + '</b> — ' + esc(x.a) + '</li>').join('') + '</ul>' : '') + (f.todo ? '<div class="sub">☑ 이어서 할 일: ' + esc(f.todo) + '</div>' : '') + '</div>' : (sum ? '<div style="margin-top:6px;line-height:1.5"><b>요약</b> ' + esc(sum) + '</div>' : '')) +
     (note ? '<span class="sub">' + esc(note) + '</span>' : '') +
-    ((f.events || []).filter(e => CALL_EV[e.t]).length ? '<div style="margin-top:8px;font-size:11.5px;opacity:.85">' + callEvHtml(f.events) + '</div>' : '') + callTrHtml(tr);
-  const say = answered ? name + '님과 ' + (dur ? dur + ' 동안 ' : '') + '통화했어요. ' + (why ? why + '. ' : '') + (sum || note) : name + '님이 전화를 받지 않았어요.';
+    callChatHtml(tr, name) + ((f.events || []).filter(e => CALL_EV[e.t]).length ? '<details style="margin-top:8px;font-size:11.5px;opacity:.85"><summary>진행 기록</summary>' + callEvHtml(f.events) + '</details>' : '');
+  const say = answered ? name + '님과 ' + (dur ? dur + ' 동안 ' : '') + '통화했어요. ' + (f.conclusion ? '결론은, ' + f.conclusion + (f.todo ? ' 이어서 할 일은 ' + f.todo : '') : (why ? why + '. ' : '') + (sum || note)) : name + '님이 전화를 받지 않았어요.';
   return { html, say: say.trim() };
 }
 async function aicallLast() {

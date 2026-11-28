@@ -888,7 +888,7 @@ function bot(plain, o) {
   o = o || {};
   if (!LIVE.on && plain) { try { hEnsure(); hLog('bot', plain); if (RES) RES.turns.push({ r: 'bot', t: plain, at: Date.now() }); pmNote('bot', plain); } catch (e) {} }
   addMsg('bot', o.html || esc(plain), o.btns, o.tok);
-  const asking = pending && (pending.stage === 'fill' || pending.stage === 'confirm' || pending.stage === 'pick' || pending.stage === 'callok' || pending.stage === 'dok' || pending.stage === 'dpick' || pending.stage === 'kksend' || pending.stage === 'kktext');
+  const asking = pending && (pending.stage === 'fill' || pending.stage === 'confirm' || pending.stage === 'pick' || pending.stage === 'callok' || pending.stage === 'cchoice' || pending.stage === 'cpurpose' || pending.stage === 'dok' || pending.stage === 'dpick' || pending.stage === 'kksend' || pending.stage === 'kktext');
   const barge = asking && lastVoice && SR && !listening && pending && (pending.stage === 'dpick' || pending.stage === 'pick');
   if (barge) { autoTried = true; bargeN = 6; speak(o.say || plain); startListen(true); return; }
   speak(o.say || plain, () => { if (asking && lastVoice && !autoTried && !listening) { autoTried = true; startListen(); } });
@@ -1185,8 +1185,7 @@ function presentContact(intent, sl, c) {
   const field = sl.field || 'phone';
   if (intent === 'call') {
     if (!dial(c)) { pending = null; return bot(c.name + '님은 저장된 전화번호가 없어요.', { html: contactCard(c) }); }
-    pending = newP('call', sl); pending.stage = 'callok'; pending.contact = c;
-    return bot((c.name || c.company) + '님께 ' + spokenNo(c.mobile || c.tel) + '로 전화할까요?', { html: whoHtml(c) + '<span class="sub">아래 번호를 누르면 전화가 걸려요</span>', tok: pending.tok, btns: callBtns(c, true).filter(b => b.href && b.href.startsWith('tel')).concat([{ label: '취소', fn: () => cancelP('취소했어요.') }]) });
+    return callChoice(c.name || c.company, c.mobile || c.tel, '', 'contact', whoHtml(c));
   }
   pending = null;
   const val = field === 'email' ? c.email : field === 'company' ? [c.company, c.title].filter(Boolean).join(' ') : field === 'address' ? c.address : (c.mobile || c.tel);
@@ -1561,7 +1560,10 @@ async function acallApi(o) {
 }
 function aicallIntent(t) {
   const m = String(t).match(/^(.{1,30}?)\s*(?:에게|한테|께|에)\s*(?:AI\s*로\s*|대신\s*)?전화(?:를)?\s*(?:대신\s*)?(?:해서|걸어서|해가지고|하고서?)\s*(.{2,200})$/);
-  if (!m) return null;
+  if (!m) {   // 용건 없이 "대신/AI로 전화해 줘" → 용건은 나중에 물어본다
+    const d = String(t).match(/^(.{1,30}?)\s*(?:에게|한테|께|에)\s*(?:(?:AI\s*(?:로|가)|에이아이\s*(?:로|가))\s*(?:대신\s*)?|대신\s*)전화(?:를)?\s*(?:대신\s*)?(?:해|걸어|걸|좀)/);
+    return d ? { k: 'aicall', who: d[1].trim(), purpose: '' } : null;
+  }
   let purpose = m[2].replace(/\s*(줄래|주세요|줘)[.!]*$/, '').replace(/[.!]+$/, '').trim();
   if (purpose.length < 2) purpose = m[2].trim();
   return { k: 'aicall', who: m[1].trim(), purpose };
@@ -1586,12 +1588,27 @@ async function aicallHandle(m) {
   else {
     const res = await lookupContacts({ name: m.who }), usable = res.filter(c => c.mobile || c.tel);
     if (!usable.length) return bot(m.who + '님의 연락처를 찾지 못했어요. 전화번호를 직접 말씀해 주세요. 예: "02-123-4567에 전화해서 …"');
-    if (usable.length > 1) return bot('여러 명이 있어요. 한 분을 골라 주세요.', { html: '<b>' + usable.length + '명을 찾았어요</b>' + usable.slice(0, 5).map(whoHtml).join(''), btns: usable.slice(0, 5).map(c => ({ label: c.name || c.company, fn: () => aicallConfirm(c.name || c.company, c.mobile || c.tel, m.purpose, 'contact') })).concat([{ label: '취소', fn: () => bot('취소했어요.') }]) });
+    if (usable.length > 1) return bot('여러 명이 있어요. 한 분을 골라 주세요.', { html: '<b>' + usable.length + '명을 찾았어요</b>' + usable.slice(0, 5).map(whoHtml).join(''), btns: usable.slice(0, 5).map(c => ({ label: c.name || c.company, fn: () => callChoice(c.name || c.company, c.mobile || c.tel, m.purpose, 'contact') })).concat([{ label: '취소', fn: () => bot('취소했어요.') }]) });
     to = usable[0].mobile || usable[0].tel; name = usable[0].name || usable[0].company; m = Object.assign({}, m, { rel: 'contact' });
   }
   let rel = m.rel || 'business';
   if (!m.rel && dg.length >= 8) { try { await loadContacts(); rel = contacts.some(c => [c.mobile, c.tel].some(x => String(x || '').replace(/\D/g, '') === dg)) ? 'contact' : 'business'; } catch (e) {} }
-  return aicallConfirm(name, to, m.purpose, rel);
+  return callChoice(name, to, m.purpose, rel);
+}
+/* 전화 요청이 오면 걸기 전에 "AI가 대신 걸까요? 전화만 연결할까요?"를 묻는다.
+   문장에 용건이 있으면 AI를, 대상만 있으면 전화 연결을 먼저 권한다. */
+function callChoice(name, to, purpose, rel, html) {
+  const d = String(to).replace(/\D/g, ''), hasP = !!purpose; let used = false;
+  const direct = () => { if (used) return; used = true; pending = null; bot(name + '님께 전화를 걸어요.', { btns: [{ label: '📞 ' + to, href: 'tel:' + d, primary: true }] }); setTimeout(() => { try { location.href = 'tel:' + d; } catch (e) {} }, 400); };
+  const ai = () => { if (used) return; used = true; pending = null; callChoiceAI(name, to, purpose, rel); };
+  pending = newP('call', {}); pending.stage = 'cchoice'; pending.cc = { direct, ai };
+  const say = name + '님께 AI가 대신 걸까요? 전화만 연결할까요?';
+  bot(say, { html: (html || '<b>' + esc(name) + '</b> · ' + esc(to)) + (hasP ? '<div style="margin-top:6px"><b>용건</b> ' + esc(purpose) + '</div>' : '') + '<span class="sub"><b>🤖 AI가 대신</b>: 내가 통화하지 않고 AI가 용건을 전해요(최대 5분)<br><b>📞 전화만 연결</b>: 전화 앱으로 내가 직접 통화해요</span>', tok: pending.tok, btns: [{ label: '🤖 AI가 대신 걸기', primary: hasP, fn: ai }, { label: '📞 전화만 연결', primary: !hasP, fn: direct }, { label: '취소', fn: () => { used = true; cancelP('취소했어요.'); } }] });
+}
+function callChoiceAI(name, to, purpose, rel) {
+  if (purpose) return aicallConfirm(name, to, purpose, rel);
+  pending = newP('call', {}); pending.stage = 'cpurpose'; pending.cp = { name, to, rel };
+  bot(name + '님께 어떤 용건을 전할까요?', { html: '<b>' + esc(name) + '님께 전할 용건을 말씀해 주세요</b><span class="sub">예: "내일 3시 예약을 4시로 바꿔 달라고 해 줘"</span>', tok: pending.tok, btns: [{ label: '취소', fn: () => cancelP('취소했어요.') }] });
 }
 function aicallConfirm(name, to, purpose, rel) {
   const d = String(to).replace(/\D/g, ''); let used = false;
@@ -3088,7 +3105,7 @@ async function handleText(raw, viaAI) {
   if (pending) {
     const p = pending, di = p.stage === 'kktext' ? null : NLU.detect(text);
     if (p.ask === 'salescust' && salesIntent(text)) { pending = null; return handleText(text, viaAI); }
-    const strong = di && (p.stage === 'pick' || p.stage === 'callok' || p.stage === 'dok' || p.stage === 'dpick' || p.ask === 'findname' || p.ask === 'navdest' ? true : (di !== p.intent && !(p.ask === 'content' || p.ask === 'title')));
+    const strong = di && p.stage !== 'cpurpose' && (p.stage === 'pick' || p.stage === 'callok' || p.stage === 'dok' || p.stage === 'dpick' || p.ask === 'findname' || p.ask === 'navdest' ? true : (di !== p.intent && !(p.ask === 'content' || p.ask === 'title')));
     if (!strong) return continueP(p, text, n);
     pending = null;   // 다른 요청이 들어오면 이전 것은 접는다
   }
@@ -3153,6 +3170,16 @@ async function continueP(p, text, n) {
     const f = p.cands.filter(c => [c.name, c.company, c.title].join(' ').replace(/\s/g, '').toLowerCase().includes(n.replace(/\s/g, '').toLowerCase()));
     if (f.length === 1) return pickContact(p, f[0]);
     return bot('몇 번째 분인지 번호로 말씀해 주세요. 예: "2번"', { tok: p.tok });
+  }
+  if (p.stage === 'cchoice') {
+    if (/(AI|에이아이|대신|대행|비서)/i.test(text) && !/(대신\s*)?(전화만|직접)/.test(text)) return p.cc.ai();
+    if (/(전화만|직접|연결|걸어|전화\s*앱)/.test(text) || NLU.isYes(n)) return p.cc.direct();
+    if (NLU.isNo(n)) return cancelP('취소했어요.');
+    return bot('"AI가 대신" 또는 "전화만 연결" 중에서 말씀해 주세요.', { tok: p.tok });
+  }
+  if (p.stage === 'cpurpose') {
+    const c = p.cp, purpose = text.replace(/\s*(줄래|주세요|줘)[.!]*$/, '').replace(/[.!]+$/, '').trim() || text;
+    pending = null; return aicallConfirm(c.name, c.to, purpose, c.rel);
   }
   if (p.stage === 'callok') {
     if (NLU.isYes(n)) { const c = p.contact, no = dial(c); pending = null; bot((c.name || c.company) + '님께 전화를 걸어요.', { btns: callBtns(c, true).filter(b => b.href && b.href.startsWith('tel')) }); setTimeout(() => { try { location.href = 'tel:' + no; } catch (e) {} }, 400); return; }

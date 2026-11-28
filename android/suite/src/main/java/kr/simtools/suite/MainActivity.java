@@ -147,6 +147,34 @@ public class MainActivity extends Activity {
         });
 
         web.setWebChromeClient(new WebChromeClient() {
+            /** alert·confirm·prompt 창 제목: 기본값("'https://…' 페이지 내용:") 대신 도구 이름 */
+            private String dlgTitle() {
+                String k = key == null ? "" : key;
+                switch (k) {
+                    case "assistant": return "SIM Assistant"; case "simtv": return "SIM TV"; case "note": return "SIM Memo"; case "phone": return "SIM Phone";
+                    case "calendar": return "SIM Calendar"; case "map": return "SIM Map"; case "brief": return "SIM Brief"; case "recipe": return "SIM Recipe"; case "folder": return "SIM Folder";
+                    default: return "SIM Tools";
+                }
+            }
+            @Override
+            public boolean onJsAlert(WebView v, String url, String msg, final android.webkit.JsResult r) {
+                try { new android.app.AlertDialog.Builder(MainActivity.this).setTitle(dlgTitle()).setMessage(msg).setCancelable(true)
+                        .setPositiveButton("확인", (d, w) -> r.confirm()).setOnCancelListener(d -> r.cancel()).show(); return true; } catch (Exception e) { return false; }
+            }
+            @Override
+            public boolean onJsConfirm(WebView v, String url, String msg, final android.webkit.JsResult r) {
+                try { new android.app.AlertDialog.Builder(MainActivity.this).setTitle(dlgTitle()).setMessage(msg).setCancelable(true)
+                        .setPositiveButton("확인", (d, w) -> r.confirm()).setNegativeButton("취소", (d, w) -> r.cancel()).setOnCancelListener(d -> r.cancel()).show(); return true; } catch (Exception e) { return false; }
+            }
+            @Override
+            public boolean onJsPrompt(WebView v, String url, String msg, String def, final android.webkit.JsPromptResult r) {
+                try {
+                    final android.widget.EditText in = new android.widget.EditText(MainActivity.this); in.setText(def == null ? "" : def); in.setSingleLine(false);
+                    new android.app.AlertDialog.Builder(MainActivity.this).setTitle(dlgTitle()).setMessage(msg).setView(in).setCancelable(true)
+                            .setPositiveButton("확인", (d, w) -> r.confirm(in.getText().toString())).setNegativeButton("취소", (d, w) -> r.cancel()).setOnCancelListener(d -> r.cancel()).show();
+                    return true;
+                } catch (Exception e) { return false; }
+            }
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (fileCb != null) fileCb.onReceiveValue(null);

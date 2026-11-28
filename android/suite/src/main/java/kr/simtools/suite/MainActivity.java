@@ -623,6 +623,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         AlarmReceiver.fg = true;
+        ProdJobService.vis = "assistant".equals(key);
         web.onResume();
         SuiteExtra.onResume(this, web);
     }
@@ -631,6 +632,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         // 라디오·TV 등 소리는 계속 나게 하려고 web.onPause()는 부르지 않는다
         AlarmReceiver.fg = false;
+        ProdJobService.vis = false;
         super.onPause();
     }
 
@@ -661,6 +663,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         SuiteExtra.destroy(this);
+        BriefExtra.destroy(this);
         ScanExtra.destroy(this);
         if (appBridge != null) appBridge.destroy();
         if (ttsBridge != null) ttsBridge.destroy();

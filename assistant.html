@@ -986,6 +986,7 @@ function bot(plain, o) {
   o = o || {};
   if (!LIVE.on && plain) { try { hEnsure(); hLog('bot', plain); if (RES) RES.turns.push({ r: 'bot', t: plain, at: Date.now() }); pmNote('bot', plain); } catch (e) {} }
   addMsg('bot', o.html || esc(plain), o.btns, o.tok);
+  if (o.quiet) return;   // 백그라운드에서 끝난 결과는 소리 없이 대화에만 넣는다
   const asking = pending && (pending.stage === 'fill' || pending.stage === 'confirm' || pending.stage === 'pick' || pending.stage === 'callok' || pending.stage === 'cchoice' || pending.stage === 'cpurpose' || pending.stage === 'dok' || pending.stage === 'dpick' || pending.stage === 'kksend' || pending.stage === 'kktext');
   const barge = asking && lastVoice && SR && !listening && pending && (pending.stage === 'dpick' || pending.stage === 'pick');
   if (barge) { autoTried = true; bargeN = 6; speak(o.say || plain); startListen(true); return; }
@@ -1881,7 +1882,7 @@ const Busy = (() => {
   function start(txt) {
     n++; if (n > 1) return;
     if (!LIVE.on) { try { bub = document.createElement('div'); bub.className = 'msg bot busy'; bub.innerHTML = esc(txt || 'AI가 응답을 준비하고 있습니다') + '<span class="dots"><i></i><i></i><i></i></span>'; $('chat').appendChild(bub); scrollEnd(); } catch (e) { bub = null; } }
-    if (on()) { cycle(); timer = setInterval(() => { if (!on()) return; cycle(); if (LIVE.on) LIVE.quietUntil = Date.now() + 700; }, 1150); }
+    if (on()) { cycle(); timer = setInterval(() => { if (!on() || document.hidden) return; cycle(); if (LIVE.on) LIVE.quietUntil = Date.now() + 700; }, 1150); }
     clearTimeout(guard); guard = setTimeout(() => { n = 1; stop(); }, 240000);
   }
   function stop() {
@@ -3888,22 +3889,31 @@ async function prodCall(body, ms) {
   catch (e) { return { err: e && e.name === 'AbortError' ? '응답이 늦어요' : '연결 실패' }; } finally { clearTimeout(to); }
 }
 const pcThumb = (x, cls) => x && x.img ? '<img class="pt" src="' + esc(x.img) + '" referrerpolicy="no-referrer" loading="lazy" alt="">' : '<div class="pt ph">🛍</div>';
-async function prodCand(q) {
-  Busy.start('"' + q.slice(0, 30) + '" 후보 상품을 찾고 있습니다'); let r; try { r = await prodCall({ mode: 'cand', q }, 55000); } finally { Busy.stop(); }
-  const j = r.j; if (r.err || !j || !j.ok || !(j.items || []).length) return false;
+const NJ = () => !!(window.SimBrief && window.SimBrief.jobStart && window.SimBrief.jobTake);
+const JOBBUB = {};
+/* 앱(APK)에서는 조사를 폰의 백그라운드 서비스에 맡긴다 → 앱을 닫거나 다른 화면으로 가도 계속 돌고, 끝나면 알림으로 알려 준다 */
+function prodRun(body, meta, label, busyTxt) {
+  if (!NJ()) return false;
+  const id = 'j' + Date.now() + Math.floor(Math.random() * 1000); let ok = false;
+  try { ok = SimBrief.jobStart(id, PRODURL, JSON.stringify(Object.assign({ phone: gKey() }, body)), JSON.stringify(meta), label); } catch (e) {}
+  if (!ok) return false;
+  JOBBUB[id] = 1; Busy.start(busyTxt); return true;
+}
+function prodCandRender(q, j, quiet) {
   const id = ++PSEQ; PSETS[id] = { q, items: j.items };
   const cards = j.items.map((x, i) => '<div class="pc" data-sid="' + id + '" data-pi="' + i + '" role="button">' + pcThumb(x) + '<div class="pb"><div class="nm">' + esc(x.name) + '</div><div class="pr">' + esc(x.price) + '</div>' + (x.feat ? '<div class="ft">' + esc(x.feat) + '</div>' : '') + '</div><span class="ck">›</span></div>').join('');
   const more = '<div class="pc more" data-sid="' + id + '" data-more="1">예산이나 크기를 다르게 다시 찾아줘</div>';
-  bot(j.title, { html: '<b>' + esc(j.title) + '</b><div class="pc-list">' + cards + more + '</div><span class="sub">웹 검색으로 찾은 <b>검색 시점 가격</b>이에요. 카드를 누르면 상세 정보를 조사해요.</span>', say: j.title });
-  return true;
+  bot(j.title, { html: '<b>' + esc(j.title) + '</b><div class="pc-list">' + cards + more + '</div><span class="sub">웹 검색으로 찾은 <b>검색 시점 가격</b>이에요. 카드를 누르면 상세 정보를 조사해요.</span>', say: j.title, quiet: !!quiet });
 }
-async function prodDetail(id, i) {
-  const set = PSETS[id], x = set && set.items[i]; if (!x || set.busy) return; set.busy = true;
-  document.querySelectorAll('.pc[data-sid="' + id + '"]').forEach(c => c.classList.toggle('sel', +c.dataset.pi === i));
-  Busy.start('"' + x.name.slice(0, 28) + '" 상세 정보를 조사하고 있습니다'); let r; try { r = await prodCall({ mode: 'detail', q: x.name, ctx: set.q }, 55000); } finally { Busy.stop(); set.busy = false; }
+async function prodCand(q) {
+  if (prodRun({ mode: 'cand', q }, { kind: 'cand', q }, '후보 상품', '"' + q.slice(0, 30) + '" 후보 상품을 찾고 있습니다')) return true;
+  Busy.start('"' + q.slice(0, 30) + '" 후보 상품을 찾고 있습니다'); let r; try { r = await prodCall({ mode: 'cand', q }, 55000); } finally { Busy.stop(); }
+  const j = r.j; if (r.err || !j || !j.ok || !(j.items || []).length) return false;
+  prodCandRender(q, j, false); return true;
+}
+function prodDetailRender(x, j, errText, quiet) {
   const qq = encodeURIComponent(x.name), btns = [{ label: '쿠팡에서 검색', href: SHOP_SEARCH.쿠팡 + qq }, { label: '네이버쇼핑', href: SHOP_SEARCH.네이버 + qq }, { label: '다나와', href: SHOP_SEARCH.다나와 + qq }];
-  const j = r.j;
-  if (r.err || !j || !j.ok) return bot((r.err || (j && j.text) || '상세 정보를 찾지 못했어요.'), { btns });
+  if (!j || !j.ok) return bot(errText || (j && j.text) || '상세 정보를 찾지 못했어요.', { btns, quiet: !!quiet });
   const head = '<div class="pd-h">' + pcThumb(x) + '<div><b>' + esc(x.name) + '</b><div class="pr">' + esc(x.price) + ' <span class="sub" style="display:inline">(후보 목록 기준)</span></div></div></div>';
   const sum = j.summary ? '<div style="white-space:normal">' + esc(j.summary) + '</div>' : '';
   const spec = (j.specs || []).length ? '<div class="pd-sec"><b>주요 사양</b><div class="pd-sp">' + j.specs.map(s => '<i>' + esc(s.k) + '</i><span>' + esc(s.v) + '</span>').join('') + '</div></div>' : '';
@@ -3911,8 +3921,32 @@ async function prodDetail(id, i) {
   const shops = (j.items || []).length ? '<div class="pd-sec"><b>구매처별 가격</b>' + j.items.map(s => '<div class="pd-sh"><b>' + esc(s.shop || '쇼핑몰') + '</b> <span style="color:var(--accent);font-weight:700">' + esc(s.price) + '</span>' + (s.cond ? ' <span class="sub" style="display:inline">' + esc(s.cond) + '</span>' : '') + '<br><a href="' + esc(shopLink({ shop: s.shop, url: s.url, name: x.name }, x.name)) + '" target="_blank" rel="noopener" style="color:var(--accent)">🔗 ' + (s.url ? '구매 링크' : esc(s.shop || '쇼핑몰') + '에서 보기') + '</a></div>').join('') + '</div>' : '';
   const src = (j.sources || []).length ? '<div class="sub" style="margin-top:8px">출처: ' + j.sources.slice(0, 5).map(s => '<a href="' + esc(s.uri) + '" target="_blank" rel="noopener" style="color:var(--sub)">' + esc(s.title || '링크') + '</a>').join(' · ') + '</div>' : '';
   const warn = '<span class="sub">웹 검색으로 확인한 내용이라 가격·사양은 <b>검색 시점 기준</b>이에요. 구매 전 쇼핑몰에서 다시 확인하세요.' + (j.note ? ' ' + esc(j.note) : '') + '</span>';
-  bot(j.summary || (x.name + ' 상세 정보예요.'), { html: head + sum + spec + pc + shops + src + warn, say: (j.summary || x.name), btns });
+  bot(j.summary || (x.name + ' 상세 정보예요.'), { html: head + sum + spec + pc + shops + src + warn, say: (j.summary || x.name), btns, quiet: !!quiet });
 }
+async function prodDetail(id, i) {
+  const set = PSETS[id], x = set && set.items[i]; if (!x || set.busy) return; set.busy = true;
+  document.querySelectorAll('.pc[data-sid="' + id + '"]').forEach(c => c.classList.toggle('sel', +c.dataset.pi === i));
+  const bt = '"' + x.name.slice(0, 28) + '" 상세 정보를 조사하고 있습니다';
+  if (prodRun({ mode: 'detail', q: x.name, ctx: set.q }, { kind: 'detail', x: { name: x.name, price: x.price, img: x.img || '' }, q: set.q, sid: id }, '상세 조사', bt)) return;
+  Busy.start(bt); let r; try { r = await prodCall({ mode: 'detail', q: x.name, ctx: set.q }, 55000); } finally { Busy.stop(); set.busy = false; }
+  prodDetailRender(x, r.j, r.err, false);
+}
+/* 백그라운드 서비스가 끝낸 조사 결과를 가져와 대화에 넣는다(앱을 다시 열었을 때·결과가 오는 즉시) */
+function jobFinish(o) {
+  let meta = {}, j = null; try { meta = JSON.parse(o.meta || '{}'); } catch (e) {} try { j = o.code === 200 ? JSON.parse(o.resp || 'null') : null; } catch (e) {}
+  if (JOBBUB[o.id]) { delete JOBBUB[o.id]; Busy.stop(); }
+  const quiet = document.hidden;
+  if (meta.kind === 'cand') {
+    if (j && j.ok && (j.items || []).length) prodCandRender(meta.q, j, quiet); else shopShow({ k: 'shop', q: meta.q, site: 'web' });
+  } else if (meta.kind === 'detail') {
+    if (PSETS[meta.sid]) PSETS[meta.sid].busy = false;
+    prodDetailRender(meta.x || { name: meta.q || '' }, j, o.code === 429 ? '잠시 뒤 다시 눌러 주세요' : (j ? '' : '연결이 불안정해 조사하지 못했어요. 다시 눌러 주세요'), quiet);
+  }
+}
+function jobPickup() { if (!NJ()) return; let a = []; try { a = JSON.parse(SimBrief.jobTake() || '[]'); } catch (e) {} a.forEach(o => { try { jobFinish(o); } catch (e) {} }); }
+window.__simJobDone = jobPickup;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) jobPickup(); });
+setTimeout(jobPickup, 1500);
 function prodMore(id) { const set = PSETS[id]; if (!set) return; SHOPCTX = { q: set.q, until: Date.now() + 300000 }; bot('예산이나 크기, 용도를 알려 주세요. 예: "20만원 이하로 작은 걸로"'); }
 chat.addEventListener('click', e => { const c = e.target.closest && e.target.closest('.pc[data-sid]'); if (!c) return; unlockAudio(); if (c.dataset.more) prodMore(+c.dataset.sid); else prodDetail(+c.dataset.sid, +c.dataset.pi); });
 chat.addEventListener('error', e => { const t = e.target; if (t && t.classList && t.classList.contains('pt')) { const d = document.createElement('div'); d.className = 'pt ph'; d.textContent = '🛍'; t.replaceWith(d); } }, true);

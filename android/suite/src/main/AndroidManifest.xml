@@ -16,6 +16,8 @@
     <!-- 도착 시간 맞춤 출발 알림(SIM Assistant): 앱을 꺼도 위치를 확인하며 대기 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- SIM Assistant AI 조사: 앱을 닫아도 조사를 끝내고 알림으로 알려 준다 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- SIM Radio: 화면을 내려도 알림창에 재생 알림 유지 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- SIM Brief: 정해진 시각 브리핑 알림, 기기 달력 읽기, 재부팅 후 알림 다시 맞추기 -->
@@ -72,6 +74,7 @@
             android:windowSoftInputMode="adjustResize" />
 
         <service android:name=".TripService" android:exported="false" android:foregroundServiceType="location" />
+        <service android:name=".ProdJobService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".RadioService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
 
         <!-- SIM Assistant 카톡 도우미: 사용자가 '알림 접근'을 허용한 경우에만 카카오톡 알림을 읽는다 -->

@@ -17,9 +17,12 @@ import org.json.JSONObject;
 final class BriefExtra {
     private BriefExtra() {}
 
-    static void attach(Activity a, WebView w) { w.addJavascriptInterface(new Bridge(a, w), "SimBrief"); }
+    static void attach(final Activity a, final WebView w) {
+        w.addJavascriptInterface(new Bridge(a, w), "SimBrief");
+        ProdJobService.L.put(a, new Runnable() { @Override public void run() { w.post(new Runnable() { @Override public void run() { try { w.evaluateJavascript("window.__simJobDone&&window.__simJobDone()", null); } catch (Throwable ignore) {} } }); } });
+    }
     static void onResume(Activity a, WebView w) {}
-    static void destroy(Activity a) {}
+    static void destroy(Activity a) { ProdJobService.L.remove(a); }
 
     private static final class Bridge {
         private final Activity a;
@@ -40,6 +43,10 @@ final class BriefExtra {
         @JavascriptInterface public boolean setAlarms(String json) {
             try { new JSONObject(json); AlarmReceiver.prefs(a).edit().putString("cfg", json).apply(); AlarmReceiver.scheduleAll(a); return true; } catch (Exception e) { return false; }
         }
+        /** AI 조사를 백그라운드 서비스에 맡긴다(앱을 닫거나 화면을 바꿔도 계속, 끝나면 알림). 허용된 서버 주소만 */
+        @JavascriptInterface public boolean jobStart(String id, String url, String body, String meta, String label) { return ProdJobService.start(a, id, url, body, meta, label); }
+        /** 끝난 조사 결과들(JSON 배열)을 가져가고 비운다 */
+        @JavascriptInterface public String jobTake() { return ProdJobService.take(a); }
         /** 설정 화면의 '알람 테스트': 지금 바로 같은 방식으로 울려 본다 */
         @JavascriptInterface public void testAlarm() { new Thread(new Runnable() { @Override public void run() { AlarmReceiver.ring(a, "⏰ 알람 테스트", "이렇게 울려요"); } }).start(); }
         @JavascriptInterface public void stopAlarm() { try { a.sendBroadcast(new Intent(a, AlarmReceiver.class).setAction(AlarmReceiver.ACT_STOP)); } catch (Exception ignore) {} }

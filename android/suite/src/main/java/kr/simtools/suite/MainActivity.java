@@ -594,6 +594,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        AlarmReceiver.fg = true;
         web.onResume();
         SuiteExtra.onResume(this, web);
     }
@@ -601,6 +602,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         // 라디오·TV 등 소리는 계속 나게 하려고 web.onPause()는 부르지 않는다
+        AlarmReceiver.fg = false;
         super.onPause();
     }
 

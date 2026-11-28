@@ -36,6 +36,15 @@ final class BriefExtra {
             } catch (Exception e) { return false; }
         }
 
+        /** SIM Assistant 알람·일정 알림 목록 저장 + 시스템 알람 맞추기. json: {sound, items:[{at(ms),title,sub}]} — 앱이 꺼져 있어도 울린다 */
+        @JavascriptInterface public boolean setAlarms(String json) {
+            try { new JSONObject(json); AlarmReceiver.prefs(a).edit().putString("cfg", json).apply(); AlarmReceiver.scheduleAll(a); return true; } catch (Exception e) { return false; }
+        }
+        /** 정확한 알람 권한(안드로이드 12+) 여부 — setAlarmClock 은 필요 없지만 설정 안내용 */
+        @JavascriptInterface public boolean alarmOk() {
+            try { return android.os.Build.VERSION.SDK_INT < 31 || ((AlarmManager) a.getSystemService(Context.ALARM_SERVICE)).canScheduleExactAlarms(); } catch (Exception e) { return true; }
+        }
+
         /** 화면이 마지막으로 받은 헤드라인·오늘 심스케줄을 저장 (알림에서 네트워크가 안 될 때 쓴다) */
         @JavascriptInterface public void cache(String json) {
             try { new JSONObject(json); BriefReceiver.prefs(a).edit().putString("cache", json).apply(); } catch (Exception ignore) {}

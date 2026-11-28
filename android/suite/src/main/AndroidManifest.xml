@@ -92,6 +92,15 @@
             </intent-filter>
         </receiver>
 
+        <receiver android:name=".AlarmReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="kr.simtools.assistant.ALARM" />
+                <action android:name="kr.simtools.assistant.STOP" />
+            </intent-filter>
+        </receiver>
+
         <!-- 연락처 앱 '공유' 목록에 SIM Phone 이 나오게 한다 -->
         <activity-alias
             android:name=".ShareContactAlias"

@@ -636,7 +636,7 @@ function startRing(silent) {
   stopRing();
   if (silent) return;
   try { navigator.vibrate && navigator.vibrate([400, 200, 400]); } catch (e) {}
-  BriefSnd.loop(); ringT = setInterval(() => { try { navigator.vibrate && navigator.vibrate([400, 200, 400]); } catch (e) {} }, 3000);
+  if (!(document.hidden && window.SimBrief && window.SimBrief.setAlarms)) BriefSnd.loop(); ringT = setInterval(() => { try { navigator.vibrate && navigator.vibrate([400, 200, 400]); } catch (e) {} }, 3000);
 }
 function stopRing() { clearInterval(ringT); ringT = null; BriefSnd.stop(); try { navigator.vibrate && navigator.vibrate(0); } catch (e) {} }
 async function notifyOS(title, body, tag) {
@@ -785,12 +785,32 @@ function renderAlarm() {
   const a = MEM.alarms.slice().sort((x, y) => x.at.localeCompare(y.at));
   $('cAlarm').textContent = a.filter(x => x.active).length;
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
-  const head = '<div class="banner">알람은 <b>이 앱이 열려 있거나 백그라운드에 살아 있을 때</b>만 울려요. 앱을 완전히 닫으면 울리지 않아요. 꼭 놓치면 안 되는 알람은 각 알람의 📅 버튼으로 캘린더에 내보내 휴대폰 알림을 함께 쓰세요.</div>' +
-    '<div class="card"><div class="tx"><b>알람 대기 중 화면 켜짐 유지</b><small>켜 두면 화면이 꺼지지 않아 알람이 안정적으로 울려요 (배터리 소모 증가)</small></div><label class="sw"><input type="checkbox" id="swWake"' + (ls.get('SIMAS_WAKE', '0') === '1' ? ' checked' : '') + '><i></i></label></div>' +
+  const NB = !!(window.SimBrief && window.SimBrief.setAlarms);   // 앱(APK)에서는 앱이 꺼져 있어도 시스템 알람으로 울린다
+  const head = NB ? '' : '<div class="card"><div class="tx"><b>알람 대기 중 화면 켜짐 유지</b><small>알람이 안정적으로 울려요 (배터리 소모 증가)</small></div><label class="sw"><input type="checkbox" id="swWake"' + (ls.get('SIMAS_WAKE', '0') === '1' ? ' checked' : '') + '><i></i></label></div>' +
     '<div class="card"><div class="tx"><b>알림 권한</b><small>' + (perm === 'granted' ? '허용됨 — 화면이 꺼져 있어도 알림이 떠요' : perm === 'denied' ? '차단됨 — 브라우저 설정에서 허용해야 해요' : perm === 'unsupported' ? '이 브라우저는 알림을 지원하지 않아요' : '아직 허용하지 않았어요') + '</small></div>' + (perm === 'default' ? '<button id="btnPerm">허용</button>' : '') + '</div>';
   $('pAlarm').innerHTML = head + (a.length ? a.map(x => '<div class="card' + (x.active ? '' : ' off') + '"><div class="tx"><b>' + esc(fmtTime(new Date(x.at))) + (x.repeat ? '<span class="pill on">' + esc(repLabel(x.repeat)) + '</span>' : '') + '</b><small>' + esc((x.label ? x.label + ' · ' : '') + fmtDate(new Date(x.at))) + '</small></div><button class="x" data-ics="alarm" data-id="' + esc(x.id) + '" title="캘린더로 내보내기">📅</button><label class="sw"><input type="checkbox" data-tg="' + esc(x.id) + '"' + (x.active ? ' checked' : '') + '><i></i></label><button class="x" data-del="alarms" data-id="' + esc(x.id) + '">✕</button></div>').join('') : '<div class="empty">저장된 알람이 없어요<br>"내일 아침 7시에 알람 맞춰줘"라고 말해 보세요</div>');
 }
-function renderAll() { renderMemo(); renderEvent(); renderAlarm(); }
+function renderAll() { renderMemo(); renderEvent(); renderAlarm(); nativeSyncSoon(); }
+/* 앱(APK)에서는 알람·일정 알림을 시스템 알람으로 넘겨 앱이 꺼져 있어도 SIM Brief 알림음으로 울린다 */
+let nsT = 0;
+function nativeSyncSoon() { clearTimeout(nsT); nsT = setTimeout(nativeSync, 400); }
+function nativeSync() {
+  try {
+    const B = window.SimBrief; if (!B || !B.setAlarms) return;
+    const items = [], now = Date.now();
+    MEM.alarms.filter(x => x.active).forEach(x => {
+      let d = new Date(x.at); const h = d.getHours(), mi = d.getMinutes();
+      for (let k = 0; k < (x.repeat ? 8 : 1) && d; k++) {
+        if (d.getTime() > now) items.push({ at: d.getTime(), title: '⏰ ' + (x.label || '알람'), sub: fmtTime(d) });
+        d = x.repeat ? nextMatch(x.repeat, d, h, mi, 1) : null;
+      }
+    });
+    MEM.events.filter(e => !e.allDay && !e.notified && e.remind != null).forEach(e => { const t = new Date(e.start).getTime() - e.remind * 60000; if (t > now) items.push({ at: t, title: '📅 ' + e.title, sub: fmtDT(new Date(e.start)) + (e.remind ? ' · ' + e.remind + '분 뒤 시작' : '') }); });
+    items.sort((a, b) => a.at - b.at);
+    const c = briefCfg(); B.setAlarms(JSON.stringify({ sound: c.soundId || '', items: items.slice(0, 60) }));
+  } catch (e) {}
+}
+setInterval(nativeSync, 5 * 60000);
 document.addEventListener('click', async e => {
   const d = e.target.closest('[data-del]'); if (d) { if (confirm('삭제할까요?')) { await del(d.dataset.del, d.dataset.id); renderAll(); } return; }
   const i = e.target.closest('[data-ics]'); if (i) { exportIcs(i.dataset.ics, i.dataset.id); return; }

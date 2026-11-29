@@ -4384,10 +4384,19 @@ function webChat(t) {
   if (t.length <= 14 && /(작업\s*중|진행|어디까지|상태|됐|되고|끝났|아직)/.test(t)) { bot('브라우저 작업 진행 중이에요 · ' + st); return true; }
   return false;
 }
+/* 브라우저 작업에 “직전 대화”와 기억을 함께 넘겨, 지시문에 빠진 정보(어느 골프장·누구·거기 등)를 대화에서 찾게 한다 */
+function webCtx() {
+  try {
+    let h = RES ? RES.turns.slice(-14) : PMB.slice(-12); if (h.length && h[h.length - 1].r === 'me') h = h.slice(0, -1);
+    const lines = h.map(x => (x.r === 'me' ? '사용자: ' : '비서: ') + String(x.t || '').replace(/\s+/g, ' ').slice(0, 220)).filter(l => l.length > 6);
+    const mem = (typeof pmCtx === 'function' && pmCtx() || '').slice(0, 500);
+    return ((mem ? '[기억] ' + mem + '\n' : '') + lines.join('\n')).slice(-1700);
+  } catch (e) { return ''; }
+}
 function webTry(goal) {
   if (!(window.SimBrief && window.SimBrief.webStart)) return { ok: false, error: '브라우저를 직접 조작하는 기능은 새 앱(APK) 업데이트 후에 쓸 수 있어요' };
   const id = 'w' + Date.now(); let ok = false;
-  try { ok = SimBrief.webStart(id, gKey(), goal, JSON.stringify({ kind: 'web', goal }), '브라우저 작업 · "' + goal.slice(0, 16) + (goal.length > 16 ? '…' : '') + '"'); } catch (e) {}
+  try { ok = SimBrief.webStart(id, gKey(), goal, JSON.stringify({ kind: 'web', goal, ctx: webCtx() }), '브라우저 작업 · "' + goal.slice(0, 16) + (goal.length > 16 ? '…' : '') + '"'); } catch (e) {}
   if (!ok) return { ok: false, error: '다른 브라우저 작업이 진행 중이에요. 끝난 뒤에 다시 시켜 주세요' };
   JOBBUB[id] = 1; Busy.start('브라우저로 작업하고 있습니다 (앱을 닫아도 계속돼요)'); return { ok: true };
 }

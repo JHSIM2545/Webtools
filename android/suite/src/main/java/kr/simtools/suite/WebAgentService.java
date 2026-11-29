@@ -206,6 +206,7 @@ public class WebAgentService extends Service {
     }
 
     private void runAgent(String id, String phone, String goal, String meta, String label) throws Exception {
+        try { ctxText = new JSONObject(meta == null ? "{}" : meta).optString("ctx", ""); } catch (Exception e) { ctxText = ""; }
         ArrayList<String> hist = new ArrayList<>(), trail = new ArrayList<>(); String url = "", lastAsk = ""; long t0 = System.currentTimeMillis();
         ensureWeb(getApplicationContext());
         if (WEB == null) { finish(id, meta, label, false, "브라우저를 준비하지 못했어요", "", 0, trail); return; }
@@ -341,10 +342,11 @@ public class WebAgentService extends Service {
     }
 
     /** 서버(assistant-web)에 현재 화면을 보내고 다음 동작 하나를 받는다 */
+    private String ctxText = "";
     private JSONObject decide(String phone, String goal, int step, JSONObject snap, ArrayList<String> hist) {
         for (int tries = 0; tries < 3 && !cancelled; tries++) {
             try {
-                JSONObject b = new JSONObject().put("phone", phone).put("goal", goal).put("step", step).put("max", MAX_STEPS).put("url", snap.optString("url")).put("title", snap.optString("title")).put("text", snap.optString("text"))
+                JSONObject b = new JSONObject().put("phone", phone).put("goal", goal).put("ctx", ctxText).put("step", step).put("max", MAX_STEPS).put("url", snap.optString("url")).put("title", snap.optString("title")).put("text", snap.optString("text"))
                         .put("els", snap.optJSONArray("els") == null ? new JSONArray() : snap.optJSONArray("els")).put("gate", Gate.allowed(getApplicationContext(), snap.optString("url"))).put("pw", snap.optBoolean("pw")).put("cap", snap.optBoolean("cap")).put("hist", new JSONArray(hist));
                 HttpURLConnection h = (HttpURLConnection) new URL(ProdJobService.BASE + "assistant-web").openConnection();
                 h.setRequestMethod("POST"); h.setDoOutput(true); h.setConnectTimeout(15000); h.setReadTimeout(45000); h.setRequestProperty("Content-Type", "application/json");

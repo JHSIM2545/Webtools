@@ -2348,6 +2348,61 @@ function impCmd(t) {
   if (/중요\s*(알림|키워드|단어|사람|메시지).{0,6}(목록|뭐|보여|설정|상태|알려)/.test(t)) return '중요 메시지 알림: ' + (c.on === false ? '꺼짐' : '켜짐') + '\n키워드(' + c.words.length + '): ' + (c.words.join(', ') || '없음') + '\n중요한 사람(' + c.people.length + '): ' + (c.people.join(', ') || '없음');
   return null;
 }
+/* ───── 카톡·메일 메시지에서 일정을 찾아 "등록할까요?" 하고 묻는다 ───── */
+const ksHash = x => { let h = 0; x = String(x); for (let i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) | 0; return h; };
+const KS = { busy: false, wm: 'SIMAS_KKWM', seen: 'SIMAS_KKSEEN', cnt: 'SIMAS_KKCNT' };
+const kkSchedLike = t => {
+  t = String(t || ''); if (t.length < 8) return false;
+  const hasDate = DATE_RE.test(t), hasTime = /(\d{1,2}\s?시|\d{1,2}:\d{2}|오전|오후)/.test(t), word = /(회의|미팅|약속|모임|방문|행사|세미나|교육|점심|저녁|식사|만나|뵙|출장|예약|면담|상담|발표|워크숍|워크샵|회식|일정|참석|설명회|점검|공사|입주|이사)/.test(t);
+  return (hasDate && (hasTime || word)) || (hasTime && word && /(오늘|내일|모레|이따|다음)/.test(t));
+};
+const kkSchedOn = () => { try { return JSON.parse(window.SimBrief.impGet()).sched !== false; } catch (e) { return true; } };
+async function kkSchedAsk(room, text, isMail) {
+  let res = null, src = '';
+  if (aiUsable()) { try { res = parseEv(await geminiCall(gKey(), text, 'events', { kinds: loadKinds().map(k => k.name) })); src = 'AI'; } catch (e) { if (!/등록되지/.test(e.message || '')) aiDownUntil = Date.now() + 3 * 60 * 1000; } }
+  if (!res) { res = { events: localEvents(text), contacts: [] }; src = '기본'; }
+  const now = Date.now(), ok = [];
+  for (const a of res.events || []) {
+    const allDay = !!a.all_day || !a.time, d = L_DT(a.date, allDay ? '' : a.time); if (!d) continue;
+    if ((allDay ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59).getTime() : d.getTime()) < now) continue;
+    const title = String(a.title || '일정').trim(); if (MEM.events.some(e => e.title === title && Math.abs(new Date(e.start) - d) < 60000)) continue;
+    ok.push({ a, d, allDay, title });
+  }
+  if (!ok.length) return false;
+  const rows = ok.map(x => '<div style="margin-top:6px"><b>' + esc(x.title) + '</b><span class="sub" style="display:block">' + esc(fmtDT(x.d, x.allDay)) + (x.a.place ? ' · ' + esc(x.a.place) : '') + '</span></div>').join('');
+  const quote = esc(text.length > 120 ? text.slice(0, 120) + '…' : text);
+  bot('💬 ' + room + (isMail ? ' 메일' : ' 메시지') + '에서 일정을 찾았어요. 등록할까요?', { html: '<b>' + (isMail ? '📧 ' : '💬 ') + esc(room) + (isMail ? ' 메일' : ' 메시지') + '에서 일정을 찾았어요</b>' + rows + '<span class="sub" style="display:block;margin-top:6px">“' + quote + '”</span>', btns: [
+    { label: '📅 등록', primary: true, fn: async () => { await addFound(ok.map(x => x.a), src, []); } },
+    { label: '무시', fn: () => toast('무시했어요') }] });
+  return true;
+}
+async function kkSchedScan() {
+  const B = kkB(); if (KS.busy || !B || document.hidden || !kkSchedOn() || !(B.allowed && B.allowed())) return;
+  KS.busy = true;
+  try {
+    const wm = +ls.get(KS.wm, '0') || 0; if (!wm) { ls.set(KS.wm, String(Date.now())); return; }   // 처음 켠 순간부터 새로 온 것만 본다
+    let seen = []; try { seen = JSON.parse(ls.get(KS.seen, '[]')) || []; } catch (e) {}
+    const day = new Date().toISOString().slice(0, 10); let cn = {}; try { cn = JSON.parse(ls.get(KS.cnt, '{}')) || {}; } catch (e) {}
+    const rooms = kkRooms().filter(r => r.on && +r.last > wm), floor = Date.now() - 3 * 864e5, cands = []; let maxAt = wm;
+    for (const r of rooms) for (const m of kkMsgs(r.id)) {
+      const at = +m.at || 0; if (at <= wm) continue; maxAt = Math.max(maxAt, at); if (m.me || at < floor) continue;
+      const key = r.id + '|' + at + '|' + ksHash(m.t); if (seen.includes(key) || !kkSchedLike(m.t)) continue; cands.push({ r, m, key });
+    }
+    ls.set(KS.wm, String(maxAt));
+    for (const c of cands.slice(-3)) {
+      seen.push(c.key); if ((cn[day] || 0) >= 12) break; cn[day] = (cn[day] || 0) + 1;   // 하루 AI 확인 12건까지
+      await kkSchedAsk(c.r.name || '카톡', String(c.m.t), !!c.r.mail);
+    }
+    ls.set(KS.seen, JSON.stringify(seen.slice(-200))); ls.set(KS.cnt, JSON.stringify({ [day]: cn[day] || 0 }));
+  } catch (e) {} finally { KS.busy = false; }
+}
+setInterval(kkSchedScan, 8000); setTimeout(kkSchedScan, 2500); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(kkSchedScan, 600); });
+function kkSchedCmd(t) {
+  const B = window.SimBrief; if (!(B && B.impGet) || !/(카톡|메시지|메일).{0,8}일정\s*(감지|찾기|확인|알림)/.test(t) || !/(꺼|끄|끔|켜|켬|해제|그만|중지|시작|활성)/.test(t)) return null;
+  let c; try { c = JSON.parse(B.impGet()); } catch (e) { return null; }
+  c.sched = !/(꺼|끄|끔|해제|그만|중지)/.test(t); try { B.impSet(JSON.stringify(c)); } catch (e) {}
+  return c.sched ? '카톡·메일에서 일정을 찾으면 등록할지 물어볼게요' : '카톡·메일 일정 감지를 껐어요';
+}
 const AGURL = GURL.replace('assistant-ai', 'assistant-agent');
 const AG = { yes: false, down: 0 };
 const agConfirmed = a => a && a.confirmed === true && (LIVE.on || AG.yes);   // 삭제: 모델이 confirmed 를 넣어도, 이번 사용자 말이 직접 동의("네·응·삭제해")일 때만 실행
@@ -3430,7 +3485,7 @@ async function handleText(raw, viaAI) {
   if (!viaAI && window.simAuth && window.simAuth.isOwner()) { const ai = await salesAI(text); if (ai && ai.none) { /* AI: 일보 질문 아님 → 아래 일반 처리 */ } else { const si = ai || salesIntent(text); if (si) return salesAsk(si); } }   // 영업일보 조회   // 기억 저장·조회·삭제 (기기 안에서만 처리)
   if (!viaAI && looksLikeMessage(text) && await importMessage(text)) return;   // 문자 붙여넣기 → 일정 자동 등록
   if (!viaAI && webChat(text)) return;
-  if (!viaAI) { const ac = agendaCmd(text) || impCmd(text); if (ac) return bot(ac); }
+  if (!viaAI) { const ac = agendaCmd(text) || impCmd(text) || kkSchedCmd(text); if (ac) return bot(ac); }
   if (!viaAI && window.SimBrief && SimBrief.webSites && /(브라우저|웹|사이트).{0,8}(로그인).{0,8}(정보|기록|기억)?.{0,6}(지워|삭제|초기화|잊어)|로그인\s*(정보|기록)\s*(지워|삭제|초기화)/.test(text)) { try { SimBrief.webForget(); } catch (e) {} return bot('브라우저에 저장된 로그인 정보를 모두 지웠어요. 다음 작업부터 다시 로그인해야 해요'); }
   if (!viaAI && window.SimBrief && SimBrief.webSites && /(로그인|접속)\s*(유지|기억|저장)(된|해\s*둔|한)?\s*(사이트|곳|목록)|어디(에|서)\s*로그인/.test(text)) { let l = []; try { l = JSON.parse(SimBrief.webSites() || '[]'); } catch (e) {} return bot(l.length ? '로그인을 기억하고 있는 사이트: ' + l.join(', ') + ' (최대 30일). "브라우저 로그인 정보 지워줘"라고 하면 모두 지워요' : '아직 로그인을 기억하고 있는 사이트가 없어요'); }
   if (!viaAI) { const wg = webGoal(text); if (wg && webGo(wg)) return; }   // "브라우저로 …" → 폰 안의 숨은 브라우저를 AI가 사람처럼 조작

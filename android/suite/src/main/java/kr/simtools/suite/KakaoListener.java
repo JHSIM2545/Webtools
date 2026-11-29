@@ -84,7 +84,7 @@ public class KakaoListener extends NotificationListenerService {
             if (!"kakao".equals(app[0])) id = app[0] + ":" + id;
             if (reply != null) KakaoStore.reply(id, reply);
             KakaoStore.add(this, id, label, app[0], pkg, room, named, group, title, text, n.when > 0 ? n.when : sbn.getPostTime(), dbg.toString());
-            Important.check(this, room, title, text, n.when > 0 ? n.when : sbn.getPostTime(), "kakao");
+            Important.check(this, room, title, text, n.when > 0 ? n.when : sbn.getPostTime(), "kakao"); Important.sched(this, room, title, text, n.when > 0 ? n.when : sbn.getPostTime());
         } catch (Exception e) { /* 알 수 없는 형식의 알림은 건너뜀 */ }
     }
 
@@ -123,7 +123,7 @@ public class KakaoListener extends NotificationListenerService {
         String dbg = "메일 알림: 제목=" + title + " / 내용=" + text + (big.isEmpty() ? "" : " / 큰글=" + big) + (sub.isEmpty() ? "" : " / 부제=" + sub) + " / 줄수=" + (lines == null ? 0 : lines.length) + " / 분류=" + n.category + " / 요약=" + ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0);
         if (items.isEmpty()) { KakaoStore.addMailSeen(this, app[0] + ":mail" + (sub.isEmpty() ? "" : ":" + sub), label, app[0], pkg, sub.isEmpty() ? label : label + " · " + sub, dbg); return; }
         long at = n.when > 0 ? n.when : sbn.getPostTime(); String id = app[0] + ":mail" + (sub.isEmpty() ? "" : ":" + sub), room = sub.isEmpty() ? label : label + " · " + sub;
-        for (int i = 0; i < items.size(); i++) { KakaoStore.addMail(this, id, label, app[0], pkg, room, items.get(i)[0], items.get(i)[1], at + i, dbg); Important.check(this, room, items.get(i)[0], items.get(i)[1], at + i, "mail"); }
+        for (int i = 0; i < items.size(); i++) { KakaoStore.addMail(this, id, label, app[0], pkg, room, items.get(i)[0], items.get(i)[1], at + i, dbg); Important.check(this, room, items.get(i)[0], items.get(i)[1], at + i, "mail"); Important.sched(this, room, items.get(i)[0], items.get(i)[1], at + i); }
     }
 
     /** 방 이름을 알림 정보에서 못 찾았을 때: 대화 바로가기(ShortcutInfo)의 이름 → 대화 채널의 이름 순서로 찾는다(안드로이드 11 이상) */

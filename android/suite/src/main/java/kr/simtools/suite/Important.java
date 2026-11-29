@@ -41,6 +41,31 @@ final class Important {
         try { JSONObject o = new JSONObject(json); o.optBoolean("on", true); p(c).edit().putString("cfg", o.toString()).apply(); return true; } catch (Exception e) { return false; }
     }
 
+    private static final java.util.regex.Pattern S_DATE = java.util.regex.Pattern.compile("(\\d{1,2}\\s?월\\s?\\d{1,2}\\s?일|(?<![\\d:])\\d{1,2}/\\d{1,2}(?![\\d/])|내일|모레|다음\\s?주|이번\\s?주|[월화수목금토일]요일|오늘)");
+    private static final java.util.regex.Pattern S_TIME = java.util.regex.Pattern.compile("(\\d{1,2}\\s?시|\\d{1,2}:\\d{2}|오전|오후)");
+    private static final java.util.regex.Pattern S_WORD = java.util.regex.Pattern.compile("(회의|미팅|약속|모임|방문|행사|세미나|교육|점심|저녁|식사|만나|뵙|출장|예약|면담|상담|발표|워크숍|워크샵|회식|일정|참석|설명회|점검|공사|입주|이사)");
+
+    /** 날짜·시각·일정 낱말이 모두 들어 있는 메시지면 "일정으로 등록할까요?" 알림(눌러서 앱을 열면 앱이 물어본다). 설정 sched=false 로 끈다 */
+    static void sched(Context c, String room, String sender, String text, long at) {
+        try {
+            JSONObject o = new JSONObject(get(c));
+            if (!o.optBoolean("sched", true) || text == null || text.length() < 8) return;
+            if (!S_DATE.matcher(text).find() || !S_TIME.matcher(text).find() || !S_WORD.matcher(text).find()) return;
+            String key = "s|" + room + "|" + text.hashCode() + "|" + at;
+            synchronized (SEEN) { if (!SEEN.add(key)) return; while (SEEN.size() > 120) { SEEN.remove(SEEN.iterator().next()); } }
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel("assist_sched_v1") == null) nm.createNotificationChannel(new NotificationChannel("assist_sched_v1", "일정이 있는 메시지", NotificationManager.IMPORTANCE_DEFAULT));
+            Intent open = new Intent(c, MainActivity.class).setData(Uri.parse("simtools://tool/assistant")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent tap = PendingIntent.getActivity(c, 8402, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            String body = text.length() > 160 ? text.substring(0, 160) + "…" : text;
+            Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "assist_sched_v1") : new Notification.Builder(c);
+            nb.setSmallIcon(android.R.drawable.ic_menu_my_calendar).setContentTitle("📅 일정이 있는 메시지 · " + (room == null || room.isEmpty() ? "메시지" : room)).setContentText(body)
+                    .setStyle(new Notification.BigTextStyle().bigText(body + "\n눌러서 열면 일정으로 등록할지 물어봐요")).setAutoCancel(true).setContentIntent(tap);
+            nm.notify(40000 + (Math.abs((room + text).hashCode()) % 20000), nb.build());
+        } catch (Throwable ignore) { /* 무시 */ }
+    }
+
     private static String norm(String s) { return s == null ? "" : s.replaceAll("\\s+", "").toLowerCase(); }
 
     /** kind: "kakao" | "mail". sender 는 보낸 사람(없으면 빈 문자열), text 는 메시지 내용 또는 메일 제목 */

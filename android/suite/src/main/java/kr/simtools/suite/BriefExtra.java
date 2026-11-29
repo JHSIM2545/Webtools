@@ -48,6 +48,8 @@ final class BriefExtra {
         /** 사람처럼 브라우저 조작: 폰 안의 숨은 브라우저를 AI 가 조작한다(앱을 닫아도 계속). 한 번에 한 작업 */
         @JavascriptInterface public boolean webStart(String id, String phone, String goal, String meta, String label) { return WebAgentService.start(a, id, phone, goal, meta, label); }
         @JavascriptInterface public void webCancel() { WebAgentService.cancel(); }
+        @JavascriptInterface public String webSites() { return new org.json.JSONArray(WebAgentService.sites(a)).toString(); }
+        @JavascriptInterface public void webForget() { WebAgentService.forgetAll(a); }
         @JavascriptInterface public boolean webBusy() { return WebAgentService.busy; }
         @JavascriptInterface public String webStatus() { return WebAgentService.busy ? (WebAgentService.waiting ? "사용자 확인을 기다리는 중 · " : "") + WebAgentService.status : ""; }
         /** 끝난 조사 결과들(JSON 배열)을 가져가고 비운다 */

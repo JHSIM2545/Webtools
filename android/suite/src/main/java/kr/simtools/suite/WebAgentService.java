@@ -105,12 +105,41 @@ public class WebAgentService extends Service {
             s.setUserAgentString(UA);
             CookieManager cm = CookieManager.getInstance(); cm.setAcceptCookie(true); cm.setAcceptThirdPartyCookies(w, true);
             w.setWebViewClient(new WebViewClient() {
-                @Override public void onPageFinished(WebView v, String u) { loads++; }
+                @Override public void onPageFinished(WebView v, String u) { loads++; try { keepLogin(app, u); } catch (Throwable ignore) {} }
                 @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { String sch = r.getUrl().getScheme(); return !("http".equals(sch) || "https".equals(sch)); }   // intent:·market: 같은 앱 실행 주소는 막는다
             });
             w.setWebChromeClient(new WebChromeClient());
             WEB = w; return true; } }, 10000);
         layoutWeb();
+    }
+
+    /* ───── 로그인 유지: 사용자가 직접 로그인한 사이트는 쿠키를 30일 유지로 저장해 앱이 꺼져도 다시 로그인하지 않게 한다 ───── */
+    private static String siteOf(String u) {
+        try {
+            String h = Uri.parse(u).getHost(); if (h == null) return ""; String[] p = h.toLowerCase().split("\\.");
+            if (p.length < 2) return h; int n = p.length; boolean three = n >= 3 && p[n - 2].matches("co|or|go|ne|ac|re|pe|com|net|org") && p[n - 1].length() == 2;
+            return three ? p[n - 3] + "." + p[n - 2] + "." + p[n - 1] : p[n - 2] + "." + p[n - 1];
+        } catch (Exception e) { return ""; }
+    }
+    static java.util.Set<String> sites(Context c) { return new java.util.TreeSet<String>(c.getSharedPreferences("simweb", Context.MODE_PRIVATE).getStringSet("sites", new java.util.HashSet<String>())); }
+    static void rememberSite(Context c, String u) {
+        String k = siteOf(u); if (k.isEmpty()) return;
+        java.util.Set<String> st = sites(c); st.add(k); c.getSharedPreferences("simweb", Context.MODE_PRIVATE).edit().putStringSet("sites", st).apply();
+        try { keepLogin(c, u); } catch (Throwable ignore) {}
+    }
+    static void keepLogin(Context c, String u) {
+        if (u == null || !u.startsWith("http")) return;
+        CookieManager cm = CookieManager.getInstance();
+        if (sites(c).contains(siteOf(u))) {
+            String ck = cm.getCookie(u);
+            if (ck != null) for (String kv : ck.split(";")) { kv = kv.trim(); if (kv.indexOf('=') > 0) cm.setCookie(u, kv + "; Path=/; Max-Age=2592000" + (u.startsWith("https") ? "; Secure" : "")); }
+        }
+        cm.flush();
+    }
+    /** 저장된 로그인(쿠키)을 모두 지운다 */
+    static void forgetAll(Context c) {
+        try { CookieManager.getInstance().removeAllCookies(null); CookieManager.getInstance().flush(); } catch (Throwable ignore) {}
+        c.getSharedPreferences("simweb", Context.MODE_PRIVATE).edit().remove("sites").apply();
     }
 
     private static String js(final String script, long ms) {
@@ -195,7 +224,7 @@ public class WebAgentService extends Service {
                 lastAsk = url; step--;
                 note(label, "로그인이 필요해요 · 직접 로그인해 주세요");
                 if (!askUser(label, "로그인이 필요해요. 열린 로그인 화면에서 직접 로그인한 뒤 ‘완료했어요 · 계속’을 눌러 주세요")) { finish(id, meta, label, false, cancelled ? "작업을 중단했어요" : "응답이 없어 멈췄어요", url, step, trail); return; }
-                hist.add("사용자가 직접 로그인했어요"); trail.add("로그인: 사용자가 직접 진행"); sleep(1000); continue;
+                try { rememberSite(getApplicationContext(), url); } catch (Throwable ignore) {} hist.add("사용자가 직접 로그인했어요"); trail.add("로그인: 사용자가 직접 진행"); sleep(1000); continue;
             }
             JSONObject act = decide(phone, goal, step, snap, hist);
             if (act == null) { finish(id, meta, label, false, "AI 서버와 통신하지 못했어요", url, step, trail); return; }
@@ -215,7 +244,7 @@ public class WebAgentService extends Service {
             else if ("ask_user".equals(a)) {
                 boolean cont = askUser(label, act.optString("reason", "직접 확인이 필요해요"));
                 if (!cont) { finish(id, meta, label, false, cancelled ? "작업을 중단했어요" : "응답이 없어 멈췄어요", url, step, trail); return; }
-                hist.add("사용자가 직접 처리하고 계속하라고 했어요"); sleep(500);
+                try { String cu = js("location.href", 3000); rememberSite(getApplicationContext(), cu == null ? url : cu); } catch (Throwable ignore) {} hist.add("사용자가 직접 처리하고 계속하라고 했어요"); sleep(500);
             }
             else if ("goto".equals(a)) {
                 final String u = act.optString("url");

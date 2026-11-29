@@ -2093,8 +2093,59 @@ const LTOOLS = {
   },
   async list_events(a) {
     const d = L_DT(a.date, ''); if (!d) return { ok: false, error: '날짜 형식이 맞지 않아요' };
-    const r = MEM.events.filter(e => sameDay(new Date(e.start), d)).sort((x, y) => x.start.localeCompare(y.start));
-    return { ok: true, events: r.map(e => ({ title: e.title, time: e.allDay ? '종일' : fmtTime(new Date(e.start)) })) };
+    let e2 = a.to ? L_DT(a.to, '') : null; if (e2 && e2.getTime() < d.getTime()) e2 = null;
+    const from = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), to = e2 ? new Date(e2.getFullYear(), e2.getMonth(), e2.getDate() + 1).getTime() : from + 864e5, cap = from + 31 * 864e5;
+    const r = MEM.events.filter(e => { const t = new Date(e.start).getTime(); return t >= from && t < Math.min(to, cap); }).sort((x, y) => x.start.localeCompare(y.start));
+    return { ok: true, count: r.length, events: r.slice(0, 40).map(e => ({ id: e.id, title: e.title, date: fmtDate(new Date(e.start)), time: e.allDay ? '종일' : fmtTime(new Date(e.start)) })), note: r.length ? '' : '그 날짜에 등록된 일정이 없어요(SIM Calendar 에 직접 등록한 일정은 여기서 보이지 않을 수 있어요)' };
+  },
+  async update_event(a) {
+    const ev = MEM.events.find(e => e.id === a.id); if (!ev) return { ok: false, error: '그 일정을 찾지 못했어요. list_events 로 id 를 다시 확인하세요' };
+    const cur = new Date(ev.start), pd = n => String(n).padStart(2, '0');
+    const ds = a.date || (cur.getFullYear() + '-' + pd(cur.getMonth() + 1) + '-' + pd(cur.getDate())), allDay = a.all_day != null ? !!a.all_day : !!ev.allDay;
+    const d = L_DT(ds, allDay ? '' : (a.time || (pd(cur.getHours()) + ':' + pd(cur.getMinutes())))); if (!d) return { ok: false, error: '날짜·시각 형식이 맞지 않아요' };
+    const nv = Object.assign({}, ev, { title: a.title ? String(a.title).trim() : ev.title, start: d.toISOString(), allDay, remind: allDay ? null : (ev.remind != null ? ev.remind : evRemind()), notified: false });
+    await saveEvent(nv); renderAll();
+    liveCard('<b>일정을 고쳤어요</b>' + kvRows([['제목', nv.title], ['일시', fmtDT(d, allDay)]]), [{ label: '일정 보기', fn: () => setTab('event') }]);
+    return { ok: true, title: nv.title, at: fmtDT(d, allDay) };
+  },
+  async delete_event(a) {
+    const ev = MEM.events.find(e => e.id === a.id); if (!ev) return { ok: false, error: '그 일정을 찾지 못했어요' };
+    if (!agConfirmed(a)) return { ok: false, needs_user_confirm: true, target: ev.title + ' (' + fmtDT(new Date(ev.start), ev.allDay) + ')', note: '아직 삭제하지 않았다. 사용자에게 이 일정을 삭제할지 묻고, 사용자가 다음 말에서 동의하면 confirmed=true 로 다시 부른다' };
+    await del('events', ev.id); renderAll(); return { ok: true, deleted: ev.title };
+  },
+  async list_memos(a) {
+    const q = String(a.query || '').trim().toLowerCase();
+    const r = MEM.memos.filter(m => !q || m.content.toLowerCase().includes(q)).sort((x, y) => y.created.localeCompare(x.created));
+    return { ok: true, count: r.length, memos: r.slice(0, 15).map(m => ({ id: m.id, content: m.content.slice(0, 160), saved: fmtDate(new Date(m.created)) })) };
+  },
+  async update_memo(a) {
+    const m = MEM.memos.find(x => x.id === a.id), c = String(a.content || '').trim(); if (!m) return { ok: false, error: '그 메모를 찾지 못했어요' }; if (!c) return { ok: false, error: '새 내용이 비었어요' };
+    await put('memos', Object.assign({}, m, { content: c })); renderAll(); liveCard('<b>메모를 고쳤어요</b><span class="sub">' + esc(c) + '</span>'); return { ok: true };
+  },
+  async delete_memo(a) {
+    const m = MEM.memos.find(x => x.id === a.id); if (!m) return { ok: false, error: '그 메모를 찾지 못했어요' };
+    if (!agConfirmed(a)) return { ok: false, needs_user_confirm: true, target: m.content.slice(0, 60), note: '아직 삭제하지 않았다. 사용자에게 이 메모를 삭제할지 묻고, 다음 말에서 동의하면 confirmed=true 로 다시 부른다' };
+    await del('memos', m.id); renderAll(); return { ok: true, deleted: m.content.slice(0, 40) };
+  },
+  async list_alarms() {
+    const r = MEM.alarms.filter(x => x.active).sort((x, y) => x.at.localeCompare(y.at));
+    return { ok: true, count: r.length, alarms: r.slice(0, 20).map(x => ({ id: x.id, at: fmtDT(new Date(x.at)), label: x.label || '' })) };
+  },
+  async delete_alarm(a) {
+    const x = MEM.alarms.find(y => y.id === a.id); if (!x) return { ok: false, error: '그 알람을 찾지 못했어요' };
+    if (!agConfirmed(a)) return { ok: false, needs_user_confirm: true, target: fmtDT(new Date(x.at)) + (x.label ? ' ' + x.label : ''), note: '아직 삭제하지 않았다. 사용자에게 이 알람을 삭제할지 묻고, 다음 말에서 동의하면 confirmed=true 로 다시 부른다' };
+    await del('alarms', x.id); renderAll(); return { ok: true, deleted: fmtDT(new Date(x.at)) };
+  },
+  async set_timer(a) {
+    const m = Math.round(+a.minutes); if (!(m >= 1 && m <= 1440)) return { ok: false, error: '1분~24시간 사이로 말해 주세요' };
+    const d = new Date(Date.now() + m * 60000), label = String(a.label || '').trim() || (m >= 60 && m % 60 === 0 ? (m / 60) + '시간 타이머' : m + '분 타이머');
+    await put('alarms', { id: rid(), at: d.toISOString(), label, repeat: null, active: true }); renderAll(); askNotifPerm(); wakeOn();
+    liveCard('<b>⏱ ' + esc(label) + '</b>' + kvRows([['울리는 시각', fmtTime(d)]]), [{ label: '알람 보기', fn: () => setTab('alarm') }]);
+    return { ok: true, rings_at: fmtTime(d) };
+  },
+  async browse_web(a) {
+    const g = String(a.goal || '').trim(); if (g.length < 4) return { ok: false, error: '무엇을 할지 더 구체적으로 필요해요' };
+    const r = webTry(g); return r.ok ? { ok: true, started: true, note: '숨은 브라우저로 작업을 시작했다. 로그인이 필요하면 알림으로 사용자에게 화면을 넘기고, 끝나면 결과가 대화에 들어온다고 알려 준다' } : { ok: false, error: r.error };
   },
   async set_alarm(a) {
     const hm = /^(\d{1,2}):(\d{2})/.exec(String(a.time || '')); if (!hm) return { ok: false, error: '시각 형식이 맞지 않아요' };
@@ -2226,6 +2277,51 @@ const LTOOLS = {
     return { ok: true, note: '내비 앱을 여는 중이고 화면에 시작 버튼도 떴어요' };
   }
 };
+/* ───── AI 비서 두뇌(글): 서버(assistant-agent)의 도구 호출 방식. 도구는 음성 대화(LTOOLS)와 같은 것을 폰에서 실행한다 ───── */
+const AGURL = GURL.replace('assistant-ai', 'assistant-agent');
+const AG = { yes: false, down: 0 };
+const agConfirmed = a => a && a.confirmed === true && (LIVE.on || AG.yes);   // 삭제: 모델이 confirmed 를 넣어도, 이번 사용자 말이 직접 동의("네·응·삭제해")일 때만 실행
+function agHist() {
+  let h = RES ? RES.turns.slice(-12) : PMB.slice(-9); if (h.length && h[h.length - 1].r === 'me') h = h.slice(0, -1);   // 방금 한 말은 따로 보낸다
+  const out = [];
+  h.forEach(x => { const role = x.r === 'me' ? 'user' : 'model', t = String(x.t || '').slice(0, 300); if (!t) return; if (out.length && out[out.length - 1].role === role) out[out.length - 1].parts[0].text += '\n' + t; else out.push({ role, parts: [{ text: t }] }); });
+  while (out.length && out[0].role !== 'user') out.shift();
+  return out;
+}
+async function agCall(contents, ctx, retry) {
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 50000);
+  try {
+    const r = await fetch(AGURL, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: gKey(), contents, ctx, owner: !!(window.simAuth && window.simAuth.isOwner()) }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) return j;
+    if (r.status === 429 && j.error === 'rate' && !retry) { await new Promise(z => setTimeout(z, 700)); return agCall(contents, ctx, true); }
+    throw new Error(r.status === 403 ? '등록되지 않은 전화번호예요' : r.status === 429 ? '오늘 AI 사용 한도를 넘었어요. 내일 다시 사용해 주세요' : 'AI 서버 오류(' + (j.why || r.status) + ')');
+  } catch (e) { throw e && e.name === 'AbortError' ? new Error('응답이 늦어요') : (e instanceof TypeError ? new Error('연결 실패') : e); }
+  finally { clearTimeout(to); }
+}
+async function agentRun(text) {   // true=처리함, false=못 썼음(실행한 도구가 없을 때만) → 기존 방식으로
+  if (Date.now() < AG.down) return false;
+  AG.yes = NLU.isYes(NLU.normalize(text));
+  const ctx = pmCtx() || '', contents = agHist(); contents.push({ role: 'user', parts: [{ text }] });
+  let ran = 0; Busy.start();
+  try {
+    for (let i = 0; i < 6; i++) {
+      const r = await agCall(contents, ctx); contents.push(r.content);
+      const calls = r.calls || [];
+      if (!calls.length) { const t = String(r.text || '').trim(); if (!t) { if (ran) { bot('처리했어요'); return true; } return false; } bot(t.slice(0, 1500)); return true; }
+      const resp = (r.pre || []).slice();
+      for (const c of calls) {
+        let o; try { const f = LTOOLS[c.name]; o = f ? await f(c.args || {}) : { ok: false, error: '지원하지 않는 기능이에요' }; } catch (e) { o = { ok: false, error: String(e && e.message || e).slice(0, 120) }; }
+        ran++; resp.push({ functionResponse: { name: c.name, response: o } });
+      }
+      contents.push({ role: 'user', parts: resp });
+    }
+    bot('요청이 복잡해서 끝내지 못했어요. 나눠서 말씀해 주세요.'); return true;
+  } catch (e) {
+    if (ran) { bot('처리 중 문제가 생겼어요 (' + (e.message || e) + '). 일부는 이미 처리됐을 수 있으니 확인해 주세요.'); return true; }
+    AG.down = Date.now() + 2 * 60 * 1000; sys('AI 연결이 불안정해 기본 방식으로 처리해요 (' + (e.message || e) + ')'); return false;
+  } finally { Busy.stop(); }
+}
 async function liveTools(calls) {
   liveSet('AI가 찾아보고 있습니다', '🔎', false); clearTimeout(LIVE.meT); if (!LIVE.busyOn) { Busy.start(); LIVE.busyOn = true; } const resp = [];
   for (const c of calls) {
@@ -3264,8 +3360,11 @@ async function handleText(raw, viaAI) {
   if (!viaAI && window.simAuth && window.simAuth.isOwner()) { const ai = await salesAI(text); if (ai && ai.none) { /* AI: 일보 질문 아님 → 아래 일반 처리 */ } else { const si = ai || salesIntent(text); if (si) return salesAsk(si); } }   // 영업일보 조회   // 기억 저장·조회·삭제 (기기 안에서만 처리)
   if (!viaAI && looksLikeMessage(text) && await importMessage(text)) return;   // 문자 붙여넣기 → 일정 자동 등록
   if (!viaAI && webChat(text)) return;
+  if (!viaAI && window.SimBrief && SimBrief.webSites && /(브라우저|웹|사이트).{0,8}(로그인).{0,8}(정보|기록|기억)?.{0,6}(지워|삭제|초기화|잊어)|로그인\s*(정보|기록)\s*(지워|삭제|초기화)/.test(text)) { try { SimBrief.webForget(); } catch (e) {} return bot('브라우저에 저장된 로그인 정보를 모두 지웠어요. 다음 작업부터 다시 로그인해야 해요'); }
+  if (!viaAI && window.SimBrief && SimBrief.webSites && /(로그인|접속)\s*(유지|기억|저장)(된|해\s*둔|한)?\s*(사이트|곳|목록)|어디(에|서)\s*로그인/.test(text)) { let l = []; try { l = JSON.parse(SimBrief.webSites() || '[]'); } catch (e) {} return bot(l.length ? '로그인을 기억하고 있는 사이트: ' + l.join(', ') + ' (최대 30일). "브라우저 로그인 정보 지워줘"라고 하면 모두 지워요' : '아직 로그인을 기억하고 있는 사이트가 없어요'); }
   if (!viaAI) { const wg = webGoal(text); if (wg && webGo(wg)) return; }   // "브라우저로 …" → 폰 안의 숨은 브라우저를 AI가 사람처럼 조작
   if (!viaAI && aiUsable() && await prodSmart(text, !!(SHOPCTX && Date.now() < SHOPCTX.until))) return;   // 상품 정보·추천·구매 링크 → 구매처별 가격·링크
+  if (!viaAI && aiUsable() && await agentRun(text)) return;   // 도구 호출 두뇌(수정·삭제·타이머·검색·브라우저까지)
   if (!viaAI && aiUsable() && await askGemini(text)) return;   // 기본은 AI, 실패하면 아래 로컬 엔진
   const intent = NLU.detect(text);
   if (!intent) { lastVoice && (autoTried = true); return bot('잘 이해하지 못했어요. 이렇게 말해 보세요.', { html: '<b>이렇게 말해 보세요</b><span class="sub">' + HELP.map(esc).join('<br>') + '</span>', say: '잘 이해하지 못했어요. 메모, 연락처 저장, 전화번호 찾기, 전화 걸기, 일정, 알람을 말씀해 보세요.' }); }
@@ -4000,13 +4099,14 @@ function webChat(t) {
   if (t.length <= 14 && /(작업\s*중|진행|어디까지|상태|됐|되고|끝났|아직)/.test(t)) { bot('브라우저 작업 진행 중이에요 · ' + st); return true; }
   return false;
 }
-function webGo(goal) {
-  if (!(window.SimBrief && window.SimBrief.webStart)) { bot('브라우저를 직접 조작하는 기능은 새 앱(APK) 업데이트 후에 쓸 수 있어요'); return true; }
+function webTry(goal) {
+  if (!(window.SimBrief && window.SimBrief.webStart)) return { ok: false, error: '브라우저를 직접 조작하는 기능은 새 앱(APK) 업데이트 후에 쓸 수 있어요' };
   const id = 'w' + Date.now(); let ok = false;
   try { ok = SimBrief.webStart(id, gKey(), goal, JSON.stringify({ kind: 'web', goal }), '브라우저 작업 · "' + goal.slice(0, 16) + (goal.length > 16 ? '…' : '') + '"'); } catch (e) {}
-  if (!ok) { bot('다른 브라우저 작업이 진행 중이에요. 끝난 뒤에 다시 시켜 주세요'); return true; }
-  JOBBUB[id] = 1; Busy.start('브라우저로 작업하고 있습니다 (앱을 닫아도 계속돼요)'); return true;
+  if (!ok) return { ok: false, error: '다른 브라우저 작업이 진행 중이에요. 끝난 뒤에 다시 시켜 주세요' };
+  JOBBUB[id] = 1; Busy.start('브라우저로 작업하고 있습니다 (앱을 닫아도 계속돼요)'); return { ok: true };
 }
+function webGo(goal) { const r = webTry(goal); if (!r.ok) bot(r.error); return true; }
 function webRender(meta, o, quiet) {
   let j = null; try { j = JSON.parse(o.resp || 'null'); } catch (e) {}
   if (!j) return bot('브라우저 작업 결과를 받지 못했어요', { quiet });

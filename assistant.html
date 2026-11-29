@@ -1660,6 +1660,7 @@ async function acallApi(o) {
   return j || {};
 }
 function aicallIntent(t) {
+  t = String(t).replace(/^\s*(?:나|저|내|제)\s*(?:를\s*)?대신(?:해서|하여)?[,\s]+/, '');   // "나 대신 ○○에게 전화해서…"의 앞머리 제거
   const m = String(t).match(/^(.{1,30}?)\s*(?:에게|한테|께|에)\s*(?:AI\s*로\s*|대신\s*)?전화(?:를)?\s*(?:대신\s*)?(?:해서|걸어서|해가지고|하고서?)\s*(.{2,200})$/);
   if (!m) {   // 용건 없이 "대신/AI로 전화해 줘" → 용건은 나중에 물어본다
     const d = String(t).match(/^(.{1,30}?)\s*(?:에게|한테|께|에)\s*(?:(?:AI\s*(?:로|가)|에이아이\s*(?:로|가))\s*(?:대신\s*)?|대신\s*)전화(?:를)?\s*(?:대신\s*)?(?:해|걸어|걸|좀)/);
@@ -2154,7 +2155,7 @@ const LTOOLS = {
     return { ok: true, rings_at: fmtTime(d) };
   },
   async ai_call(a) {   // 사용자를 대신해 AI가 전화: 확인 카드를 띄운다(걸지는 않는다 — 카드의 버튼을 사용자가 눌러야 건다)
-    const who = String(a.target || '').trim(), purpose = String(a.purpose || '').trim(); if (!who) return { ok: false, error: '누구에게 걸지 알려 주세요' };
+    const who = String(a.target || '').trim().replace(/^(?:나|저|내|제)\s*대신\s*/, '').replace(/(?:님|씨)$/, ''), purpose = String(a.purpose || '').trim(); if (!who) return { ok: false, error: '누구에게 걸지 알려 주세요' };
     if (!gKey()) return { ok: false, error: '전화 대행을 쓰려면 등록된 전화번호가 필요해요(✨에서 등록)' };
     const dg = who.replace(/\D/g, '');
     if (dg.length < 8) {

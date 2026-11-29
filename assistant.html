@@ -4404,9 +4404,8 @@ function webGo(goal) { const r = webTry(goal); if (!r.ok) bot(r.error); return t
 function webRender(meta, o, quiet) {
   let j = null; try { j = JSON.parse(o.resp || 'null'); } catch (e) {}
   if (!j) return bot('브라우저 작업 결과를 받지 못했어요', { quiet });
-  const trail = (j.trail || []).map(t => '<div class="sub" style="display:block">· ' + esc(t) + '</div>').join('');
   const link = j.url && /^https?:/i.test(j.url) ? '<div style="margin-top:6px"><a href="' + esc(j.url) + '" target="_blank" rel="noopener" style="color:var(--accent)">🔗 마지막으로 본 페이지 열기</a></div>' : '';
-  bot(j.text || '', { html: '<div style="white-space:pre-wrap">' + (j.ok ? '' : '⚠️ ') + esc(j.text || '') + '</div>' + (trail ? '<div class="pd-sec"><b>AI가 한 일 (' + (j.steps || 0) + '단계)</b>' + trail + '</div>' : '') + link + '<span class="sub">화면에서 확인한 내용만 알려드려요. 결제·로그인 같은 단계는 직접 하셔야 해요.</span>', say: j.ok ? (j.text || '').slice(0, 200) : '', quiet: !!quiet });
+  bot(j.text || '', { html: '<div style="white-space:pre-wrap">' + (j.ok ? '' : '⚠️ ') + esc(j.text || '') + '</div>' + link + '<span class="sub">화면에서 확인한 내용만 알려드려요. 결제·로그인 같은 단계는 직접 하셔야 해요.</span>', say: j.ok ? (j.text || '').slice(0, 200) : '', quiet: !!quiet });
 }
 function jobFinish(o) {
   { let m0 = {}; try { m0 = JSON.parse(o.meta || '{}'); } catch (e) {}

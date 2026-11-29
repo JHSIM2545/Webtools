@@ -65,7 +65,8 @@ public class WebAgentService extends Service {
     static volatile WebView WEB;
     static volatile boolean busy, cancelled, waiting, userDone;
     static volatile String askReason = "", status = "";
-    static volatile boolean payMode, approved;   // 구매 승인 요청 중인지 / 사용자가 지문으로 승인했는지
+    static volatile boolean payMode, approved, loginCard, loginSubmitted;   // 로그인 창 모드 / 로그인 창에서 제출했는지
+    static volatile String loginErr = "";   // 구매 승인 요청 중인지 / 사용자가 지문으로 승인했는지
     private static volatile int loads = 0;
     private static final Object WAIT = new Object();
     private static Handler main;
@@ -224,9 +225,16 @@ public class WebAgentService extends Service {
             if (snap.optBoolean("pw") && vaultTried.add(url)) {   // 보관함에 저장한 로그인이 있으면 AI를 거치지 않고 앱이 직접 채운다(AI는 값을 보지 못한다)
                 String vr = vaultLogin(url);
                 if ("ok".equals(vr)) { step--; note(label, "저장된 로그인 정보로 로그인하는 중"); hist.add("저장된 로그인 정보로 로그인했어요"); trail.add("로그인: 보관함 정보로 진행"); sleep(4000); try { rememberSite(getApplicationContext(), url); } catch (Throwable ignore) {} continue; }
-                if ("locked".equals(vr)) { lastAsk = url; step--; note(label, "보관함 잠금 해제가 필요해요");
-                    if (!askUser(label, "보관함이 잠겨 있어요. 화면 위 [🔐 저장된 정보로 로그인]을 눌러 잠금을 풀면 자동으로 로그인돼요. 직접 로그인해도 돼요")) { finish(id, meta, label, false, cancelled ? "작업을 중단했어요" : "응답이 없어 멈췄어요", url, step, trail); return; }
-                    try { rememberSite(getApplicationContext(), url); } catch (Throwable ignore) {} hist.add("로그인을 마쳤어요"); trail.add("로그인: 사용자가 보관함으로 진행"); sleep(1000); continue; }
+            }
+            if (!snap.optBoolean("pw")) loginTries = 0;
+            if (snap.optBoolean("pw") && !snap.optBoolean("cap") && loginTries < 2) {   // 표준 로그인 창: 사이트 화면과 상관없이 앱이 같은 입력창을 보여 주고, 아이디·비밀번호는 앱이 직접 채운다(AI·서버는 관여하지 않음)
+                loginTries++; step--; loginCard = true; loginSubmitted = false; loginErr = loginTries > 1 ? "로그인되지 않은 것 같아요. 아이디·비밀번호를 확인하고 다시 시도해 주세요" : "";
+                note(label, "로그인이 필요해요 · 앱 로그인 창에 입력해 주세요");
+                boolean cont = askUser(label, "로그인이 필요해요. 열린 로그인 창에 아이디와 비밀번호를 입력해 주세요");
+                loginCard = false;
+                if (!cont) { finish(id, meta, label, false, cancelled ? "작업을 중단했어요" : "응답이 없어 멈췄어요", url, step, trail); return; }
+                if (loginSubmitted) { loginSubmitted = false; sleep(4500); try { rememberSite(getApplicationContext(), url); } catch (Throwable ignore) {} hist.add("로그인 정보를 앱 로그인 창으로 입력했어요(AI는 값을 보지 못해요)"); trail.add("로그인: 앱 로그인 창"); continue; }
+                loginTries = 2;   // 사용자가 ‘웹 화면에서 직접’을 골랐다 → 아래 기존 방식으로
             }
             if (snap.optBoolean("pw") && !url.equals(lastAsk)) {   // 로그인 화면: 아이디·비밀번호는 사용자가 직접
                 lastAsk = url; step--;
@@ -349,6 +357,7 @@ public class WebAgentService extends Service {
         return null;
     }
 
+    private int loginTries;
     private final java.util.Set<String> vaultTried = new java.util.HashSet<String>();
     /** 보관함 로그인: ok(채움) / locked(잠금 해제 필요) / none(저장 없음·사용 불가) */
     private String vaultLogin(String url) {
@@ -362,7 +371,7 @@ public class WebAgentService extends Service {
     /** 사용자에게 브라우저 화면을 넘기고, '계속' 또는 '중단'을 기다린다(최대 10분) */
     private boolean askUser(String label, String reason) {
         askReason = reason; userDone = false; waiting = true;
-        Intent ai = new Intent(this, AgentActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent ai = new Intent(this, loginCard ? LoginActivity.class : AgentActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(this, 8302, ai, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification n = ProdJobService.nb(this, ProdJobService.DONE).setSmallIcon(android.R.drawable.stat_notify_error).setContentTitle((label == null || label.isEmpty() ? "브라우저 작업" : label) + " · 확인이 필요해요")
                 .setContentText(reason).setStyle(new Notification.BigTextStyle().bigText(reason + "\n눌러서 직접 진행한 뒤 ‘계속’을 눌러 주세요")).setAutoCancel(true).setContentIntent(pi).setDefaults(Notification.DEFAULT_ALL).build();

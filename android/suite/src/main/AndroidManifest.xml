@@ -77,6 +77,7 @@
         <service android:name=".ProdJobService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".WebAgentService" android:exported="false" android:foregroundServiceType="dataSync" />
         <activity android:name=".AgentActivity" android:exported="false" android:launchMode="singleTop" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+        <activity android:name=".LoginActivity" android:exported="false" android:launchMode="singleTop" android:excludeFromRecents="true" android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
         <service android:name=".RadioService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
 
         <!-- SIM Assistant 카톡 도우미: 사용자가 '알림 접근'을 허용한 경우에만 카카오톡 알림을 읽는다 -->

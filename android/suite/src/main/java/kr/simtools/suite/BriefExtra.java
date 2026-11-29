@@ -49,6 +49,7 @@ final class BriefExtra {
         @JavascriptInterface public boolean webStart(String id, String phone, String goal, String meta, String label) { return WebAgentService.start(a, id, phone, goal, meta, label); }
         @JavascriptInterface public void webCancel() { WebAgentService.cancel(); }
         @JavascriptInterface public boolean webBusy() { return WebAgentService.busy; }
+        @JavascriptInterface public String webStatus() { return WebAgentService.busy ? (WebAgentService.waiting ? "사용자 확인을 기다리는 중 · " : "") + WebAgentService.status : ""; }
         /** 끝난 조사 결과들(JSON 배열)을 가져가고 비운다 */
         @JavascriptInterface public String jobTake() { return ProdJobService.take(a); }
         /** 설정 화면의 '알람 테스트': 지금 바로 같은 방식으로 울려 본다 */

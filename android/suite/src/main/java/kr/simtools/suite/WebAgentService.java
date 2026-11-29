@@ -48,7 +48,8 @@ public class WebAgentService extends Service {
     private static final int ID_RUN = 1302, ID_ASK = 1303, MAX_STEPS = 14;
     private static final long MAX_MS = 5 * 60 * 1000L, ASK_MS = 10 * 60 * 1000L;
     private static final String UA = "Mozilla/5.0 (Linux; Android 14; SM-S918N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
-    private static final java.util.regex.Pattern DANGER = java.util.regex.Pattern.compile("결제|주문|구매\\s*하기|구매\\s*확정|바로\\s*구매|송금|이체|입금|삭제|탈퇴|제출|전송|발송|신청\\s*하기|동의|가입|로그아웃|인증\\s*요청|pay|order|buy now|purchase|delete|submit|sign\\s*up|log\\s*out|sign\\s*out|agree", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern DANGER = java.util.regex.Pattern.compile("결제\\s*(하기|진행|완료|수단\\s*등록)|주문\\s*(하기|완료|확정|취소)|구매\\s*(하기|확정)|바로\\s*구매|(환불|취소)\\s*(신청|요청)|송금|이체|입금|삭제|탈퇴|제출|전송|발송|신청\\s*하기|동의|가입|로그아웃|인증\\s*요청|pay\\s*now|place\\s*order|buy\\s*now|purchase|delete|submit|sign\\s*up|log\\s*out|sign\\s*out|agree", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern HREF_DANGER = java.util.regex.Pattern.compile("log\\s*out|sign\\s*out|logout|signout|withdraw|unsubscribe", java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final java.util.regex.Pattern SECRET = java.util.regex.Pattern.compile("pass|pwd|비밀번호|card|카드|cvc|cvv|주민|resident|ssn|계좌|account|otp|인증번호|보안", java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final String SNAP = "(function(){try{document.querySelectorAll('[data-sim-i]').forEach(function(e){e.removeAttribute('data-sim-i');});"
             + "var sel='a[href],button,input,select,textarea,[role=button],[role=link],[onclick],summary';var nodes=document.querySelectorAll(sel);"
@@ -63,7 +64,7 @@ public class WebAgentService extends Service {
 
     static volatile WebView WEB;
     static volatile boolean busy, cancelled, waiting, userDone;
-    static volatile String askReason = "";
+    static volatile String askReason = "", status = "";
     private static volatile int loads = 0;
     private static final Object WAIT = new Object();
     private static Handler main;
@@ -163,7 +164,7 @@ public class WebAgentService extends Service {
         return START_NOT_STICKY;
     }
 
-    private void note(String label, String text) { try { nm().notify(ID_RUN, runNote(label, text)); } catch (Throwable ignore) {} }
+    private void note(String label, String text) { status = text; try { nm().notify(ID_RUN, runNote(label, text)); } catch (Throwable ignore) {} }
 
     private void finish(String id, String meta, String label, boolean ok, String text, String url, int steps, ArrayList<String> trail) {
         try {
@@ -202,7 +203,7 @@ public class WebAgentService extends Service {
             // 서버가 걸러도 폰에서 한 번 더: 위험한 누르기·민감한 입력은 사용자에게 넘긴다
             if ("click".equals(a) || "type".equals(a)) {
                 String name = elText(snap, act.optInt("i"));
-                if (("click".equals(a) && DANGER.matcher(name).find()) || ("type".equals(a) && (SECRET.matcher(name).find() || snap.optBoolean("pw") && name.toLowerCase().contains("password")))) { a = "ask_user"; act.put("reason", "‘" + (name.length() > 20 ? name.substring(0, 20) : name) + "’ 은(는) 직접 확인하시도록 넘겨요"); }
+                if (("click".equals(a) && (DANGER.matcher(labelOf(snap, act.optInt("i"))).find() || HREF_DANGER.matcher(name).find())) || ("type".equals(a) && (SECRET.matcher(name).find() || snap.optBoolean("pw") && name.toLowerCase().contains("password")))) { a = "ask_user"; act.put("reason", "‘" + (name.length() > 20 ? name.substring(0, 20) : name) + "’ 은(는) 직접 확인하시도록 넘겨요"); }
             }
             String desc = describe(a, act, snap);
             hist.add(desc + " (" + hostOf(url) + ")"); trail.add(step + ") " + desc);
@@ -244,6 +245,12 @@ public class WebAgentService extends Service {
     private static String elText(JSONObject snap, int i) {
         JSONArray a = snap.optJSONArray("els"); if (a == null) return "";
         for (int k = 0; k < a.length(); k++) { JSONObject e = a.optJSONObject(k); if (e != null && e.optInt("i") == i) return e.optString("t") + " " + e.optString("x"); }
+        return "";
+    }
+
+    private static String labelOf(JSONObject snap, int i) {
+        JSONArray a = snap.optJSONArray("els"); if (a == null) return "";
+        for (int k = 0; k < a.length(); k++) { JSONObject e = a.optJSONObject(k); if (e != null && e.optInt("i") == i) return e.optString("t"); }
         return "";
     }
 

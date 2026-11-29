@@ -1892,19 +1892,22 @@ const Busy = (() => {
   const all = () => { n = 1; stop(); };
   return { start, stop, all, isOn: () => n > 0 };
 })();
+async function chatApply(text, out) {   // AI 답(CMD/SAY)을 처리한다. true=처리함, false=기본 엔진으로
+  const line = out.split('\n').map(x => x.trim()).find(x => /^(CMD|SAY)\s*:/i.test(x)) || ('SAY: ' + out.split('\n')[0]);
+  const body = line.replace(/^(CMD|SAY)\s*:\s*/i, '').trim();
+  if (/^CMD/i.test(line)) {
+    if (!body || !NLU.detect(body)) { sys('Gemini 해석을 쓰지 못해 기본 엔진으로 처리해요'); return false; }
+    if (body.replace(/\s/g, '') !== text.replace(/\s/g, '')) sys('Gemini가 이해한 말: ' + body);
+    await handleText(body, true); return true;
+  }
+  bot(body.slice(0, 400)); return true;
+}
 async function askGemini(text) {   // true=처리함, false=실패 → 호출한 쪽이 로컬 엔진으로 처리
   
   Busy.start();
   try {
     let out; try { out = await geminiCall(gKey(), text, undefined, { ctx: ctxTurns() }); } finally { Busy.stop(); }
-    const line = out.split('\n').map(x => x.trim()).find(x => /^(CMD|SAY)\s*:/i.test(x)) || ('SAY: ' + out.split('\n')[0]);
-    const body = line.replace(/^(CMD|SAY)\s*:\s*/i, '').trim();
-    if (/^CMD/i.test(line)) {
-      if (!body || !NLU.detect(body)) { sys('Gemini 해석을 쓰지 못해 기본 엔진으로 처리해요'); return false; }
-      if (body.replace(/\s/g, '') !== text.replace(/\s/g, '')) sys('Gemini가 이해한 말: ' + body);
-      await handleText(body, true); return true;
-    }
-    bot(body.slice(0, 400)); return true;
+    return await chatApply(text, out);
   } catch (e) {
     if (!/등록되지/.test(e.message || '')) aiDownUntil = Date.now() + 3 * 60 * 1000;   // 크레딧·네트워크 문제면 3분간 AI 없이 동작
     sys('AI 연결이 불안정해 기본 엔진으로 처리해요 (' + (e.message || e) + ')');
@@ -3933,7 +3936,50 @@ async function prodDetail(id, i) {
   prodDetailRender(x, r.j, r.err, false);
 }
 /* 백그라운드 서비스가 끝낸 조사 결과를 가져와 대화에 넣는다(앱을 다시 열었을 때·결과가 오는 즉시) */
+
+/* ───── 어떤 AI 작업이든 앱을 닫거나 화면을 바꿔도 계속: 서버 함수 호출(POST)을 폰의 백그라운드 서비스가 대신 보낸다 ─────
+   화면이 살아 있으면 기존 코드가 기다리던 fetch 가 그대로 이어지고(투명), 앱이 완전히 닫혔다 열리면 아래 resumeFetch 가 결과를 대화에 넣는다. */
+const FJ = {}, ABAND = {};
+const FN_NAME = { 'assistant-ai': 'AI 응답', 'assistant-shop': '상품 가격 조사', 'assistant-sales': '영업일보 조회', 'assistant-sales-ai': '영업일보 조회', 'assistant-doc': '파일 분석', 'assistant-kakao': '카톡 요약', 'assistant-mem': '기억 정리', 'message-ai': 'AI 문구', 'message-edit': 'AI 문구' };
+const FN_RE = /\/functions\/v1\/(assistant-ai|assistant-shop|assistant-sales-ai|assistant-sales|assistant-doc|assistant-kakao|assistant-mem|message-ai|message-edit)(?:[/?]|$)/;
+(function () {
+  const of = window.fetch.bind(window);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) Object.keys(FJ).forEach(k => { FJ[k].hid = true; }); });
+  window.fetch = function (url, init) {
+    const u = String((url && url.url) || url), m = FN_RE.exec(u);
+    if (!m || !NJ() || !init || String(init.method || '').toUpperCase() !== 'POST' || typeof init.body !== 'string') return of(url, init);
+    return new Promise((resolve, reject) => {
+      const id = 'f' + Date.now() + Math.floor(Math.random() * 1000); let b = {}; try { b = JSON.parse(init.body); } catch (e) {}
+      const snip = String(b.text || b.q || '').replace(/\s+/g, ' ').slice(0, 16), label = FN_NAME[m[1]] + (snip ? ' · "' + snip + '"' : '');
+      const meta = { kind: 'fetch', fn: m[1], text: String(b.text || '').slice(0, 300), q: String(b.q || '').slice(0, 80), mode: b.mode || '' };
+      let ok = false; try { ok = SimBrief.jobStart(id, u, init.body, JSON.stringify(meta), label); } catch (e) {}
+      if (!ok) return resolve(of(url, init));
+      FJ[id] = { resolve, reject, hid: document.hidden };
+      const sg = init.signal;   // 호출한 쪽의 시간 제한은 화면이 보이는 동안만 적용(화면을 떠난 사이엔 서비스가 끝까지 기다린다)
+      if (sg) sg.addEventListener('abort', () => { const f = FJ[id]; if (!f || f.hid || document.hidden) return; delete FJ[id]; ABAND[id] = 1; reject(new DOMException('aborted', 'AbortError')); });
+    });
+  };
+})();
+function resumeFetch(meta, o) {   // 앱이 닫혀 있던 사이 끝난 결과 → 대화에 넣는다(소리 없이)
+  let j = null; try { j = JSON.parse(o.resp || 'null'); } catch (e) {}
+  const quiet = document.hidden, good = o.code === 200 && j && !j.error && j.ok !== false;
+  if (meta.fn === 'assistant-ai' && !meta.mode) {
+    if (meta.text) addMsg('me', esc(meta.text));
+    if (good && j.text) { chatApply(meta.text, String(j.text).trim()).then(r => { if (!r) handleText(meta.text, true); }); return; }
+    return bot('앱이 닫혀 있는 동안 AI 응답을 받지 못했어요. 다시 말씀해 주세요', { quiet });
+  }
+  if (meta.fn === 'assistant-shop' && good && (j.items || []).length) return bot(j.text || '검색 결과예요', { html: shopHtml(j, meta.q || ''), quiet });
+  if (good && j.text) return bot(String(j.text).slice(0, 600), { quiet });
+  bot('작업은 끝났지만 앱이 닫혀 있어 결과를 표시하지 못했어요. 다시 요청해 주세요', { quiet });
+}
 function jobFinish(o) {
+  { let m0 = {}; try { m0 = JSON.parse(o.meta || '{}'); } catch (e) {}
+    if (m0.kind === 'fetch') {
+      const f = FJ[o.id];
+      if (f) { delete FJ[o.id]; if (!o.code) f.reject(new TypeError('Failed to fetch')); else f.resolve(new Response(o.resp || '{}', { status: o.code, headers: { 'Content-Type': 'application/json' } })); return; }
+      if (ABAND[o.id]) { delete ABAND[o.id]; return; }
+      return resumeFetch(m0, o);
+    } }
   let meta = {}, j = null; try { meta = JSON.parse(o.meta || '{}'); } catch (e) {} try { j = o.code === 200 ? JSON.parse(o.resp || 'null') : null; } catch (e) {}
   if (JOBBUB[o.id]) { delete JOBBUB[o.id]; Busy.stop(); }
   const quiet = document.hidden;

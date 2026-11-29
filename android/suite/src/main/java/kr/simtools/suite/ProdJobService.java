@@ -44,7 +44,12 @@ public class ProdJobService extends Service {
 
     static boolean start(Context c, String id, String url, String body, String meta, String label) {
         if (id == null || id.isEmpty() || url == null || !url.startsWith(BASE) || body == null) return false;
-        Intent i = new Intent(c, ProdJobService.class).putExtra("id", id).putExtra("url", url).putExtra("body", body)
+        String path;
+        try {
+            java.io.File f = new java.io.File(c.getCacheDir(), "job_" + id.replaceAll("[^A-Za-z0-9_]", "") + ".json");
+            java.io.FileOutputStream fo = new java.io.FileOutputStream(f); fo.write(body.getBytes("UTF-8")); fo.close(); path = f.getAbsolutePath();
+        } catch (Exception e) { return false; }
+        Intent i = new Intent(c, ProdJobService.class).putExtra("id", id).putExtra("url", url).putExtra("bodyPath", path)
                 .putExtra("meta", meta == null ? "{}" : meta).putExtra("label", label == null ? "" : label);
         try { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i); return true; } catch (Exception e) { return false; }
     }
@@ -90,11 +95,11 @@ public class ProdJobService extends Service {
     public int onStartCommand(Intent in, int flags, int startId) {
         if (in == null || in.getStringExtra("id") == null) { stopSelf(); return START_NOT_STICKY; }
         channels();
-        final String id = in.getStringExtra("id"), url = in.getStringExtra("url"), body = in.getStringExtra("body"), meta = in.getStringExtra("meta"), label = in.getStringExtra("label");
+        final String id = in.getStringExtra("id"), url = in.getStringExtra("url"), bodyPath = in.getStringExtra("bodyPath"), meta = in.getStringExtra("meta"), label = in.getStringExtra("label");
         synchronized (lock) { running++; }
-        final String title = label == null || label.isEmpty() ? "AI 조사" : label;
-        Notification n = nb(CH_RUN).setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle(running > 1 ? "AI가 " + running + "건을 조사하고 있어요" : title)
-                .setContentText(running > 1 ? "앱을 닫아도 계속돼요" : "웹에서 조사하는 중… 앱을 닫아도 계속돼요")
+        final String title = label == null || label.isEmpty() ? "AI 작업" : label;
+        Notification n = nb(CH_RUN).setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle(running > 1 ? "AI가 " + running + "건을 처리하고 있어요" : title)
+                .setContentText(running > 1 ? "앱을 닫아도 계속돼요" : "처리하는 중… 앱을 닫아도 계속돼요")
                 .setOngoing(true).setOnlyAlertOnce(true).setWhen(System.currentTimeMillis()).setUsesChronometer(true).setProgress(0, 0, true).setContentIntent(open(this)).build();
         if (Build.VERSION.SDK_INT >= 29) startForeground(ID_RUN, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC); else startForeground(ID_RUN, n);
         new Thread(new Runnable() {
@@ -104,7 +109,8 @@ public class ProdJobService extends Service {
                     HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
                     h.setRequestMethod("POST"); h.setDoOutput(true); h.setConnectTimeout(15000); h.setReadTimeout(75000);
                     h.setRequestProperty("Content-Type", "application/json");
-                    OutputStream os = h.getOutputStream(); os.write(body.getBytes("UTF-8")); os.close();
+                    java.io.File bf = new java.io.File(bodyPath); byte[] bb = new byte[(int) bf.length()]; java.io.FileInputStream fi = new java.io.FileInputStream(bf); int off = 0, rd; while (off < bb.length && (rd = fi.read(bb, off, bb.length - off)) > 0) off += rd; fi.close(); bf.delete();
+                    OutputStream os = h.getOutputStream(); os.write(bb); os.close();
                     code = h.getResponseCode();
                     InputStream is = code >= 400 ? h.getErrorStream() : h.getInputStream();
                     if (is != null) { ByteArrayOutputStream bo = new ByteArrayOutputStream(); byte[] b = new byte[8192]; int r; while ((r = is.read(b)) > 0 && bo.size() < 400000) bo.write(b, 0, r); resp = bo.toString("UTF-8"); is.close(); }
@@ -126,12 +132,17 @@ public class ProdJobService extends Service {
         try {
             JSONObject j = new JSONObject(resp);
             if (j.optBoolean("none")) return;   // 상품 요청이 아니면 알림 없이 화면이 일반 대화로 이어 간다
-            if (code == 200 && j.optBoolean("ok")) { okk = true; text = j.optString("title", ""); if (text.isEmpty()) text = j.optString("summary", ""); if (text.isEmpty()) text = j.optString("text", "결과를 확인해 보세요"); }
-            else text = "눌러서 다시 시도해 보세요";
+            okk = code == 200 && (!j.has("ok") || j.optBoolean("ok")) && !j.has("error");
+            if (okk) {
+                text = j.optString("title", ""); if (text.isEmpty()) text = j.optString("summary", ""); if (text.isEmpty()) text = j.optString("text", ""); if (text.isEmpty()) text = j.optString("answer", "");
+                text = text.replaceFirst("^(?i)SAY\\s*:\\s*", "");
+                if (text.matches("(?is)^CMD\\s*:.*")) text = "요청을 이해했어요. 눌러서 확인해 보세요";
+                if (text.isEmpty()) text = "결과를 확인해 보세요";
+            } else text = "눌러서 다시 시도해 보세요";
         } catch (Throwable e) { text = "눌러서 다시 시도해 보세요"; }
         if (text.length() > 160) text = text.substring(0, 160) + "…";
         text = (okk ? "완료됨 · " : "조사하지 못했어요 · ") + text;
-        Notification n = nb(CH_DONE).setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(label == null || label.isEmpty() ? "AI 조사" : label)
+        Notification n = nb(CH_DONE).setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(label == null || label.isEmpty() ? "AI 작업" : label)
                 .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setAutoCancel(true).setContentIntent(open(this)).setDefaults(Notification.DEFAULT_ALL).build();
         try { ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(id.hashCode(), n); } catch (Throwable ignore) {}
     }

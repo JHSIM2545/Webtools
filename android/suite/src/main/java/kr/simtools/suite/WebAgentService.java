@@ -207,6 +207,7 @@ public class WebAgentService extends Service {
 
     private void runAgent(String id, String phone, String goal, String meta, String label) throws Exception {
         try { ctxText = new JSONObject(meta == null ? "{}" : meta).optString("ctx", ""); } catch (Exception e) { ctxText = ""; }
+        seen.clear(); blocked = 0; questions = 0; loginTries = 0; vaultTried.clear();   // 작업마다 처음부터
         ArrayList<String> hist = new ArrayList<>(), trail = new ArrayList<>(); String url = "", lastAsk = ""; long t0 = System.currentTimeMillis();
         ensureWeb(getApplicationContext());
         if (WEB == null) { finish(id, meta, label, false, "브라우저를 준비하지 못했어요", "", 0, trail); return; }
@@ -270,6 +271,17 @@ public class WebAgentService extends Service {
             if (("click".equals(a) || "type".equals(a)) && !payOk) {
                 String name = elText(snap, act.optInt("i"));
                 if (("click".equals(a) && (DANGER.matcher(labelOf(snap, act.optInt("i"))).find() || HREF_DANGER.matcher(name).find())) || ("type".equals(a) && (SECRET.matcher(name).find() || snap.optBoolean("pw") && name.toLowerCase().contains("password")))) { a = "ask_user"; act.put("reason", "‘" + (name.length() > 20 ? name.substring(0, 20) : name) + "’ 은(는) 직접 확인하시도록 넘겨요"); }
+            }
+            if ("click".equals(a) || "goto".equals(a)) {   // 같은 화면에서 같은 링크·주소를 다시 누르는 맴돌기 방지(A→B→A→B…)
+                String lb = "click".equals(a) ? labelOf(snap, act.optInt("i")) : act.optString("url"), key = a + "|" + lb + "|" + url;
+                Integer cnt = seen.get(key);
+                if (cnt != null) {
+                    blocked++; step--; String sh = lb.length() > 20 ? lb.substring(0, 20) : lb;
+                    hist.add("(막힘) 이 화면에서 ‘" + sh + "’은(는) 이미 했어요. 다른 메뉴·검색(goto)·스크롤 등 다른 방법을 써야 해요");
+                    if (blocked >= 4) { finish(id, meta, label, false, "같은 곳을 맴돌아 멈췄어요. 사이트 이름이나 알고 싶은 내용을 더 구체적으로 말해 주세요", url, step, trail); return; }
+                    continue;
+                }
+                seen.put(key, 1);
             }
             String desc = describe(a, act, snap);
             hist.add(desc + " (" + hostOf(url) + ")"); trail.add(step + ") " + desc);
@@ -364,7 +376,8 @@ public class WebAgentService extends Service {
         return null;
     }
 
-    private int loginTries, questions;
+    private int loginTries, questions, blocked;
+    private final java.util.HashMap<String, Integer> seen = new java.util.HashMap<String, Integer>();
     private static final java.util.regex.Pattern RESP = java.util.regex.Pattern.compile("(알려|말씀|입력|골라|선택|정해)\\s*(해\\s*)?(주세요|주시겠|줄래|달라)|\\?\\s*$|어디|어느|무엇|뭐");
     private final java.util.Set<String> vaultTried = new java.util.HashSet<String>();
     /** 보관함 로그인: ok(채움) / locked(잠금 해제 필요) / none(저장 없음·사용 불가) */

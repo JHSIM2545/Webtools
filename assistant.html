@@ -3825,7 +3825,7 @@ function recipeOne(rec) {
   return bot(rec.title + ' 레시피를 화면에 띄웠어요.', { html: recCard(rec), say: full, btns: [{ label: '🔊 읽어주기', primary: true, fn: () => { lastVoice = true; speak(full); } }, { label: '⏹ 멈춤', fn: stopSpeak }] });
 }
 
-async function pmWelcome() {   // 접속 인사: 매번 같은 말이 아니도록 일정·날씨·뉴스·관심사·지난 대화 중 하나를 돌려 가며 꺼낸다
+async function pmWelcomeBasic() {   // (AI 인사가 안 될 때의 대비) 접속 인사: 매번 같은 말이 아니도록 일정·날씨·뉴스·관심사·지난 대화 중 하나를 돌려 가며 꺼낸다
   const h = new Date().getHours(), nm = PM.prof.name ? PM.prof.name + '님, ' : '';
   const hi = h < 5 ? '늦은 시간이네요' : h < 11 ? '좋은 아침이에요' : h < 14 ? '점심 시간이네요' : h < 18 ? '좋은 오후예요' : '좋은 저녁이에요';
   const td = todayStr(), tm = new Date(Date.now() + 2 * 864e5), lim = tm.getFullYear() + '-' + String(tm.getMonth() + 1).padStart(2, '0') + '-' + String(tm.getDate()).padStart(2, '0');
@@ -3863,6 +3863,40 @@ async function pmWelcome() {   // 접속 인사: 매번 같은 말이 아니도�
   st.last = used; try { ls.set('SIMAS_HI', JSON.stringify(st)); } catch (e) {}
   if (!say) { const tails = ['', ' 오늘은 무엇을 도와드릴까요?', ' 필요한 게 있으면 말씀하세요.']; if (!PM.prof.name) return; say = tails[Math.floor(Math.random() * tails.length)].trim(); }
   bot(nm + hi + '.' + (say ? ' ' + say : ''));
+}
+const GREET_URL = 'https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-greet', MKT_URL = 'https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/brief-market';
+const tmo = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
+async function pmWelcome() {   // 접속 인사: 날씨·증시·가족 근황·일정 등 자료를 모아 AI가 걱정·배려 담긴 한두 문장으로 건넨다(실패하면 기본 인사)
+  if (!gKey() || !aiUsable()) return pmWelcomeBasic();
+  const h = new Date().getHours(), nm = PM.prof.name ? PM.prof.name + '님, ' : '';
+  const hi = h < 5 ? '늦은 시간이네요' : h < 11 ? '좋은 아침이에요' : h < 14 ? '점심 시간이네요' : h < 18 ? '좋은 오후예요' : '좋은 저녁이에요';
+  const td = todayStr(), now = Date.now(), DAY = 864e5, d0 = new Date();
+  let st = {}; try { st = JSON.parse(ls.get('SIMAS_HI', '{}')) || {}; } catch (e) {}
+  const f = { now: d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0') + ' ' + ['일', '월', '화', '수', '목', '금', '토'][d0.getDay()] + '요일 ' + h + '시' };
+  const up = PM.situ.filter(x => x.date && x.date === td && (x.kind === 'schedule' || x.kind === 'event'))[0];
+  if (up && st.sd !== td) f.today_sched = String(up.text).slice(0, 80);
+  if (PM.fam.length) f.family = PM.fam.slice(0, 8).map(x => ({ rel: x.rel, name: x.name, age: x.age, note: x.note && String(x.note).slice(0, 80) }));
+  const sit = PM.situ.filter(x => now - (x.at || 0) < 30 * DAY && x.kind !== 'schedule' && x.kind !== 'event').slice(-8).map(x => ({ kind: x.kind, text: String(x.text).slice(0, 80), days_ago: Math.round((now - (x.at || now)) / DAY) }));
+  if (sit.length) f.situ = sit;
+  const lsum = PM.summ.slice(-1)[0]; if (lsum && now - lsum.at < 5 * DAY) f.summary = String(lsum.text).slice(0, 120);
+  if (st.last) f.last_topic = st.last; if ((st.hist || []).length) f.recent = st.hist;
+  const wxP = tmo(brWeather(), 5000).then(v => {
+    const o = d => d ? { desc: d.wf, min: d.min, max: d.max, rain_pct: d.pop } : null;
+    f.weather = { today: o(v.daily && v.daily[0]), tomorrow: o(v.daily && v.daily[1]), now_temp: v.now && v.now.temp, fine_dust: brGrade(v.pm10, [30, 80, 150]), ultrafine_dust: brGrade(v.pm25, [15, 35, 75]) };
+  }).catch(() => {});
+  const mkP = tmo(fetch(MKT_URL).then(r => r.json()), 5000).then(j => {
+    const it = (j.items || []).filter(x => x.id === 'kospi' || x.id === 'kosdaq' || x.id === 'ixic');
+    if (it.length) f.market = it.map(x => ({ name: x.name, change_pct: Math.round(x.pct * 10) / 10, date: x.date }));
+  }).catch(() => {});
+  await Promise.all([wxP, mkP]);
+  try {
+    const r = await tmo(fetch(GREET_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: gKey(), facts: f }) }), 20000);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok || !j.text) throw new Error('greet');
+    st.last = j.topic; st.hist = (st.hist || []).concat([j.text]).slice(-4); if (j.topic === '일정') st.sd = td;
+    ls.set('SIMAS_HI', JSON.stringify(st));
+    bot(nm + hi + '. ' + j.text);
+  } catch (e) { return pmWelcomeBasic(); }
 }
 /* ───────── 카톡 도우미 (안드로이드 앱 전용) ─────────
    앱이 모은 카톡 알림(켜 둔 방만, 이 폰 안에 보관)을 요약하고, 사용자가 확인한 답장만 보낸다.

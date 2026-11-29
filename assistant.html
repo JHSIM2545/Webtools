@@ -3870,6 +3870,7 @@ const PROD_RE = /(구매\s*링크|구입\s*링크|구매처|판매처|사는\s*�
 async function prodSmart(text, force) {
   if (!force && !PROD_RE.test(text)) return false;
   const prevQ = SHOPCTX && SHOPCTX.q || ''; SHOPCTX = null;
+  if (NJ() && prodRun({ mode: 'smart', text, ctx: ctxTurns() || [], prev: prevQ }, { kind: 'smart', text }, '상품 조사 · "' + text.slice(0, 16) + (text.length > 16 ? '…' : '') + '"')) return true;   // 앱을 닫아도 계속
   Busy.start(); let q = '';
   try {
     const out = await geminiCall(gKey(), '아래 요청이 구매할 수 있는 구체적인 상품·제품에 대한 것이면, 이전 대화도 참고해 쇼핑몰에서 검색할 검색어 하나(한국어 25자 이내, 브랜드·모델·크기 포함 가능)만 SAY: 뒤에 쓰고, 상품과 무관하면 SAY: NONE 이라고만 답해. 설명은 쓰지 않는다.\n' + (prevQ ? '직전에 찾던 상품: ' + prevQ + ' (이번 요청은 그 상품의 예산·크기·조건을 바꿔 다시 찾으려는 것이다)\n' : '') + '요청: ' + text, undefined, { ctx: ctxTurns() });
@@ -3906,7 +3907,7 @@ function prodCandRender(q, j, quiet) {
   bot(j.title, { html: '<b>' + esc(j.title) + '</b><div class="pc-list">' + cards + more + '</div><span class="sub">웹 검색으로 찾은 <b>검색 시점 가격</b>이에요. 카드를 누르면 상세 정보를 조사해요.</span>', say: j.title, quiet: !!quiet });
 }
 async function prodCand(q) {
-  if (prodRun({ mode: 'cand', q }, { kind: 'cand', q }, '후보 상품', '"' + q.slice(0, 30) + '" 후보 상품을 찾고 있습니다')) return true;
+  if (prodRun({ mode: 'cand', q }, { kind: 'cand', q }, '후보 상품 조사 · "' + q.slice(0, 16) + '"', '"' + q.slice(0, 30) + '" 후보 상품을 찾고 있습니다')) return true;
   Busy.start('"' + q.slice(0, 30) + '" 후보 상품을 찾고 있습니다'); let r; try { r = await prodCall({ mode: 'cand', q }, 55000); } finally { Busy.stop(); }
   const j = r.j; if (r.err || !j || !j.ok || !(j.items || []).length) return false;
   prodCandRender(q, j, false); return true;
@@ -3927,7 +3928,7 @@ async function prodDetail(id, i) {
   const set = PSETS[id], x = set && set.items[i]; if (!x || set.busy) return; set.busy = true;
   document.querySelectorAll('.pc[data-sid="' + id + '"]').forEach(c => c.classList.toggle('sel', +c.dataset.pi === i));
   const bt = '"' + x.name.slice(0, 28) + '" 상세 정보를 조사하고 있습니다';
-  if (prodRun({ mode: 'detail', q: x.name, ctx: set.q }, { kind: 'detail', x: { name: x.name, price: x.price, img: x.img || '' }, q: set.q, sid: id }, '상세 조사', bt)) return;
+  if (prodRun({ mode: 'detail', q: x.name, ctx: set.q }, { kind: 'detail', x: { name: x.name, price: x.price, img: x.img || '' }, q: set.q, sid: id }, '상세 조사 · "' + x.name.slice(0, 16) + '"', bt)) return;
   Busy.start(bt); let r; try { r = await prodCall({ mode: 'detail', q: x.name, ctx: set.q }, 55000); } finally { Busy.stop(); set.busy = false; }
   prodDetailRender(x, r.j, r.err, false);
 }
@@ -3936,7 +3937,12 @@ function jobFinish(o) {
   let meta = {}, j = null; try { meta = JSON.parse(o.meta || '{}'); } catch (e) {} try { j = o.code === 200 ? JSON.parse(o.resp || 'null') : null; } catch (e) {}
   if (JOBBUB[o.id]) { delete JOBBUB[o.id]; Busy.stop(); }
   const quiet = document.hidden;
-  if (meta.kind === 'cand') {
+  if (meta.kind === 'smart') {
+    if (j && j.ok && (j.items || []).length) prodCandRender(j.q || meta.text, j, quiet);
+    else if (j && j.none) { askGemini(meta.text).then(ok => { if (!ok) handleText(meta.text, true); }); }   // 상품 요청이 아니었다 → 일반 대화로
+    else if (j && j.q) shopShow({ k: 'shop', q: j.q, site: 'web' });
+    else bot(o.code === 429 ? '잠시 뒤 다시 말씀해 주세요' : '조사하지 못했어요. 다시 말씀해 주세요', { quiet });
+  } else if (meta.kind === 'cand') {
     if (j && j.ok && (j.items || []).length) prodCandRender(meta.q, j, quiet); else shopShow({ k: 'shop', q: meta.q, site: 'web' });
   } else if (meta.kind === 'detail') {
     if (PSETS[meta.sid]) PSETS[meta.sid].busy = false;

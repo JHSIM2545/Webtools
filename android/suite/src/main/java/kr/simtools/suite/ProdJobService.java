@@ -91,10 +91,12 @@ public class ProdJobService extends Service {
         if (in == null || in.getStringExtra("id") == null) { stopSelf(); return START_NOT_STICKY; }
         channels();
         final String id = in.getStringExtra("id"), url = in.getStringExtra("url"), body = in.getStringExtra("body"), meta = in.getStringExtra("meta"), label = in.getStringExtra("label");
-        Notification n = nb(CH_RUN).setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle("AI가 조사하고 있어요").setContentText(label == null || label.isEmpty() ? "SIM Assistant" : label + " 조사 중 · 앱을 닫아도 계속돼요")
-                .setOngoing(true).setContentIntent(open(this)).build();
-        if (Build.VERSION.SDK_INT >= 29) startForeground(ID_RUN, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC); else startForeground(ID_RUN, n);
         synchronized (lock) { running++; }
+        final String title = label == null || label.isEmpty() ? "AI 조사" : label;
+        Notification n = nb(CH_RUN).setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle(running > 1 ? "AI가 " + running + "건을 조사하고 있어요" : title)
+                .setContentText(running > 1 ? "앱을 닫아도 계속돼요" : "웹에서 조사하는 중… 앱을 닫아도 계속돼요")
+                .setOngoing(true).setOnlyAlertOnce(true).setWhen(System.currentTimeMillis()).setUsesChronometer(true).setProgress(0, 0, true).setContentIntent(open(this)).build();
+        if (Build.VERSION.SDK_INT >= 29) startForeground(ID_RUN, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC); else startForeground(ID_RUN, n);
         new Thread(new Runnable() {
             @Override public void run() {
                 int code = 0; String resp = "";
@@ -120,14 +122,16 @@ public class ProdJobService extends Service {
     }
 
     private void done(String id, String label, int code, String resp) {
-        String text;
+        String text; boolean okk = false;
         try {
             JSONObject j = new JSONObject(resp);
-            if (code == 200 && j.optBoolean("ok")) { text = j.optString("title", ""); if (text.isEmpty()) text = j.optString("summary", ""); if (text.isEmpty()) text = j.optString("text", "결과를 확인해 보세요"); }
-            else text = "조사하지 못했어요. 눌러서 다시 시도해 보세요";
-        } catch (Throwable e) { text = "조사하지 못했어요. 눌러서 다시 시도해 보세요"; }
+            if (j.optBoolean("none")) return;   // 상품 요청이 아니면 알림 없이 화면이 일반 대화로 이어 간다
+            if (code == 200 && j.optBoolean("ok")) { okk = true; text = j.optString("title", ""); if (text.isEmpty()) text = j.optString("summary", ""); if (text.isEmpty()) text = j.optString("text", "결과를 확인해 보세요"); }
+            else text = "눌러서 다시 시도해 보세요";
+        } catch (Throwable e) { text = "눌러서 다시 시도해 보세요"; }
         if (text.length() > 160) text = text.substring(0, 160) + "…";
-        Notification n = nb(CH_DONE).setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle("AI 조사 완료" + (label == null || label.isEmpty() ? "" : " · " + label))
+        text = (okk ? "완료됨 · " : "조사하지 못했어요 · ") + text;
+        Notification n = nb(CH_DONE).setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(label == null || label.isEmpty() ? "AI 조사" : label)
                 .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setAutoCancel(true).setContentIntent(open(this)).setDefaults(Notification.DEFAULT_ALL).build();
         try { ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(id.hashCode(), n); } catch (Throwable ignore) {}
     }

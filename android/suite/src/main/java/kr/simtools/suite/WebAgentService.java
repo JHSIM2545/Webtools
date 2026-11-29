@@ -65,8 +65,8 @@ public class WebAgentService extends Service {
     static volatile WebView WEB;
     static volatile boolean busy, cancelled, waiting, userDone;
     static volatile String askReason = "", status = "";
-    static volatile boolean payMode, approved, loginCard, loginSubmitted;   // 로그인 창 모드 / 로그인 창에서 제출했는지
-    static volatile String loginErr = "";   // 구매 승인 요청 중인지 / 사용자가 지문으로 승인했는지
+    static volatile boolean payMode, approved, loginCard, loginSubmitted, questionMode;   // 로그인 창 모드 / 로그인 창에서 제출했는지
+    static volatile String loginErr = "", answer = "";   // 구매 승인 요청 중인지 / 사용자가 지문으로 승인했는지
     private static volatile int loads = 0;
     private static final Object WAIT = new Object();
     private static Handler main;
@@ -278,7 +278,12 @@ public class WebAgentService extends Service {
             if ("done".equals(a)) { finish(id, meta, label, true, act.optString("answer", "작업을 마쳤어요"), url, step, trail); return; }
             else if ("fail".equals(a)) { finish(id, meta, label, false, act.optString("reason", "목표를 달성하지 못했어요"), url, step, trail); return; }
             else if ("ask_user".equals(a)) {
-                boolean cont = askUser(label, act.optString("reason", "직접 확인이 필요해요"));
+                String rs = act.optString("reason", "직접 확인이 필요해요");
+                boolean isQ = questions < 3 && !snap.optBoolean("pw") && !snap.optBoolean("cap") && (act.optBoolean("question") || RESP.matcher(rs).find()) && !DANGER.matcher(rs).find();   // 화면 조작이 아니라 ‘정보’를 묻는 질문 → 질문 창
+                if (isQ) { questions++; questionMode = true; answer = ""; }
+                boolean cont = askUser(label, rs);
+                questionMode = false;
+                if (isQ && cont) { String ans = answer == null ? "" : answer.trim(); answer = ""; if (!ans.isEmpty() && !SECRET.matcher(ans).find()) { hist.add("사용자 답변: " + (ans.length() > 100 ? ans.substring(0, 100) : ans)); continue; } }
                 if (!cont) { finish(id, meta, label, false, cancelled ? "작업을 중단했어요" : "응답이 없어 멈췄어요", url, step, trail); return; }
                 try { String cu = js("location.href", 3000); rememberSite(getApplicationContext(), cu == null ? url : cu); } catch (Throwable ignore) {} hist.add("사용자가 직접 처리하고 계속하라고 했어요"); sleep(500);
             }
@@ -357,7 +362,8 @@ public class WebAgentService extends Service {
         return null;
     }
 
-    private int loginTries;
+    private int loginTries, questions;
+    private static final java.util.regex.Pattern RESP = java.util.regex.Pattern.compile("(알려|말씀|입력|골라|선택|정해)\\s*(해\\s*)?(주세요|주시겠|줄래|달라)|\\?\\s*$|어디|어느|무엇|뭐");
     private final java.util.Set<String> vaultTried = new java.util.HashSet<String>();
     /** 보관함 로그인: ok(채움) / locked(잠금 해제 필요) / none(저장 없음·사용 불가) */
     private String vaultLogin(String url) {
@@ -371,7 +377,7 @@ public class WebAgentService extends Service {
     /** 사용자에게 브라우저 화면을 넘기고, '계속' 또는 '중단'을 기다린다(최대 10분) */
     private boolean askUser(String label, String reason) {
         askReason = reason; userDone = false; waiting = true;
-        Intent ai = new Intent(this, loginCard ? LoginActivity.class : AgentActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent ai = new Intent(this, loginCard ? LoginActivity.class : questionMode ? AskActivity.class : AgentActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(this, 8302, ai, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification n = ProdJobService.nb(this, ProdJobService.DONE).setSmallIcon(android.R.drawable.stat_notify_error).setContentTitle((label == null || label.isEmpty() ? "브라우저 작업" : label) + " · 확인이 필요해요")
                 .setContentText(reason).setStyle(new Notification.BigTextStyle().bigText(reason + "\n눌러서 직접 진행한 뒤 ‘계속’을 눌러 주세요")).setAutoCancel(true).setContentIntent(pi).setDefaults(Notification.DEFAULT_ALL).build();

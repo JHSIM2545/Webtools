@@ -3958,15 +3958,33 @@ function kkDeliver(room, text) {   // 실제 전송. 성공 여부를 { ok, msg 
   if (room.mail) return { ok: false, msg: '메일은 여기서 답장할 수 없어요' };
   const r = kkB() ? kkB().send(room.id, text) : 'fail';
   if (r === 'ok') return { ok: true, msg: room.name + ' 방에 보냈어요.' };
-  const why = { nosession: '답장할 수 있는 알림이 없어요. 그 방에 새 메시지가 온 뒤에 다시 보내 주세요.', off: '꺼 둔 방이에요.', empty: '보낼 내용이 없어요.' };
-  return { ok: false, msg: why[r] || '보내지 못했어요. 카카오톡에서 직접 보내 주세요.' };
+  const why = { nosession: '이 방은 지금 앱에서 바로 답장할 수 없어요(답장 버튼이 있는 알림이 없어요).', off: '꺼 둔 방이에요.', empty: '보낼 내용이 없어요.' };
+  return { ok: false, share: r === 'nosession' || !why[r], msg: why[r] || '앱에서 바로 보내지 못했어요.' };
 }
 function kkConfirm(room, text) {
   pending = newP('kakao', {}); pending.stage = 'kksend'; pending.room = room; pending.text = text; const p = pending;
   KK.last = room.id; setTab('chat');
   bot(room.name + ' 방에 "' + text + '" 라고 보낼까요?', { tok: p.tok, html: '<b>💬 ' + esc(room.name) + ' 방에 보낼까요?</b><span class="sub">' + esc(text) + '</span>', btns: [{ label: '보내기', primary: true, fn: () => kkSend(p) }, { label: '취소', fn: () => cancelP('보내지 않았어요.') }] });
 }
-function kkSend(p) { if (pending !== p) return; pending = null; bot(kkDeliver(p.room, p.text).msg); }
+function kkSend(p) {
+  if (pending !== p) return; pending = null;
+  const r = kkDeliver(p.room, p.text); bot(r.msg);
+  if (!r.ok && r.share) kkShareCard(p.room.name, p.text);
+}
+/* 대화방 알림이 없거나 처음 보내는 친구: 카카오톡 공유 화면에 내용을 채워 열어 준다(친구 선택·전송은 사용자가 직접). 카카오는 앱이 임의로 친구를 찾아 보내는 길을 열어 두지 않는다. */
+function kkShareCard(who, text) {
+  let used = false;
+  const open = () => {
+    if (used) return; used = true;
+    const r = window.SimBrief && SimBrief.kakaoShare ? SimBrief.kakaoShare(text) : 'none';
+    if (r === 'ok') return bot('카카오톡 공유 화면을 열었어요. ' + (who ? '"' + who + '"님을 ' : '친구를 ') + '골라 [전송]을 눌러 주세요.');
+    if (r === 'nokakao') return bot('이 폰에서 카카오톡을 열 수 없어요. 설치되어 있는지 확인해 주세요.');
+    if (navigator.share) { navigator.share({ text }).catch(() => {}); return; }
+    try { navigator.clipboard.writeText(text); } catch (e) {}
+    bot('공유 화면을 열 수 없어서 내용을 복사했어요. 카카오톡에서 붙여 넣어 주세요.');
+  };
+  bot((who ? who + '님께 ' : '') + '카톡 공유 화면에 내용을 채워 열까요?', { html: '<b>💬 카카오톡으로 보내기</b>' + (who ? '<div style="margin-top:6px"><b>받는 분</b> ' + esc(who) + '</div>' : '') + '<div style="margin-top:4px"><b>내용</b> ' + esc(text) + '</div><span class="sub">카카오톡 정책상 앱이 친구를 대신 찾아 보낼 수 없어요. 열리는 화면에서 친구를 고르고 [전송]을 직접 눌러 주세요.</span>', btns: [{ label: '💬 카톡 열기', primary: true, fn: open }, { label: '취소', fn: () => { used = true; bot('취소했어요.'); } }] });
+}
 const KK_NO = /아니|취소|말고|하지\s*마|지\s*마|안\s*(돼|돼요|보내|할)|잠깐|다시|그만/;
 function kkPick(list, then) {
   kkSay('비슷한 방이 ' + list.length + '곳이에요. 골라 주세요.', '<b>어느 방인가요?</b>', list.slice(0, 6).map(r => ({ label: r.name, fn: () => then(r) })));
@@ -3991,7 +4009,7 @@ async function kkHandle(it) {
   const bad = kkProblem();
   if (bad) { kkSay(bad, null, kkB() ? [{ label: '카톡 탭 열기', primary: true, fn: () => setTab('kakao') }] : null); return true; }
   if (it.k === 'send') {
-    if (!it.found.length) { kkSay('"' + it.q + '" 방을 찾지 못했어요. 카톡 탭에서 방이 켜져 있는지 확인해 주세요.'); return true; }
+    if (!it.found.length) { kkShareCard(it.q.replace(/\s*(님|씨)$/, ''), it.text); return true; }   // 알림 받은 방이 없는 친구 → 카톡 공유 화면으로
     if (it.found.length > 1) kkPick(it.found, r => kkConfirm(r, it.text)); else kkConfirm(it.found[0], it.text);
     return true;
   }

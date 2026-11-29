@@ -46,6 +46,13 @@ final class BriefExtra {
         /** AI 조사를 백그라운드 서비스에 맡긴다(앱을 닫거나 화면을 바꿔도 계속, 끝나면 알림). 허용된 서버 주소만 */
         @JavascriptInterface public boolean jobStart(String id, String url, String body, String meta, String label) { return ProdJobService.start(a, id, url, body, meta, label); }
         /** 사람처럼 브라우저 조작: 폰 안의 숨은 브라우저를 AI 가 조작한다(앱을 닫아도 계속). 한 번에 한 작업 */
+        /** 카카오톡 "공유" 화면을 내용이 채워진 채로 연다. 받을 친구는 사용자가 그 화면에서 직접 고르고 [전송]도 직접 누른다. */
+        @JavascriptInterface public String kakaoShare(String text) {
+            try {
+                Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text == null ? "" : text).setPackage("com.kakao.talk").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                a.startActivity(i); return "ok";
+            } catch (android.content.ActivityNotFoundException e) { return "nokakao"; } catch (Exception e) { return "fail"; }
+        }
         @JavascriptInterface public boolean webStart(String id, String phone, String goal, String meta, String label) { return WebAgentService.start(a, id, phone, goal, meta, label); }
         @JavascriptInterface public void webCancel() { WebAgentService.cancel(); }
         @JavascriptInterface public String webSites() { return new org.json.JSONArray(WebAgentService.sites(a)).toString(); }

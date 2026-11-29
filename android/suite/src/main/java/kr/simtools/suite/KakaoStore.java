@@ -95,6 +95,61 @@ final class KakaoStore {
     static synchronized void setKeep(Context c, int days) { int d = Math.max(1, Math.min(30, days)); sp(c).edit().putInt("keepDays", d).apply(); KEEP_MS = d * 24L * 3600 * 1000; }
     static synchronized int keep(Context c) { int d = sp(c).getInt("keepDays", 3); KEEP_MS = d * 24L * 3600 * 1000; return d; }
 
+
+    /** 메일 앱 표시: 메신저가 아니라 메일을 읽는 앱(예: Knox Portal). 값이 없으면(null) 아직 정하지 않은 것 */
+    static synchronized Boolean mailOf(Context c, String key) {
+        try { JSONObject o = new JSONObject(sp(c).getString("mail", "{}")); return o.has(key) ? Boolean.valueOf(o.optBoolean(key)) : null; } catch (Exception e) { return null; }
+    }
+    static synchronized String mails(Context c) { return sp(c).getString("mail", "{}"); }
+    static synchronized void setMail(Context c, String key, boolean on) {
+        try {
+            JSONObject o = new JSONObject(sp(c).getString("mail", "{}")); o.put(key, on); sp(c).edit().putString("mail", o.toString()).apply();
+            if (on) {   // 메일 앱으로 바꾸면, 전에 대화방처럼 쌓인 것(예: '미개봉 3건')은 지운다
+                JSONObject all = rooms(c); SharedPreferences.Editor ed = sp(c).edit(); java.util.ArrayList<String> del = new java.util.ArrayList<>();
+                for (Iterator<String> it = all.keys(); it.hasNext(); ) { String id = it.next(); JSONObject r = all.getJSONObject(id); if (key.equals(r.optString("ak")) && !r.optBoolean("mail")) del.add(id); }
+                for (String id : del) { all.remove(id); ed.remove("m:" + id); REPLIES.remove(id); }
+                ed.putString("rooms", all.toString()).apply();
+            }
+        } catch (Exception e) { /* 그대로 */ }
+    }
+
+    /** 개수만 알리는 메일 알림: 제목은 없지만 방(카드)은 만들어 둔다(알림 내용을 확인할 수 있게 dbg 기록) */
+    static synchronized void addMailSeen(Context c, String id, String appLabel, String appKey, String pkg, String roomName, String dbg) {
+        try {
+            JSONObject all = rooms(c), r = all.optJSONObject(id);
+            if (r == null) r = new JSONObject().put("on", true).put("read", 0).put("last", System.currentTimeMillis());
+            if (!r.optBoolean("alias")) r.put("name", roomName);
+            r.put("group", false).put("named", true).put("mail", true).put("app", appLabel).put("ak", appKey).put("pk", pkg).put("dbg", dbg);
+            sp(c).edit().putString("rooms", all.put(id, r).toString()).apply();
+        } catch (Exception e) { /* 그대로 */ }
+    }
+
+    /** 메일 한 통(제목)을 그 메일 앱의 방에 메시지처럼 넣는다. 같은 보낸이·제목은 한 번만 */
+    static synchronized void addMail(Context c, String id, String appLabel, String appKey, String pkg, String roomName, String sender, String subject, long at, String dbg) {
+        try {
+            keep(c);
+            JSONObject all = rooms(c), r = all.optJSONObject(id);
+            if (r == null) r = new JSONObject().put("on", true).put("read", 0);   // 메일은 처음부터 저장(끄면 개수만 센다)
+            if (!r.optBoolean("alias")) r.put("name", roomName);
+            r.put("group", false).put("named", true).put("mail", true).put("app", appLabel).put("ak", appKey).put("pk", pkg).put("dbg", dbg);
+            String key = sender + "|" + subject; int h = key.hashCode();
+            SharedPreferences.Editor ed = sp(c).edit();
+            if (r.optBoolean("on")) {
+                JSONArray a = fresh(msgs(c, id));
+                for (int i = a.length() - 1; i >= 0 && i >= a.length() - 80; i--) { JSONObject m = a.getJSONObject(i); if (m.optString("s").equals(sender) && m.optString("t").equals(subject)) { ed.putString("rooms", all.put(id, r).toString()).apply(); return; } }
+                a.put(new JSONObject().put("at", at).put("s", sender).put("t", subject.length() > 300 ? subject.substring(0, 300) : subject));
+                ed.putString("m:" + id, fresh(a).toString());
+            } else {
+                JSONArray sk = r.optJSONArray("sk"); if (sk == null) sk = new JSONArray();
+                for (int i = 0; i < sk.length(); i++) if (sk.optInt(i) == h) { ed.putString("rooms", all.put(id, r).toString()).apply(); return; }
+                sk.put(h); JSONArray cut = new JSONArray(); for (int i = Math.max(0, sk.length() - 60); i < sk.length(); i++) cut.put(sk.get(i));
+                r.put("sk", cut).put("offn", r.optInt("offn") + 1);
+            }
+            r.put("last", Math.max(at, r.optLong("last"))).put("ls", sender);
+            ed.putString("rooms", all.put(id, r).toString()).apply();
+        } catch (Exception e) { /* 한 건 저장 실패는 건너뜀 */ }
+    }
+
     static synchronized void add(Context c, String id, String appLabel, String appKey, String pkg, String name, boolean named, boolean group, String sender, String text, long at, String dbg) {
         try {
             keep(c);

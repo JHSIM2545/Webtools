@@ -86,6 +86,8 @@ final class KakaoExtra {
         }
         @JavascriptInterface public String autos() { return KakaoStore.autos(a); }
         @JavascriptInterface public void setAuto(String key, boolean on) { KakaoStore.setAuto(a, key, on); }
+        @JavascriptInterface public String mails() { return KakaoStore.mails(a); }
+        @JavascriptInterface public void setMail(String key, boolean on) { KakaoStore.setMail(a, key, on); }
         @JavascriptInterface public String apps() { return KakaoStore.apps(a); }
         @JavascriptInterface public void setApp(String key, boolean on) { KakaoStore.setApp(a, key, on); }
         @JavascriptInterface public int keepDays() { return KakaoStore.keep(a); }

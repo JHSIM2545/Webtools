@@ -26,12 +26,16 @@ public class AgentActivity extends Activity {
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(Color.parseColor("#111111"));
         LinearLayout bar = new LinearLayout(this); bar.setOrientation(LinearLayout.VERTICAL); bar.setBackgroundColor(Color.parseColor("#22262e")); bar.setPadding(dp(14), dp(12), dp(14), dp(10));
         TextView tv = new TextView(this); tv.setTextColor(Color.WHITE); tv.setTextSize(14.5f);
-        tv.setText(WebAgentService.askReason + "\n(아이디·비밀번호·인증번호는 직접 입력하세요. AI는 보지도 입력하지도 않아요)");
+        tv.setText(WebAgentService.askReason + (WebAgentService.payMode ? "\n(승인하면 지문·화면잠금 확인 뒤 앱이 결제 버튼을 한 번 눌러요. 카드·비밀번호는 입력하지 않아요)" : "\n(아이디·비밀번호·인증번호는 직접 입력하세요. AI는 보지도 입력하지도 않아요)"));
         bar.addView(tv);
         LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setPadding(0, dp(8), 0, 0);
-        Button ok = new Button(this); ok.setText("완료했어요 · 계속"); Button no = new Button(this); no.setText("중단");
+        Button ok = new Button(this); ok.setText(WebAgentService.payMode ? "직접 결제했어요 · 계속" : "완료했어요 · 계속"); Button no = new Button(this); no.setText("중단");
         row.addView(ok, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)); row.addView(no, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         bar.addView(row);
+        if (WebAgentService.payMode) {   // 구매 승인: 지문·화면잠금으로 확인해야 앱이 결제 버튼을 누른다
+            Button ap = new Button(this); ap.setText("🔐 승인하고 결제"); bar.addView(ap);
+            ap.setOnClickListener(v -> Vault.unlock(this, () -> { WebAgentService.approved = true; WebAgentService.resume(true); finish(); }, null));
+        }
         final String vs = Vault.match(this, w.getUrl());
         if (vs != null) {   // 이 사이트의 로그인이 보관함에 있으면 잠금만 풀고 앱이 직접 채운다
             Button vb = new Button(this); vb.setText("🔐 저장된 정보로 로그인"); bar.addView(vb);

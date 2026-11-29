@@ -58,6 +58,12 @@ final class BriefExtra {
         @JavascriptInterface public void vaultAdd(String site) { Vault.addDialog(a, site, null); }
         @JavascriptInterface public void vaultDelete(String site) { Vault.delete(a, site); }
         @JavascriptInterface public void vaultClear() { Vault.clear(a); }
+        /** 구매·예약 게이트 설정: 허용 사이트·1회 한도·하루 횟수·기록 */
+        @JavascriptInterface public String gateInfo() { return Gate.info(a).toString(); }
+        @JavascriptInterface public void gateAdd(String site) { Gate.add(a, site); }
+        @JavascriptInterface public void gateRemove(String site) { Gate.remove(a, site); }
+        @JavascriptInterface public void gateLimit(int won) { Gate.setLimit(a, won); }
+        @JavascriptInterface public void gateDaily(int n) { Gate.setDaily(a, n); }
         @JavascriptInterface public boolean webStart(String id, String phone, String goal, String meta, String label) { return WebAgentService.start(a, id, phone, goal, meta, label); }
         @JavascriptInterface public void webCancel() { WebAgentService.cancel(); }
         @JavascriptInterface public String webSites() { return new org.json.JSONArray(WebAgentService.sites(a)).toString(); }

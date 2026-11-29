@@ -65,6 +65,7 @@ public class WebAgentService extends Service {
     static volatile WebView WEB;
     static volatile boolean busy, cancelled, waiting, userDone;
     static volatile String askReason = "", status = "";
+    static volatile boolean payMode, approved;   // 구매 승인 요청 중인지 / 사용자가 지문으로 승인했는지
     private static volatile int loads = 0;
     private static final Object WAIT = new Object();
     private static Handler main;
@@ -236,8 +237,28 @@ public class WebAgentService extends Service {
             JSONObject act = decide(phone, goal, step, snap, hist);
             if (act == null) { finish(id, meta, label, false, "AI 서버와 통신하지 못했어요", url, step, trail); return; }
             String a = act.optString("action");
+            boolean payOk = false;
+            if ("ask_user".equals(a) && act.optInt("i") > 0 && Gate.isPay(labelOf(snap, act.optInt("i")))) a = "click";   // 서버가 결제 버튼을 넘김으로 돌려도 게이트가 판단
+            if ("click".equals(a) && Gate.isPay(labelOf(snap, act.optInt("i"))) && Gate.allowed(getApplicationContext(), url)) {   // 구매·예약 확인 게이트
+                String pl = labelOf(snap, act.optInt("i")); JSONObject sum = null;
+                try { String sjs = js(Gate.SUMMARY, 8000); sum = sjs == null ? null : new JSONObject(sjs); } catch (Exception e) { sum = null; }
+                String why = Gate.check(getApplicationContext(), url, sum);
+                if (why != null) { a = "ask_user"; act.put("reason", why); Gate.record(getApplicationContext(), url, sum, pl, "넘김: " + why, false); }
+                else {
+                    note(label, "🛒 결제 승인을 기다리는 중"); approved = false; payMode = true;
+                    boolean cont = askUser(label, "🛒 결제 승인 요청\n" + Gate.describe(sum, pl, url));
+                    payMode = false;
+                    if (!cont) { Gate.record(getApplicationContext(), url, sum, pl, "중단", false); finish(id, meta, label, false, cancelled ? "작업을 중단했어요" : "응답이 없어 멈췄어요", url, step, trail); return; }
+                    if (approved) {
+                        approved = false;
+                        JSONObject s2 = null; try { String j2 = js(Gate.SUMMARY, 8000); s2 = j2 == null ? null : new JSONObject(j2); } catch (Exception e) { s2 = null; }
+                        if (s2 == null || s2.isNull("amount") || s2.optLong("amount") != sum.optLong("amount")) { hist.add("(중단) 승인한 뒤 화면의 금액이 달라져 결제 버튼을 누르지 않았어요"); Gate.record(getApplicationContext(), url, sum, pl, "금액이 바뀌어 취소", false); finish(id, meta, label, false, "승인 뒤 금액이 달라져 결제하지 않았어요", url, step, trail); return; }
+                        payOk = true; Gate.record(getApplicationContext(), url, sum, pl, "승인 후 결제 버튼을 눌렀어요", true); hist.add("사용자가 승인해서 결제 버튼을 눌렀어요");
+                    } else { hist.add("사용자가 직접 결제를 진행했어요"); Gate.record(getApplicationContext(), url, sum, pl, "사용자가 직접 진행", false); sleep(500); continue; }
+                }
+            }
             // 서버가 걸러도 폰에서 한 번 더: 위험한 누르기·민감한 입력은 사용자에게 넘긴다
-            if ("click".equals(a) || "type".equals(a)) {
+            if (("click".equals(a) || "type".equals(a)) && !payOk) {
                 String name = elText(snap, act.optInt("i"));
                 if (("click".equals(a) && (DANGER.matcher(labelOf(snap, act.optInt("i"))).find() || HREF_DANGER.matcher(name).find())) || ("type".equals(a) && (SECRET.matcher(name).find() || snap.optBoolean("pw") && name.toLowerCase().contains("password")))) { a = "ask_user"; act.put("reason", "‘" + (name.length() > 20 ? name.substring(0, 20) : name) + "’ 은(는) 직접 확인하시도록 넘겨요"); }
             }
@@ -311,7 +332,7 @@ public class WebAgentService extends Service {
         for (int tries = 0; tries < 3 && !cancelled; tries++) {
             try {
                 JSONObject b = new JSONObject().put("phone", phone).put("goal", goal).put("step", step).put("max", MAX_STEPS).put("url", snap.optString("url")).put("title", snap.optString("title")).put("text", snap.optString("text"))
-                        .put("els", snap.optJSONArray("els") == null ? new JSONArray() : snap.optJSONArray("els")).put("pw", snap.optBoolean("pw")).put("cap", snap.optBoolean("cap")).put("hist", new JSONArray(hist));
+                        .put("els", snap.optJSONArray("els") == null ? new JSONArray() : snap.optJSONArray("els")).put("gate", Gate.allowed(getApplicationContext(), snap.optString("url"))).put("pw", snap.optBoolean("pw")).put("cap", snap.optBoolean("cap")).put("hist", new JSONArray(hist));
                 HttpURLConnection h = (HttpURLConnection) new URL(ProdJobService.BASE + "assistant-web").openConnection();
                 h.setRequestMethod("POST"); h.setDoOutput(true); h.setConnectTimeout(15000); h.setReadTimeout(45000); h.setRequestProperty("Content-Type", "application/json");
                 OutputStream os = h.getOutputStream(); os.write(b.toString().getBytes("UTF-8")); os.close();

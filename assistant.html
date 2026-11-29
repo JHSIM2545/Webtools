@@ -3500,6 +3500,7 @@ async function handleText(raw, viaAI) {
   if (!viaAI && webChat(text)) return;
   if (!viaAI) { const ac = agendaCmd(text) || impCmd(text) || kkSchedCmd(text); if (ac) return bot(ac); }
   if (!viaAI && vaultCmd(text)) return;
+  if (!viaAI && (gateCmd(text) || buyCmd(text))) return;
   if (!viaAI && window.SimBrief && SimBrief.webSites && /(브라우저|웹|사이트).{0,8}(로그인).{0,8}(정보|기록|기억)?.{0,6}(지워|삭제|초기화|잊어)|로그인\s*(정보|기록)\s*(지워|삭제|초기화)/.test(text)) { try { SimBrief.webForget(); } catch (e) {} return bot('브라우저에 저장된 로그인 정보를 모두 지웠어요. 다음 작업부터 다시 로그인해야 해요'); }
   if (!viaAI && window.SimBrief && SimBrief.webSites && /(로그인|접속)\s*(유지|기억|저장)(된|해\s*둔|한)?\s*(사이트|곳|목록)|어디(에|서)\s*로그인/.test(text)) { let l = []; try { l = JSON.parse(SimBrief.webSites() || '[]'); } catch (e) {} return bot(l.length ? '로그인을 기억하고 있는 사이트: ' + l.join(', ') + ' (최대 30일). "브라우저 로그인 정보 지워줘"라고 하면 모두 지워요' : '아직 로그인을 기억하고 있는 사이트가 없어요'); }
   if (!viaAI) { const wg = webGoal(text); if (wg && webGo(wg)) return; }   // "브라우저로 …" → 폰 안의 숨은 브라우저를 AI가 사람처럼 조작
@@ -3919,6 +3920,49 @@ function vaultCmd(text) {
   const one = del ? vaultSiteIn(t) : '';
   if (one && l.some(x => x.site === one)) { bot(one + ' 로그인 정보를 지울까요?', { btns: [{ label: '지우기', primary: true, fn: () => { try { SimBrief.vaultDelete(one); } catch (e) {} bot(one + ' 로그인 정보를 지웠어요.'); } }, { label: '취소', fn: () => bot('지우지 않았어요.') }] }); return true; }
   bot('보관함에 저장된 로그인 ' + l.length + '개예요.', { html: '<b>🔐 로그인 보관함 ' + l.length + '개</b>' + l.map(x => '<div style="margin-top:6px">' + esc(x.site) + ' · ' + esc(x.user) + '</div>').join('') + '<span class="sub">비밀번호는 폰 안에 암호화되어 있어요. AI·서버는 값을 보지 못해요.</span>', btns: l.slice(0, 6).map(x => ({ label: '🗑 ' + x.site, fn: () => { try { SimBrief.vaultDelete(x.site); } catch (e) {} bot(x.site + ' 로그인 정보를 지웠어요.'); } })).concat([{ label: '＋ 저장', fn: () => { try { SimBrief.vaultAdd(''); } catch (e) {} } }]) });
+  return true;
+}
+/* ───── 구매·예약 확인 게이트: 허용한 사이트에서만, 금액 한도·하루 횟수 안에서만, 지문 승인 뒤에만 앱이 결제 버튼을 누른다 ───── */
+const gateInfo = () => { try { return JSON.parse(SimBrief.gateInfo() || '{}'); } catch (e) { return {}; } };
+const gateOk = () => !!(window.SimBrief && SimBrief.gateInfo);
+const wonTxt = n => Number(n).toLocaleString('ko-KR') + '원';
+function gateCard() {
+  const g = gateInfo(), sites = g.sites || [], log = (g.log || []).slice(-5).reverse();
+  bot('구매 허용 설정이에요.', { html: '<b>🛒 구매·예약 설정</b>'
+    + '<div style="margin-top:6px"><b>허용 사이트</b> ' + (sites.length ? sites.map(esc).join(', ') : '없음') + '</div>'
+    + '<div style="margin-top:4px"><b>1회 한도</b> ' + wonTxt(g.limit || 0) + ' · <b>하루</b> ' + (g.daily || 0) + '회(오늘 ' + (g.today || 0) + '회)</div>'
+    + (log.length ? '<div style="margin-top:8px"><b>최근 기록</b>' + log.map(x => '<div class="sub">' + esc(x.d + ' ' + x.t + ' · ' + x.site + ' · ' + (x.amount >= 0 ? wonTxt(x.amount) : '금액 미확인') + ' · ' + x.result) + '</div>').join('') + '</div>' : '')
+    + '<span class="sub">허용한 사이트에서도 결제 직전에 상품·금액을 보여 드리고, 지문·화면잠금으로 승인해야만 눌러요. 바꾸려면 "구매 한도 5만원", "하루 구매 3회", "구매 허용 쿠팡 추가/삭제"라고 말해 주세요.</span>',
+    btns: sites.slice(0, 6).map(x => ({ label: '🗑 ' + x, fn: () => { try { SimBrief.gateRemove(x); } catch (e) {} bot(x + '을(를) 구매 허용에서 뺐어요.'); } })) });
+}
+function gateCmd(text) {
+  const t = String(text);
+  const add = /(구매|결제|예약|주문).{0,6}허용.{0,12}(추가|등록|해\s*줘|해줘|할게)|(구매|결제|예약).{0,4}(를|도)?\s*허용\s*(해|할)/.test(t);
+  const rem = /(구매|결제|예약|주문).{0,6}허용.{0,12}(삭제|해제|제거|빼|지워)/.test(t);
+  const lim = t.match(/(?:구매|결제)\s*(?:1회\s*)?한도\D{0,6}?([\d,.]+)\s*(만\s*원|만|천\s*원|천|원)?/);
+  const dly = t.match(/하루\s*(?:구매|결제)\s*(\d+)\s*(?:번|회)/);
+  const view = /(구매|결제|예약)\s*(허용\s*)?(설정|목록|기록|내역\s*보여)|구매\s*허용\s*(사이트|목록)/.test(t);
+  if (!add && !rem && !lim && !dly && !view) return false;
+  if (!gateOk()) { bot('구매·예약 설정은 안드로이드 앱에서만 쓸 수 있어요.'); return true; }
+  if (lim) { let n = parseFloat(lim[1].replace(/,/g, '')), u = (lim[2] || '').replace(/\s/g, ''); if (u.startsWith('만')) n *= 10000; else if (u.startsWith('천')) n *= 1000; n = Math.round(n); if (!(n >= 0 && n <= 5000000)) { bot('한도는 0원~500만원 사이로 말씀해 주세요.'); return true; } try { SimBrief.gateLimit(n); } catch (e) {} bot('1회 구매 한도를 ' + wonTxt(n) + '으로 정했어요. 이 금액을 넘으면 직접 확인하도록 넘겨요.'); return true; }
+  if (dly) { const n = Math.min(10, +dly[1]); try { SimBrief.gateDaily(n); } catch (e) {} bot('하루 자동 결제는 ' + n + '회까지로 정했어요.'); return true; }
+  const site = vaultSiteIn(t);
+  if (add) {
+    if (!site) { bot('어느 사이트를 허용할까요? 예: "구매 허용 쿠팡 추가" 또는 도메인(coupang.com)'); return true; }
+    bot(site + '에서 구매·예약을 허용할까요? 허용해도 결제 직전에 상품·금액을 보여 드리고 지문 승인을 받아요. 1회 한도 ' + wonTxt(gateInfo().limit || 0) + ' 이내, 하루 ' + (gateInfo().daily || 0) + '회까지예요.', { btns: [{ label: '허용', primary: true, fn: () => { try { SimBrief.gateAdd(site); } catch (e) {} bot(site + ' 구매·예약을 허용했어요.'); } }, { label: '취소', fn: () => bot('허용하지 않았어요.') }] });
+    return true;
+  }
+  if (rem) { if (!site) { gateCard(); return true; } try { SimBrief.gateRemove(site); } catch (e) {} bot(site + '을(를) 구매 허용에서 뺐어요.'); return true; }
+  gateCard(); return true;
+}
+function buyCmd(text) {
+  const t = String(text);
+  if (!/(예약|예매|주문|구매|결제)\s*(해\s*줘|해줘|해\s*주세요|해\s*봐|좀\s*해|해라)/.test(t)) return false;
+  const site = vaultSiteIn(t); if (!site) return false;
+  if (!window.SimBrief || !SimBrief.webStart || !gateOk()) return false;
+  const g = gateInfo();
+  if ((g.sites || []).includes(site)) { bot('알겠어요. ' + site + '에서 진행할게요. 결제 직전에는 상품·금액을 보여 드리고 지문 승인을 받을게요.'); webGo(t); return true; }
+  bot(site + '은(는) 구매 허용 목록에 없어요. 허용하면 결제 직전에 상품·금액을 보여 드리고 지문·화면잠금으로 승인해야만 앱이 결제 버튼을 눌러요(1회 ' + wonTxt(g.limit || 0) + ' 이내, 하루 ' + (g.daily || 0) + '회).', { btns: [{ label: '허용하고 진행', primary: true, fn: () => { try { SimBrief.gateAdd(site); } catch (e) {} webGo(t); } }, { label: '조회만 하기', fn: () => webGo(t + ' (결제·예약 확정은 하지 말고 조회까지만)') }, { label: '취소', fn: () => bot('취소했어요.') }] });
   return true;
 }
 /* ───────── 카톡 도우미 (안드로이드 앱 전용) ─────────

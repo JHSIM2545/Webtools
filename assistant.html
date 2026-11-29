@@ -3714,6 +3714,7 @@ function renderKakao() {
   const el = $('pKakao'), B = kkB();
   if (!B) { $('cKakao').textContent = 0; el.innerHTML = '<div class="empty">SIM Tools 안드로이드 앱에서만 쓸 수 있어요</div>'; return; }
   const ok = B.allowed(), a = kkRooms(), keepV = {};
+  const scr = {}; el.querySelectorAll('.kx-m').forEach(m => { const c = m.closest('[data-room]'); if (c) scr[c.dataset.room] = m.scrollHeight - m.scrollTop - m.clientHeight < 24 ? -1 : m.scrollTop; });   // 사용자가 위로 올려 보던 중이면 그 자리 유지
   el.querySelectorAll('[data-kxin]').forEach(i => { if (i.value) keepV[i.dataset.kxin] = i.value; });
   kkBadge(a);
   el.innerHTML = (ok ? '' : '<div class="banner"><b>알림 접근을 허용해 주세요.</b><br>① 앱 정보 → ⋮ → <b>제한된 설정 허용</b> ② 알림 접근 켜기</div><div class="card"><div class="tx"><b>설정 열기</b></div><button data-kk="info">① 앱 정보</button><button data-kk="access">② 알림 접근</button></div>')
@@ -3732,6 +3733,7 @@ function renderKakao() {
       : '<div class="empty">아직 받은 메시지 알림이 없어요</div>')
     + (a.length ? '<div style="text-align:center;margin:6px 0 14px"><button data-kk="clear" style="font-size:12.5px;color:var(--sub)">저장한 메시지 모두 지우기</button></div>' : '');
   el.querySelectorAll('[data-kxin]').forEach(i => { if (keepV[i.dataset.kxin]) i.value = keepV[i.dataset.kxin]; });
+  el.querySelectorAll('.kx-m').forEach(m => { const c = m.closest('[data-room]'), v = c ? scr[c.dataset.room] : undefined; m.scrollTop = v === undefined || v < 0 ? m.scrollHeight : v; });   // 처음 열면 맨 아래(가장 최신 메시지)가 보이게
 }
 const KK_PK = { kakao: 'com.kakao.talk', sms: 'com.samsung.android.messaging', line: 'jp.naver.line.android', telegram: 'org.telegram.messenger', whatsapp: 'com.whatsapp', messenger: 'com.facebook.orca', wechat: 'com.tencent.mm', discord: 'com.discord', slack: 'com.Slack' };
 const kkIcons = {};

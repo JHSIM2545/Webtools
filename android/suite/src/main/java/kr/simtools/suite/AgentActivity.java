@@ -26,7 +26,7 @@ public class AgentActivity extends Activity {
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(Color.parseColor("#111111"));
         LinearLayout bar = new LinearLayout(this); bar.setOrientation(LinearLayout.VERTICAL); bar.setBackgroundColor(Color.parseColor("#22262e")); bar.setPadding(dp(14), dp(12), dp(14), dp(10));
         TextView tv = new TextView(this); tv.setTextColor(Color.WHITE); tv.setTextSize(14.5f);
-        tv.setText("AI가 도움을 기다리고 있어요\n" + WebAgentService.askReason + "\n(비밀번호·인증번호는 직접 입력하세요. AI는 입력하지 않아요)");
+        tv.setText(WebAgentService.askReason + "\n(아이디·비밀번호·인증번호는 직접 입력하세요. AI는 보지도 입력하지도 않아요)");
         bar.addView(tv);
         LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setPadding(0, dp(8), 0, 0);
         Button ok = new Button(this); ok.setText("완료했어요 · 계속"); Button no = new Button(this); no.setText("중단");

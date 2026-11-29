@@ -48,7 +48,7 @@ public class WebAgentService extends Service {
     private static final int ID_RUN = 1302, ID_ASK = 1303, MAX_STEPS = 14;
     private static final long MAX_MS = 5 * 60 * 1000L, ASK_MS = 10 * 60 * 1000L;
     private static final String UA = "Mozilla/5.0 (Linux; Android 14; SM-S918N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
-    private static final java.util.regex.Pattern DANGER = java.util.regex.Pattern.compile("결제|주문|구매\\s*하기|구매\\s*확정|바로\\s*구매|송금|이체|입금|삭제|탈퇴|제출|전송|발송|신청\\s*하기|동의|가입|로그인|로그아웃|인증\\s*요청|pay|order|buy now|purchase|delete|submit|sign\\s*in|log\\s*in|sign\\s*up|agree", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern DANGER = java.util.regex.Pattern.compile("결제|주문|구매\\s*하기|구매\\s*확정|바로\\s*구매|송금|이체|입금|삭제|탈퇴|제출|전송|발송|신청\\s*하기|동의|가입|로그아웃|인증\\s*요청|pay|order|buy now|purchase|delete|submit|sign\\s*up|log\\s*out|sign\\s*out|agree", java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final java.util.regex.Pattern SECRET = java.util.regex.Pattern.compile("pass|pwd|비밀번호|card|카드|cvc|cvv|주민|resident|ssn|계좌|account|otp|인증번호|보안", java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final String SNAP = "(function(){try{document.querySelectorAll('[data-sim-i]').forEach(function(e){e.removeAttribute('data-sim-i');});"
             + "var sel='a[href],button,input,select,textarea,[role=button],[role=link],[onclick],summary';var nodes=document.querySelectorAll(sel);"
@@ -174,7 +174,7 @@ public class WebAgentService extends Service {
     }
 
     private void runAgent(String id, String phone, String goal, String meta, String label) throws Exception {
-        ArrayList<String> hist = new ArrayList<>(), trail = new ArrayList<>(); String url = ""; long t0 = System.currentTimeMillis();
+        ArrayList<String> hist = new ArrayList<>(), trail = new ArrayList<>(); String url = "", lastAsk = ""; long t0 = System.currentTimeMillis();
         ensureWeb(getApplicationContext());
         if (WEB == null) { finish(id, meta, label, false, "브라우저를 준비하지 못했어요", "", 0, trail); return; }
         onMain(new Callable<Boolean>() { @Override public Boolean call() { WEB.loadUrl("about:blank"); return true; } }, 3000);
@@ -190,6 +190,12 @@ public class WebAgentService extends Service {
             try { snap = sj == null ? null : new JSONObject(sj); } catch (Exception e) { snap = null; }
             if (snap == null) { finish(id, meta, label, false, "화면을 읽지 못했어요", url, step, trail); return; }
             url = snap.optString("url", url);
+            if (snap.optBoolean("pw") && !url.equals(lastAsk)) {   // 로그인 화면: 아이디·비밀번호는 사용자가 직접
+                lastAsk = url; step--;
+                note(label, "로그인이 필요해요 · 직접 로그인해 주세요");
+                if (!askUser(label, "로그인이 필요해요. 열린 로그인 화면에서 직접 로그인한 뒤 ‘완료했어요 · 계속’을 눌러 주세요")) { finish(id, meta, label, false, cancelled ? "작업을 중단했어요" : "응답이 없어 멈췄어요", url, step, trail); return; }
+                hist.add("사용자가 직접 로그인했어요"); trail.add("로그인: 사용자가 직접 진행"); sleep(1000); continue;
+            }
             JSONObject act = decide(phone, goal, step, snap, hist);
             if (act == null) { finish(id, meta, label, false, "AI 서버와 통신하지 못했어요", url, step, trail); return; }
             String a = act.optString("action");

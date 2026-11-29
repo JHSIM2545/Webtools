@@ -845,7 +845,8 @@ function renderAlarm() {
 function renderAll() { renderMemo(); renderEvent(); renderAlarm(); nativeSyncSoon(); }
 /* 앱(APK)에서는 알람·일정 알림을 시스템 알람으로 넘겨 앱이 꺼져 있어도 SIM Brief 알림음으로 울린다 */
 let nsT = 0;
-function nativeSyncSoon() { clearTimeout(nsT); nsT = setTimeout(nativeSync, 400); }
+var AGI = [], agT = 0;   // 아침 일정 알림(조용한 알림) 목록
+function nativeSyncSoon() { clearTimeout(nsT); nsT = setTimeout(nativeSync, 400); try { agendaSoon(); } catch (e) {} }
 function nativeSync() {
   try {
     const B = window.SimBrief; if (!B || !B.setAlarms) return;
@@ -858,6 +859,7 @@ function nativeSync() {
       }
     });
     MEM.events.filter(e => !e.allDay && !e.notified && e.remind != null).forEach(e => { const t = new Date(e.start).getTime() - e.remind * 60000; if (t > now) items.push({ at: t, title: '📅 ' + e.title, sub: fmtDT(new Date(e.start)) + (e.remind ? ' · ' + e.remind + '분 뒤 시작' : '') }); });
+    AGI.forEach(x => { if (x.at > now) items.push(x); });   // 아침 일정 요약(조용한 알림)
     items.sort((a, b) => a.at - b.at);
     const c = briefCfg(); B.setAlarms(JSON.stringify({ sound: ls.get('SIMAS_ASND', '') || c.soundId || '', repeat: +ls.get('SIMAS_AREP', '6') || 6, vib: ls.get('SIMAS_AVIB', '1') === '1', items: items.slice(0, 60) }));
   } catch (e) {}
@@ -2087,31 +2089,39 @@ const LTOOLS = {
   async add_event(a) {
     const d = L_DT(a.date, a.all_day ? '' : a.time); if (!d) return { ok: false, error: '날짜 형식이 맞지 않아요' };
     const title = String(a.title || '').trim(); if (!title) return { ok: false, error: '제목이 필요해요' };
-    await saveEvent({ id: rid(), title, start: d.toISOString(), allDay: !!a.all_day || !a.time, remind: (a.all_day || !a.time) ? null : evRemind(), notified: false }); renderAll(); askNotifPerm();
-    liveCard('<b>일정을 저장했어요</b>' + kvRows([['제목', title], ['일시', fmtDT(d, !!a.all_day || !a.time)]]), [{ label: '일정 보기', fn: () => { liveEnd(); setTab('event'); } }]);
-    return { ok: true };
+    const nid = rid(); await saveEvent({ id: nid, title, start: d.toISOString(), allDay: !!a.all_day || !a.time, remind: (a.all_day || !a.time) ? null : evRemind(), notified: false }); renderAll(); askNotifPerm(); const cf = await agConflictOf(nid);
+    liveCard('<b>일정을 저장했어요</b>' + kvRows([['제목', title], ['일시', fmtDT(d, !!a.all_day || !a.time)]]) + (cf.length ? '<span class="sub">⚠ 시간이 겹쳐요: ' + esc(cf.join(', ')) + '</span>' : ''), [{ label: '일정 보기', fn: () => { liveEnd(); setTab('event'); } }]);
+    return cf.length ? { ok: true, overlaps_with: cf, note: '같은 시간에 이미 일정이 있다. 저장은 했으니 겹친다고 알리고 옮길지 묻는다' } : { ok: true };
   },
   async list_events(a) {
     const d = L_DT(a.date, ''); if (!d) return { ok: false, error: '날짜 형식이 맞지 않아요' };
     let e2 = a.to ? L_DT(a.to, '') : null; if (e2 && e2.getTime() < d.getTime()) e2 = null;
-    const from = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), to = e2 ? new Date(e2.getFullYear(), e2.getMonth(), e2.getDate() + 1).getTime() : from + 864e5, cap = from + 31 * 864e5;
-    const r = MEM.events.filter(e => { const t = new Date(e.start).getTime(); return t >= from && t < Math.min(to, cap); }).sort((x, y) => x.start.localeCompare(y.start));
-    return { ok: true, count: r.length, events: r.slice(0, 40).map(e => ({ id: e.id, title: e.title, date: fmtDate(new Date(e.start)), time: e.allDay ? '종일' : fmtTime(new Date(e.start)) })), note: r.length ? '' : '그 날짜에 등록된 일정이 없어요(SIM Calendar 에 직접 등록한 일정은 여기서 보이지 않을 수 있어요)' };
+    const from = new Date(d.getFullYear(), d.getMonth(), d.getDate()), to = e2 ? new Date(e2.getFullYear(), e2.getMonth(), e2.getDate() + 1) : new Date(from.getTime() + 864e5), cap = new Date(from.getTime() + 31 * 864e5);
+    const list = await agDay(from, to < cap ? to : cap), cf = agOverlap(list);
+    return { ok: true, count: list.length, events: list.slice(0, 40).map(x => ({ id: x.id, title: x.title, date: fmtDate(x.s), time: x.allDay ? '종일' : fmtTime(x.s) + '~' + fmtTime(x.e), repeats: x.rep || undefined })), overlaps: cf.map(c => c[0].title + ' ↔ ' + c[1].title), note: list.length ? '' : '그 기간에 등록된 일정이 없어요' };
   },
   async update_event(a) {
-    const ev = MEM.events.find(e => e.id === a.id); if (!ev) return { ok: false, error: '그 일정을 찾지 못했어요. list_events 로 id 를 다시 확인하세요' };
-    const cur = new Date(ev.start), pd = n => String(n).padStart(2, '0');
-    const ds = a.date || (cur.getFullYear() + '-' + pd(cur.getMonth() + 1) + '-' + pd(cur.getDate())), allDay = a.all_day != null ? !!a.all_day : !!ev.allDay;
+    let rec = MEM.events.find(e => e.id === a.id), asst = !!rec;
+    if (!rec) { try { rec = (await roAll('simcalendar', 'events')).find(e => e.id === a.id); } catch (e) {} }
+    if (!rec) return { ok: false, error: '그 일정을 찾지 못했어요. list_events 로 id 를 다시 확인하세요' };
+    const cur = new Date(rec.start), pd = n => String(n).padStart(2, '0'), allDay = a.all_day != null ? !!a.all_day : !!rec.allDay;
+    const ds = a.date || (cur.getFullYear() + '-' + pd(cur.getMonth() + 1) + '-' + pd(cur.getDate()));
     const d = L_DT(ds, allDay ? '' : (a.time || (pd(cur.getHours()) + ':' + pd(cur.getMinutes())))); if (!d) return { ok: false, error: '날짜·시각 형식이 맞지 않아요' };
-    const nv = Object.assign({}, ev, { title: a.title ? String(a.title).trim() : ev.title, start: d.toISOString(), allDay, remind: allDay ? null : (ev.remind != null ? ev.remind : evRemind()), notified: false });
-    await saveEvent(nv); renderAll();
-    liveCard('<b>일정을 고쳤어요</b>' + kvRows([['제목', nv.title], ['일시', fmtDT(d, allDay)]]), [{ label: '일정 보기', fn: () => setTab('event') }]);
-    return { ok: true, title: nv.title, at: fmtDT(d, allDay) };
+    const dur = rec.end && new Date(rec.end) > cur ? new Date(rec.end) - cur : 0, title = a.title ? String(a.title).trim() : rec.title;
+    if (asst) await saveEvent(Object.assign({}, rec, { title, start: d.toISOString(), allDay, remind: allDay ? null : (rec.remind != null ? rec.remind : evRemind()), notified: false }));
+    else { const nr = Object.assign({}, rec, { title, start: d.toISOString(), end: allDay ? d.toISOString() : new Date(d.getTime() + (dur || 36e5)).toISOString(), allDay, updated: new Date().toISOString() }); const ok = await calWrite(nr); if (!ok) return { ok: false, error: 'SIM Calendar 에 저장하지 못했어요' };
+      const m = MEM.events.find(e => e.id === a.id); if (m) await put('events', Object.assign({}, m, { title, start: nr.start, allDay, notified: false })); try { calPing('events'); } catch (e) {} }
+    renderAll(); const cf = await agConflictOf(a.id);
+    liveCard('<b>일정을 고쳤어요</b>' + kvRows([['제목', title], ['일시', fmtDT(d, allDay)]]) + (cf.length ? '<span class="sub">⚠ 시간이 겹쳐요: ' + esc(cf.join(', ')) + '</span>' : ''), [{ label: '일정 보기', fn: () => setTab('event') }]);
+    return { ok: true, title, at: fmtDT(d, allDay), repeats: rec.rep || undefined, overlaps_with: cf.length ? cf : undefined, note: rec.rep ? '반복 일정이라 전체 반복에 적용됐어요' : '' };
   },
   async delete_event(a) {
-    const ev = MEM.events.find(e => e.id === a.id); if (!ev) return { ok: false, error: '그 일정을 찾지 못했어요' };
-    if (!agConfirmed(a)) return { ok: false, needs_user_confirm: true, target: ev.title + ' (' + fmtDT(new Date(ev.start), ev.allDay) + ')', note: '아직 삭제하지 않았다. 사용자에게 이 일정을 삭제할지 묻고, 사용자가 다음 말에서 동의하면 confirmed=true 로 다시 부른다' };
-    await del('events', ev.id); renderAll(); return { ok: true, deleted: ev.title };
+    let rec = MEM.events.find(e => e.id === a.id), asst = !!rec;
+    if (!rec) { try { rec = (await roAll('simcalendar', 'events')).find(e => e.id === a.id); } catch (e) {} }
+    if (!rec) return { ok: false, error: '그 일정을 찾지 못했어요' };
+    if (!agConfirmed(a)) return { ok: false, needs_user_confirm: true, target: rec.title + ' (' + fmtDT(new Date(rec.start), rec.allDay) + ')' + (rec.rep ? ' · 반복 일정이라 전체가 삭제돼요' : ''), note: '아직 삭제하지 않았다. 사용자에게 이 일정을 삭제할지 묻고, 사용자가 다음 말에서 동의하면 confirmed=true 로 다시 부른다' };
+    if (asst) await del('events', rec.id); else { await calRemove(rec.id); const m = MEM.events.find(e => e.id === rec.id); if (m) await del('events', m.id); try { calPing('events'); } catch (e) {} }
+    renderAll(); return { ok: true, deleted: rec.title };
   },
   async list_memos(a) {
     const q = String(a.query || '').trim().toLowerCase();
@@ -2278,6 +2288,66 @@ const LTOOLS = {
   }
 };
 /* ───── AI 비서 두뇌(글): 서버(assistant-agent)의 도구 호출 방식. 도구는 음성 대화(LTOOLS)와 같은 것을 폰에서 실행한다 ───── */
+/* ───── 능동 비서: 일정 모음·겹침 감지·아침 일정 알림·중요 카톡/메일 ───── */
+async function agDay(from, to) {   // [from,to) 의 일정(반복 펼침) — SIM Calendar 와 비서 일정을 모두
+  const evs = await calEvs(), out = [];
+  evs.forEach(x => { const r = x.r; let occ = []; try { occ = occIn(r, from, to); } catch (e) {}
+    occ.forEach(o => { const dur = r.allDay ? 0 : (r.end && new Date(r.end) > new Date(r.start) ? new Date(r.end) - new Date(r.start) : 36e5); out.push({ id: r.id, title: r.title || '(제목 없음)', s: o, e: new Date(o.getTime() + dur), allDay: !!r.allDay, rep: r.rep || '', src: x.src }); }); });
+  return out.sort((a, b) => a.s - b.s);
+}
+const agOverlap = list => { const t = list.filter(x => !x.allDay), r = []; for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) if (t[i].s < t[j].e && t[j].s < t[i].e) r.push([t[i], t[j]]); return r; };
+async function agConflictOf(id) {   // 이 일정과 시간이 겹치는 다른 일정들
+  try { const rec = MEM.events.find(e => e.id === id) || (await roAll('simcalendar', 'events')).find(e => e.id === id); if (!rec) return [];
+    const d0 = new Date(rec.start), from = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate()), list = await agDay(from, new Date(from.getTime() + 864e5));
+    return agOverlap(list).filter(c => c[0].id === id || c[1].id === id).map(c => (c[0].id === id ? c[1] : c[0])).map(x => fmtTime(x.s) + ' ' + x.title);
+  } catch (e) { return []; }
+}
+const agendaCfg = () => { const v = ls.get('SIMAS_AGENDA', '07:30'); return v === 'off' ? null : (/^\d{1,2}:\d{2}$/.test(v) ? v : '07:30'); };
+async function agendaBuild() {
+  const B = window.SimBrief; if (!B || !B.setAlarms) return;
+  const t = agendaCfg(); if (!t) { AGI = []; nativeSync(); return; }
+  const [h, m] = t.split(':').map(Number), now = Date.now(), items = [];
+  try {
+    for (let k = 0; k < 4; k++) {
+      const day = new Date(); day.setHours(0, 0, 0, 0); day.setDate(day.getDate() + k);
+      const at = new Date(day); at.setHours(h, m, 0, 0); if (at.getTime() <= now + 60000) continue;
+      const list = await agDay(day, new Date(day.getTime() + 864e5)); if (!list.length) continue;
+      const cf = agOverlap(list), lines = list.slice(0, 8).map(x => (x.allDay ? '종일' : fmtTime(x.s)) + ' ' + x.title);
+      if (list.length > 8) lines.push('… 외 ' + (list.length - 8) + '건');
+      if (cf.length) lines.push('⚠ 시간 겹침: ' + cf.slice(0, 2).map(c => c[0].title + ' ↔ ' + c[1].title).join(', '));
+      items.push({ at: at.getTime(), title: '📅 ' + (k === 0 ? '오늘' : k === 1 ? '내일' : fmtDate(day)) + ' 일정 ' + list.length + '건' + (cf.length ? ' · 겹침 있음' : ''), sub: lines.join('\n'), quiet: true });
+    }
+  } catch (e) { return; }
+  AGI = items; nativeSync();
+}
+const agendaSoon = () => { clearTimeout(agT); agT = setTimeout(agendaBuild, 1500); };
+setTimeout(agendaBuild, 4000); setInterval(agendaBuild, 30 * 60000);
+function agendaCmd(t) {
+  if (!/(아침|매일|오늘\s*의?)\s*일정\s*(요약\s*)?(알림|알려)/.test(t) || !/(켜|꺼|끄|해제|그만|중지|설정|바꿔|변경|시|:)/.test(t)) return null;
+  if (/(꺼|끄|해제|그만|중지|취소)/.test(t)) { ls.set('SIMAS_AGENDA', 'off'); agendaBuild(); return '아침 일정 알림을 껐어요'; }
+  const m = /(오전|오후)?\s*(\d{1,2})\s*시\s*(?:(\d{1,2})\s*분|(반))?/.exec(t); let h = 7, mi = 30;
+  if (m) { h = +m[2]; mi = m[3] ? +m[3] : (m[4] ? 30 : 0); if (m[1] === '오후' && h < 12) h += 12; if (m[1] === '오전' && h === 12) h = 0; }
+  if (h > 23 || mi > 59) return '시각을 알아듣지 못했어요. 예: "아침 일정 알림 8시 30분으로"';
+  ls.set('SIMAS_AGENDA', String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0')); agendaBuild();
+  return '매일 ' + (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + '시' + (mi ? ' ' + mi + '분' : '') + '에 그날 일정을 알려 드릴게요(일정이 없는 날은 알리지 않아요). 겹치는 일정이 있으면 함께 알려요';
+}
+function impCmd(t) {
+  const B = window.SimBrief; if (!(B && B.impGet) || !/중요/.test(t)) return null;
+  let c; try { c = JSON.parse(B.impGet()); } catch (e) { return null; }
+  c.words = c.words || []; c.people = c.people || [];
+  const save = () => { try { B.impSet(JSON.stringify(c)); } catch (e) {} }, split = v => String(v).split(/[,，、\/]|\s{2,}|\s*(?:이랑|하고|그리고)\s*/).map(x => x.replace(/(을|를|도)$/, '').trim()).filter(Boolean).slice(0, 10);
+  let m;
+  if (/중요\s*(알림|메시지|메일|카톡).{0,4}(꺼|끄|끔|해제|그만|중지)/.test(t)) { c.on = false; save(); return '중요 메시지 알림을 껐어요'; }
+  if (/중요\s*(알림|메시지|메일|카톡).{0,4}(켜|켬|시작|활성)/.test(t)) { c.on = true; save(); return '중요 메시지 알림을 켰어요. 카톡·메일 내용에 중요 키워드가 있거나 중요한 사람이 보낸 메시지를 따로 한 번 더 알려 드려요'; }
+  if ((m = /중요\s*(키워드|단어|사람|인물|발신자)\s*(?:를|을)?\s*(추가|등록|삭제|제거|빼)[가-힣]*\s*[:：]?\s*(.*)$/.exec(t)) || (m = /중요\s*(키워드|단어|사람|인물|발신자)\s*(?:에|로)?\s*(.+?)\s*(추가|등록|삭제|제거|빼)[가-힣]*\s*$/.exec(t)) && (m = [m[0], m[1], m[3], m[2]])) {
+    const ppl = /사람|인물|발신자/.test(m[1]), key = ppl ? 'people' : 'words', add = /추가|등록/.test(m[2]), vals = split(m[3]);
+    if (!vals.length) return '추가하거나 뺄 ' + (ppl ? '사람 이름' : '키워드') + '을 함께 말해 주세요. 예: "중요 ' + (ppl ? '사람 추가 김팀장' : '키워드 추가 계약, 견적') + '"';
+    if (add) vals.forEach(v => { if (!c[key].includes(v)) c[key].push(v); }); else c[key] = c[key].filter(x => !vals.includes(x));
+    save(); return (ppl ? '중요한 사람' : '중요 키워드') + ' ' + (add ? '추가' : '삭제') + ': ' + vals.join(', ') + ' (현재 ' + c[key].length + '개)';
+  }
+  if (/중요\s*(알림|키워드|단어|사람|메시지).{0,6}(목록|뭐|보여|설정|상태|알려)/.test(t)) return '중요 메시지 알림: ' + (c.on === false ? '꺼짐' : '켜짐') + '\n키워드(' + c.words.length + '): ' + (c.words.join(', ') || '없음') + '\n중요한 사람(' + c.people.length + '): ' + (c.people.join(', ') || '없음');
+  return null;
+}
 const AGURL = GURL.replace('assistant-ai', 'assistant-agent');
 const AG = { yes: false, down: 0 };
 const agConfirmed = a => a && a.confirmed === true && (LIVE.on || AG.yes);   // 삭제: 모델이 confirmed 를 넣어도, 이번 사용자 말이 직접 동의("네·응·삭제해")일 때만 실행
@@ -3360,6 +3430,7 @@ async function handleText(raw, viaAI) {
   if (!viaAI && window.simAuth && window.simAuth.isOwner()) { const ai = await salesAI(text); if (ai && ai.none) { /* AI: 일보 질문 아님 → 아래 일반 처리 */ } else { const si = ai || salesIntent(text); if (si) return salesAsk(si); } }   // 영업일보 조회   // 기억 저장·조회·삭제 (기기 안에서만 처리)
   if (!viaAI && looksLikeMessage(text) && await importMessage(text)) return;   // 문자 붙여넣기 → 일정 자동 등록
   if (!viaAI && webChat(text)) return;
+  if (!viaAI) { const ac = agendaCmd(text) || impCmd(text); if (ac) return bot(ac); }
   if (!viaAI && window.SimBrief && SimBrief.webSites && /(브라우저|웹|사이트).{0,8}(로그인).{0,8}(정보|기록|기억)?.{0,6}(지워|삭제|초기화|잊어)|로그인\s*(정보|기록)\s*(지워|삭제|초기화)/.test(text)) { try { SimBrief.webForget(); } catch (e) {} return bot('브라우저에 저장된 로그인 정보를 모두 지웠어요. 다음 작업부터 다시 로그인해야 해요'); }
   if (!viaAI && window.SimBrief && SimBrief.webSites && /(로그인|접속)\s*(유지|기억|저장)(된|해\s*둔|한)?\s*(사이트|곳|목록)|어디(에|서)\s*로그인/.test(text)) { let l = []; try { l = JSON.parse(SimBrief.webSites() || '[]'); } catch (e) {} return bot(l.length ? '로그인을 기억하고 있는 사이트: ' + l.join(', ') + ' (최대 30일). "브라우저 로그인 정보 지워줘"라고 하면 모두 지워요' : '아직 로그인을 기억하고 있는 사이트가 없어요'); }
   if (!viaAI) { const wg = webGoal(text); if (wg && webGo(wg)) return; }   // "브라우저로 …" → 폰 안의 숨은 브라우저를 AI가 사람처럼 조작

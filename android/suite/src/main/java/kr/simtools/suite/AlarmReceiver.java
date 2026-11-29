@@ -40,12 +40,13 @@ public final class AlarmReceiver extends BroadcastReceiver {
         }
         final PendingResult pr = goAsync();
         final String title = in.getStringExtra("title"), sub = in.getStringExtra("sub");
-        final long at = in.getLongExtra("at", 0);
+        final long at = in.getLongExtra("at", 0); final boolean quiet = in.getBooleanExtra("q", false);
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
                     if (ACTION.equals(act)) {
-                        if (!fg && (at == 0 || System.currentTimeMillis() - at < 10 * 60000L)) ring(ctx, title == null ? "알람" : title, sub == null ? "" : sub);
+                        if (quiet) { if (at == 0 || System.currentTimeMillis() - at < 60 * 60000L) agenda(ctx, title == null ? "일정" : title, sub == null ? "" : sub, at); }   // 아침 일정 요약 같은 조용한 알림(반복음 없음)
+                        else if (!fg && (at == 0 || System.currentTimeMillis() - at < 10 * 60000L)) ring(ctx, title == null ? "알람" : title, sub == null ? "" : sub);
                     }
                     scheduleAll(ctx);      // 지난 것은 빼고 남은 것을 다시 맞춘다 (재부팅·앱 업데이트 후에도 이 경로)
                 } catch (Throwable ignore) {
@@ -54,8 +55,8 @@ public final class AlarmReceiver extends BroadcastReceiver {
         }).start();
     }
 
-    private static PendingIntent pi(Context c, int idx, String title, String sub, long at) {
-        Intent i = new Intent(c, AlarmReceiver.class).setAction(ACTION).putExtra("title", title).putExtra("sub", sub).putExtra("at", at);
+    private static PendingIntent pi(Context c, int idx, String title, String sub, long at, boolean quiet) {
+        Intent i = new Intent(c, AlarmReceiver.class).setAction(ACTION).putExtra("title", title).putExtra("sub", sub).putExtra("at", at).putExtra("q", quiet);
         return PendingIntent.getBroadcast(c, RC_BASE + idx, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
@@ -67,7 +68,7 @@ public final class AlarmReceiver extends BroadcastReceiver {
     static void scheduleAll(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
-        for (int i = 0; i < MAX; i++) am.cancel(pi(c, i, "", "", 0));
+        for (int i = 0; i < MAX; i++) am.cancel(pi(c, i, "", "", 0, false));
         JSONArray items = cfg(c).optJSONArray("items");
         if (items == null) return;
         PendingIntent show = PendingIntent.getActivity(c, 8100, new Intent(c, MainActivity.class).setData(Uri.parse("simtools://tool/assistant")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -75,7 +76,7 @@ public final class AlarmReceiver extends BroadcastReceiver {
         for (int i = 0; i < items.length() && n < MAX; i++) {
             JSONObject o = items.optJSONObject(i);
             if (o == null || o.optLong("at") <= now + 500) continue;
-            PendingIntent p = pi(c, n++, o.optString("title", "알람"), o.optString("sub", ""), o.optLong("at"));
+            PendingIntent p = pi(c, n++, o.optString("title", "알람"), o.optString("sub", ""), o.optLong("at"), o.optBoolean("quiet", false));
             try { am.setAlarmClock(new AlarmManager.AlarmClockInfo(o.optLong("at"), show), p); }   // 절전(Doze) 중에도 정시에 울린다
             catch (Exception e) { try { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, o.optLong("at"), p); } catch (Exception ignore) {} }
         }
@@ -90,6 +91,19 @@ public final class AlarmReceiver extends BroadcastReceiver {
             ch.enableVibration(false);
             nm.createNotificationChannel(ch);
         }
+    }
+
+    /** 아침 일정 요약처럼 울리지 않는 일반 알림(소리는 시스템 기본, 반복 없음) */
+    static void agenda(Context c, String title, String sub, long at) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel("assist_agenda_v1") == null) nm.createNotificationChannel(new NotificationChannel("assist_agenda_v1", "SIM Assistant 일정 요약", NotificationManager.IMPORTANCE_DEFAULT));
+        Intent open = new Intent(c, MainActivity.class).setData(Uri.parse("simtools://tool/assistant")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent tap = PendingIntent.getActivity(c, 8103, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "assist_agenda_v1") : new android.app.Notification.Builder(c);
+        String first = sub.contains("\n") ? sub.substring(0, sub.indexOf('\n')) : sub;
+        nb.setSmallIcon(android.R.drawable.ic_menu_my_calendar).setContentTitle(title).setContentText(first).setStyle(new android.app.Notification.BigTextStyle().bigText(sub)).setAutoCancel(true).setContentIntent(tap);
+        try { nm.notify(8200 + (int) ((at / 60000L) % 500L), nb.build()); } catch (Exception ignore) { /* 무시 */ }
     }
 
     static void ring(Context c, String title, String sub) {

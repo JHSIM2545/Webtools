@@ -50,6 +50,9 @@ final class BriefExtra {
         @JavascriptInterface public void webCancel() { WebAgentService.cancel(); }
         @JavascriptInterface public String webSites() { return new org.json.JSONArray(WebAgentService.sites(a)).toString(); }
         @JavascriptInterface public void webForget() { WebAgentService.forgetAll(a); }
+        /** 중요한 카톡·메일 알림 설정 {on, words:[], people:[]} */
+        @JavascriptInterface public String impGet() { return Important.get(a); }
+        @JavascriptInterface public boolean impSet(String json) { return Important.set(a, json); }
         @JavascriptInterface public boolean webBusy() { return WebAgentService.busy; }
         @JavascriptInterface public String webStatus() { return WebAgentService.busy ? (WebAgentService.waiting ? "사용자 확인을 기다리는 중 · " : "") + WebAgentService.status : ""; }
         /** 끝난 조사 결과들(JSON 배열)을 가져가고 비운다 */

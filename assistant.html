@@ -3825,21 +3825,43 @@ function recipeOne(rec) {
   return bot(rec.title + ' 레시피를 화면에 띄웠어요.', { html: recCard(rec), say: full, btns: [{ label: '🔊 읽어주기', primary: true, fn: () => { lastVoice = true; speak(full); } }, { label: '⏹ 멈춤', fn: stopSpeak }] });
 }
 
-function pmWelcome() {   // 접속하면 먼저 인사하고, 기억 중 중요한 것이 있으면 먼저 말을 건다(없으면 인사만)
+async function pmWelcome() {   // 접속 인사: 매번 같은 말이 아니도록 일정·날씨·뉴스·관심사·지난 대화 중 하나를 돌려 가며 꺼낸다
   const h = new Date().getHours(), nm = PM.prof.name ? PM.prof.name + '님, ' : '';
   const hi = h < 5 ? '늦은 시간이네요' : h < 11 ? '좋은 아침이에요' : h < 14 ? '점심 시간이네요' : h < 18 ? '좋은 오후예요' : '좋은 저녁이에요';
   const td = todayStr(), tm = new Date(Date.now() + 2 * 864e5), lim = tm.getFullYear() + '-' + String(tm.getMonth() + 1).padStart(2, '0') + '-' + String(tm.getDate()).padStart(2, '0');
-  const now = Date.now(), DAY = 864e5; let say = '';
+  const now = Date.now(), DAY = 864e5;
+  let st = {}; try { st = JSON.parse(ls.get('SIMAS_HI', '{}')) || {}; } catch (e) {}
   const up = PM.situ.filter(x => x.date && x.date >= td && x.date <= lim && (x.kind === 'schedule' || x.kind === 'event')).sort((a, b) => a.date.localeCompare(b.date))[0];
-  if (up) {   // 기억 문장에 이미 날짜말(오늘·내일)이나 '~예정이다'가 들어 있어도 어색하지 않게 다듬는다
-    const wd = up.date === td ? '오늘' : up.date === lim ? '모레' : '내일';
-    let tx = String(up.text).replace(/[.!\s]+$/, '').replace(/^(?:오늘|내일|모레)\s*(?:은|도)?\s*/, '');
-    const pl = /예정(?:이다|이야|입니다|이에요|임)?$/.test(tx); tx = tx.replace(/(?:이다|이야|입니다|이에요|임)$/, '');
-    say = wd + ' ' + tx + (pl ? '이라고 하셨죠' : ' 일정이 있다고 하셨죠') + '. 준비는 잘 되고 계세요?';
-  }
-  if (!say) { const w = PM.situ.filter(x => ['worry', 'self', 'family', 'friend'].includes(x.kind) && now - (x.at || 0) < 7 * DAY).slice(-1)[0]; if (w) say = '지난번에 "' + w.text.replace(/[.\s]+$/, '') + '" 말씀하셨는데, 요즘은 어떠세요?'; }
-  if (!say) { const l = PM.summ.slice(-1)[0]; if (l && now - l.at < 3 * DAY && l.text.length > 8) say = '지난 대화에서 ' + l.text.replace(/[.\s]+$/, '') + ' 이야기를 했었죠. 이어서 말씀하실 게 있으세요?'; }
-  if (!PM.prof.name && !say) return;   // 아는 게 없으면 기본 안내만
+  const w = PM.situ.filter(x => ['worry', 'self', 'family', 'friend'].includes(x.kind) && now - (x.at || 0) < 7 * DAY).slice(-1)[0];
+  const l = PM.summ.slice(-1)[0], lastOk = l && now - l.at < 3 * DAY && l.text.length > 8;
+  const kws = (briefCfg().kw || []).filter(Boolean);
+  const cand = [];
+  if (up && st.sd !== td) cand.push('sched');   // 일정 이야기는 하루에 한 번만
+  cand.push('wx', 'news'); if (kws.length) cand.push('kw'); if (w) cand.push('worry'); if (lastOk) cand.push('summ');
+  let pool = cand.filter(k => k !== st.last); if (!pool.length) pool = cand;
+  const kind = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 'plain';
+  const clean = t => String(t || '').replace(/\[[^\]]*\]|\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  let say = '', used = kind;
+  try {
+    if (kind === 'sched') {
+      const wd = up.date === td ? '오늘' : up.date === lim ? '모레' : '내일';
+      let tx = String(up.text).replace(/[.!\s]+$/, '').replace(/^(?:오늘|내일|모레)\s*(?:은|도)?\s*/, '');
+      const pl = /예정(?:이다|이야|입니다|이에요|임)?$/.test(tx); tx = tx.replace(/(?:이다|이야|입니다|이에요|임)$/, '');
+      say = wd + ' ' + tx + (pl ? '이라고 하셨죠' : ' 일정이 있다고 하셨죠') + '. 준비는 잘 되고 계세요?'; st.sd = td;
+    } else if (kind === 'wx') {
+      const v = await brWeather(); say = brWxText(v, 0); if (!say) used = 'plain';
+    } else if (kind === 'news') {
+      const r = await brNews('all', null, 3), x = r.items[0]; if (x) say = '오늘 주요 뉴스 하나 전해 드릴게요. ' + clean(x.title) + '. 더 궁금하시면 "뉴스 알려줘"라고 해 보세요.'; else used = 'plain';
+    } else if (kind === 'kw') {
+      const k = kws[Math.floor(Math.random() * kws.length)], r = await brNews('', k, 3), x = r.items[0]; if (x) say = '관심 키워드 "' + k + '" 소식이에요. ' + clean(x.title) + '.'; else used = 'plain';
+    } else if (kind === 'worry') {
+      say = '지난번에 "' + w.text.replace(/[.\s]+$/, '') + '" 말씀하셨는데, 요즘은 어떠세요?';
+    } else if (kind === 'summ') {
+      say = '지난 대화에서 ' + l.text.replace(/[.\s]+$/, '') + ' 이야기를 했었죠. 이어서 말씀하실 게 있으세요?';
+    }
+  } catch (e) { say = ''; used = 'plain'; }
+  st.last = used; try { ls.set('SIMAS_HI', JSON.stringify(st)); } catch (e) {}
+  if (!say) { const tails = ['', ' 오늘은 무엇을 도와드릴까요?', ' 필요한 게 있으면 말씀하세요.']; if (!PM.prof.name) return; say = tails[Math.floor(Math.random() * tails.length)].trim(); }
   bot(nm + hi + '.' + (say ? ' ' + say : ''));
 }
 /* ───────── 카톡 도우미 (안드로이드 앱 전용) ─────────
@@ -4550,7 +4572,7 @@ uiApply();
   if (!SR) sys('이 브라우저는 음성 인식을 지원하지 않아요. 키보드의 🎤(받아쓰기)를 쓰거나 Chrome·Safari에서 열어 주세요.');
   else if (ios && standalone) sys('iPhone 홈 화면 앱에서는 음성 인식이 막힐 수 있어요. 안 되면 키보드의 🎤(받아쓰기)를 쓰거나 Safari에서 열어 주세요.');
   if (memOnly) sys('이 브라우저는 저장소를 쓸 수 없어 임시로만 동작해요. 닫으면 사라져요.');
-  try { pmWelcome(); } catch (e) {} setTimeout(() => { try { onbStart(); } catch (e) {} }, 2000);
+  try { pmWelcome().catch(() => {}); } catch (e) {} setTimeout(() => { try { onbStart(); } catch (e) {} }, 2000);
 })();
 })();
 </script>

@@ -3981,7 +3981,17 @@ function resumeFetch(meta, o) {   // 앱이 닫혀 있던 사이 끝난 결과 �
 /* ───── 사람처럼 브라우저 조작: "브라우저로 …" / "웹으로 …" / "인터넷에서 …" → 폰 안의 숨은 브라우저를 AI 가 한 동작씩 조작(앱을 닫아도 계속) ───── */
 const WEB_RE = /^(?:웹|브라우저|인터넷)\s*(?:으로|로|에서)\s*(.{3,})$/;
 const WEB_RE2 = /(?:웹|브라우저|사이트|홈페이지|인터넷).*(?:로그인|접속|열어|들어가).*(?:조사|확인|조회|찾|알려|보고)/;
-const webGoal = t => { t = String(t || '').trim(); const m = WEB_RE.exec(t); return m ? m[1].trim() : (WEB_RE2.test(t) && t.length >= 8 ? t : ''); };
+/* '웹'이란 말이 없어도, 알려진 사이트·서비스 이름이나 도메인 + "~에서/접속해서/로그인해서" + 조사·확인 동사면 브라우저 작업으로 처리 */
+const WEB_SITE = /(쿠팡|네이버|다음|카카오|11번가|지마켓|G마켓|옥션|당근|배달의민족|배민|요기요|쿠팡이츠|인스타그램|인스타|유튜브|구글|나무위키|다나와|에누리|토스|정부24|홈택스|국세청|건강보험|건보|한전|한국전력|코레일|SRT|인터파크|예스24|교보문고|알라딘|올리브영|무신사|마켓컬리|컬리|SSG|롯데온|하이마트|페이스북|링크드인|깃허브|github|[가-힣A-Za-z0-9]+(?:몰|닷컴|포털|공단|공사|은행|증권|보험|사이트|홈페이지)|[a-z0-9-]+\.(?:com|co\.kr|kr|net|org|io))/i;
+const WEB_AT = /(에서|에\s*접속|에\s*들어가|에\s*로그인|로그인\s*해서|접속\s*해서|들어가\s*서|열어\s*서)/;
+const WEB_VERB = /(조사|확인|조회|찾아|알아|알려|검색|보고|정리|가져|뽑아|비교|체크)/;
+const WEB_SHOP = /(가격|최저가|추천|살만|사줘|구매\s*해줘)/, WEB_MINE = /(내역|내\s|나의|마이|계정|로그인|예약|잔액|배송\s*조회|사용|청구|납부|주문)/;
+const webGoal = t => {
+  t = String(t || '').trim(); const m = WEB_RE.exec(t); if (m) return m[1].trim();
+  if (WEB_RE2.test(t) && t.length >= 8) return t;
+  if (t.length >= 8 && WEB_SITE.test(t) && WEB_AT.test(t) && WEB_VERB.test(t) && !(WEB_SHOP.test(t) && !WEB_MINE.test(t))) return t;   // 가격 비교 같은 일반 상품 조회는 기존 상품 조사로
+  return '';
+};
 /* 브라우저 작업 중에 "작업중?/어디까지/상태" 같은 말은 AI에게 묻지 않고 진행 상태를, "중단/취소"는 작업 중단으로 처리 */
 function webChat(t) {
   let st = ''; try { st = (window.SimBrief && SimBrief.webStatus && SimBrief.webStatus()) || ''; } catch (e) {}

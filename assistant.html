@@ -2153,6 +2153,18 @@ const LTOOLS = {
     liveCard('<b>⏱ ' + esc(label) + '</b>' + kvRows([['울리는 시각', fmtTime(d)]]), [{ label: '알람 보기', fn: () => setTab('alarm') }]);
     return { ok: true, rings_at: fmtTime(d) };
   },
+  async ai_call(a) {   // 사용자를 대신해 AI가 전화: 확인 카드를 띄운다(걸지는 않는다 — 카드의 버튼을 사용자가 눌러야 건다)
+    const who = String(a.target || '').trim(), purpose = String(a.purpose || '').trim(); if (!who) return { ok: false, error: '누구에게 걸지 알려 주세요' };
+    if (!gKey()) return { ok: false, error: '전화 대행을 쓰려면 등록된 전화번호가 필요해요(✨에서 등록)' };
+    const dg = who.replace(/\D/g, '');
+    if (dg.length < 8) {
+      const res = await lookupContacts({ name: who }), usable = res.filter(c => c.mobile || c.tel);
+      if (!usable.length) return { ok: false, error: who + ' 연락처를 찾지 못했어요. 전화번호를 사용자에게 물어보세요' };
+      if (usable.length > 1) return { ok: false, error: '여러 명이에요. 누구인지 사용자에게 물어보세요', candidates: usable.slice(0, 5).map(c => c.name || c.company) };
+    }
+    await aicallHandle({ k: 'aicall', who, purpose });
+    return { ok: true, note: '확인 카드를 화면에 띄웠다. 아직 전화를 걸지 않았고, 사용자가 카드의 [AI가 전화 걸기] 버튼을 눌러야 건다고 알려 준다' };
+  },
   async browse_web(a) {
     const g = String(a.goal || '').trim(); if (g.length < 4) return { ok: false, error: '무엇을 할지 더 구체적으로 필요해요' };
     const r = webTry(g); return r.ok ? { ok: true, started: true, note: '숨은 브라우저로 작업을 시작했다. 로그인이 필요하면 알림으로 사용자에게 화면을 넘기고, 끝나면 결과가 대화에 들어온다고 알려 준다' } : { ok: false, error: r.error };

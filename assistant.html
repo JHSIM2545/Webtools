@@ -3263,6 +3263,7 @@ async function handleText(raw, viaAI) {
   if (!viaAI) { const li = lookIntent(text); if (li && await lookHandle(li)) return; }   // SIM Map·캘린더 등록 정보 조회
   if (!viaAI && window.simAuth && window.simAuth.isOwner()) { const ai = await salesAI(text); if (ai && ai.none) { /* AI: 일보 질문 아님 → 아래 일반 처리 */ } else { const si = ai || salesIntent(text); if (si) return salesAsk(si); } }   // 영업일보 조회   // 기억 저장·조회·삭제 (기기 안에서만 처리)
   if (!viaAI && looksLikeMessage(text) && await importMessage(text)) return;   // 문자 붙여넣기 → 일정 자동 등록
+  if (!viaAI) { const wg = webGoal(text); if (wg && webGo(wg)) return; }   // "브라우저로 …" → 폰 안의 숨은 브라우저를 AI가 사람처럼 조작
   if (!viaAI && aiUsable() && await prodSmart(text, !!(SHOPCTX && Date.now() < SHOPCTX.until))) return;   // 상품 정보·추천·구매 링크 → 구매처별 가격·링크
   if (!viaAI && aiUsable() && await askGemini(text)) return;   // 기본은 AI, 실패하면 아래 로컬 엔진
   const intent = NLU.detect(text);
@@ -3975,6 +3976,24 @@ function resumeFetch(meta, o) {   // 앱이 닫혀 있던 사이 끝난 결과 �
   if (good && j.text) return bot(String(j.text).slice(0, 600), { quiet });
   bot('작업은 끝났지만 앱이 닫혀 있어 결과를 표시하지 못했어요. 다시 요청해 주세요', { quiet });
 }
+
+/* ───── 사람처럼 브라우저 조작: "브라우저로 …" / "웹으로 …" / "인터넷에서 …" → 폰 안의 숨은 브라우저를 AI 가 한 동작씩 조작(앱을 닫아도 계속) ───── */
+const WEB_RE = /^(?:웹|브라우저|인터넷)\s*(?:으로|로|에서)\s*(.{3,})$/;
+const webGoal = t => { const m = WEB_RE.exec(String(t || '').trim()); return m ? m[1].trim() : ''; };
+function webGo(goal) {
+  if (!(window.SimBrief && window.SimBrief.webStart)) { bot('브라우저를 직접 조작하는 기능은 새 앱(APK) 업데이트 후에 쓸 수 있어요'); return true; }
+  const id = 'w' + Date.now(); let ok = false;
+  try { ok = SimBrief.webStart(id, gKey(), goal, JSON.stringify({ kind: 'web', goal }), '브라우저 작업 · "' + goal.slice(0, 16) + (goal.length > 16 ? '…' : '') + '"'); } catch (e) {}
+  if (!ok) { bot('다른 브라우저 작업이 진행 중이에요. 끝난 뒤에 다시 시켜 주세요'); return true; }
+  JOBBUB[id] = 1; Busy.start('브라우저로 작업하고 있습니다 (앱을 닫아도 계속돼요)'); return true;
+}
+function webRender(meta, o, quiet) {
+  let j = null; try { j = JSON.parse(o.resp || 'null'); } catch (e) {}
+  if (!j) return bot('브라우저 작업 결과를 받지 못했어요', { quiet });
+  const trail = (j.trail || []).map(t => '<div class="sub" style="display:block">· ' + esc(t) + '</div>').join('');
+  const link = j.url && /^https?:/i.test(j.url) ? '<div style="margin-top:6px"><a href="' + esc(j.url) + '" target="_blank" rel="noopener" style="color:var(--accent)">🔗 마지막으로 본 페이지 열기</a></div>' : '';
+  bot(j.text || '', { html: '<div style="white-space:pre-wrap">' + (j.ok ? '' : '⚠️ ') + esc(j.text || '') + '</div>' + (trail ? '<div class="pd-sec"><b>AI가 한 일 (' + (j.steps || 0) + '단계)</b>' + trail + '</div>' : '') + link + '<span class="sub">화면에서 확인한 내용만 알려드려요. 결제·로그인 같은 단계는 직접 하셔야 해요.</span>', say: j.ok ? (j.text || '').slice(0, 200) : '', quiet: !!quiet });
+}
 function jobFinish(o) {
   { let m0 = {}; try { m0 = JSON.parse(o.meta || '{}'); } catch (e) {}
     if (m0.kind === 'fetch') {
@@ -3983,7 +4002,8 @@ function jobFinish(o) {
       if (ABAND[o.id]) { delete ABAND[o.id]; return; }
       return resumeFetch(m0, o);
     } }
-  let meta = {}, j = null; try { meta = JSON.parse(o.meta || '{}'); } catch (e) {} try { j = o.code === 200 ? JSON.parse(o.resp || 'null') : null; } catch (e) {}
+  let meta = {}, j = null; try { meta = JSON.parse(o.meta || '{}'); } catch (e) {}
+  if (meta.kind === 'web') { if (JOBBUB[o.id]) { delete JOBBUB[o.id]; Busy.stop(); } return webRender(meta, o, document.hidden); } try { j = o.code === 200 ? JSON.parse(o.resp || 'null') : null; } catch (e) {}
   if (JOBBUB[o.id]) { delete JOBBUB[o.id]; Busy.stop(); }
   const quiet = document.hidden;
   if (meta.kind === 'smart') {

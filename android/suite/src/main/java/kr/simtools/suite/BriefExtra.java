@@ -45,6 +45,10 @@ final class BriefExtra {
         }
         /** AI 조사를 백그라운드 서비스에 맡긴다(앱을 닫거나 화면을 바꿔도 계속, 끝나면 알림). 허용된 서버 주소만 */
         @JavascriptInterface public boolean jobStart(String id, String url, String body, String meta, String label) { return ProdJobService.start(a, id, url, body, meta, label); }
+        /** 사람처럼 브라우저 조작: 폰 안의 숨은 브라우저를 AI 가 조작한다(앱을 닫아도 계속). 한 번에 한 작업 */
+        @JavascriptInterface public boolean webStart(String id, String phone, String goal, String meta, String label) { return WebAgentService.start(a, id, phone, goal, meta, label); }
+        @JavascriptInterface public void webCancel() { WebAgentService.cancel(); }
+        @JavascriptInterface public boolean webBusy() { return WebAgentService.busy; }
         /** 끝난 조사 결과들(JSON 배열)을 가져가고 비운다 */
         @JavascriptInterface public String jobTake() { return ProdJobService.take(a); }
         /** 설정 화면의 '알람 테스트': 지금 바로 같은 방식으로 울려 본다 */

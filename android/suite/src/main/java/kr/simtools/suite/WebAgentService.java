@@ -114,7 +114,7 @@ public class WebAgentService extends Service {
     }
 
     /* ───── 로그인 유지: 사용자가 직접 로그인한 사이트는 쿠키를 30일 유지로 저장해 앱이 꺼져도 다시 로그인하지 않게 한다 ───── */
-    private static String siteOf(String u) {
+    static String siteOf(String u) {
         try {
             String h = Uri.parse(u).getHost(); if (h == null) return ""; String[] p = h.toLowerCase().split("\\.");
             if (p.length < 2) return h; int n = p.length; boolean three = n >= 3 && p[n - 2].matches("co|or|go|ne|ac|re|pe|com|net|org") && p[n - 1].length() == 2;
@@ -220,6 +220,13 @@ public class WebAgentService extends Service {
             try { snap = sj == null ? null : new JSONObject(sj); } catch (Exception e) { snap = null; }
             if (snap == null) { finish(id, meta, label, false, "화면을 읽지 못했어요", url, step, trail); return; }
             url = snap.optString("url", url);
+            if (snap.optBoolean("pw") && vaultTried.add(url)) {   // 보관함에 저장한 로그인이 있으면 AI를 거치지 않고 앱이 직접 채운다(AI는 값을 보지 못한다)
+                String vr = vaultLogin(url);
+                if ("ok".equals(vr)) { step--; note(label, "저장된 로그인 정보로 로그인하는 중"); hist.add("저장된 로그인 정보로 로그인했어요"); trail.add("로그인: 보관함 정보로 진행"); sleep(4000); try { rememberSite(getApplicationContext(), url); } catch (Throwable ignore) {} continue; }
+                if ("locked".equals(vr)) { lastAsk = url; step--; note(label, "보관함 잠금 해제가 필요해요");
+                    if (!askUser(label, "보관함이 잠겨 있어요. 화면 위 [🔐 저장된 정보로 로그인]을 눌러 잠금을 풀면 자동으로 로그인돼요. 직접 로그인해도 돼요")) { finish(id, meta, label, false, cancelled ? "작업을 중단했어요" : "응답이 없어 멈췄어요", url, step, trail); return; }
+                    try { rememberSite(getApplicationContext(), url); } catch (Throwable ignore) {} hist.add("로그인을 마쳤어요"); trail.add("로그인: 사용자가 보관함으로 진행"); sleep(1000); continue; }
+            }
             if (snap.optBoolean("pw") && !url.equals(lastAsk)) {   // 로그인 화면: 아이디·비밀번호는 사용자가 직접
                 lastAsk = url; step--;
                 note(label, "로그인이 필요해요 · 직접 로그인해 주세요");
@@ -319,6 +326,16 @@ public class WebAgentService extends Service {
             } catch (Exception e) { sleep(800); }
         }
         return null;
+    }
+
+    private final java.util.Set<String> vaultTried = new java.util.HashSet<String>();
+    /** 보관함 로그인: ok(채움) / locked(잠금 해제 필요) / none(저장 없음·사용 불가) */
+    private String vaultLogin(String url) {
+        try {
+            org.json.JSONObject c = Vault.cred(getApplicationContext(), url); if (c == null) return "none";
+            String r = js(Vault.fillScript(c.optString("site"), c.optString("u"), c.optString("p")), 8000); c = null;
+            return r != null && r.contains("ok") ? "ok" : "none";
+        } catch (Vault.Locked e) { return "locked"; } catch (Throwable e) { return "none"; }
     }
 
     /** 사용자에게 브라우저 화면을 넘기고, '계속' 또는 '중단'을 기다린다(최대 10분) */

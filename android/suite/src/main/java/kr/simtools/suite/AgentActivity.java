@@ -32,6 +32,11 @@ public class AgentActivity extends Activity {
         Button ok = new Button(this); ok.setText("완료했어요 · 계속"); Button no = new Button(this); no.setText("중단");
         row.addView(ok, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)); row.addView(no, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         bar.addView(row);
+        final String vs = Vault.match(this, w.getUrl());
+        if (vs != null) {   // 이 사이트의 로그인이 보관함에 있으면 잠금만 풀고 앱이 직접 채운다
+            Button vb = new Button(this); vb.setText("🔐 저장된 정보로 로그인"); bar.addView(vb);
+            vb.setOnClickListener(v -> vaultFill());
+        }
         ok.setOnClickListener(v -> { WebAgentService.resume(true); finish(); });
         no.setOnClickListener(v -> { WebAgentService.resume(false); finish(); });
         root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -39,6 +44,15 @@ public class AgentActivity extends Activity {
         try { ((MutableContextWrapper) w.getContext()).setBaseContext(this); } catch (Throwable ignore) { /* 그대로 */ }
         root.addView(w, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
+    }
+
+    private void vaultFill() {
+        try {
+            org.json.JSONObject c = Vault.cred(this, w.getUrl());
+            if (c != null) { w.evaluateJavascript(Vault.fillScript(c.optString("site"), c.optString("u"), c.optString("p")), null); }
+        } catch (Vault.Locked e) {
+            Vault.unlock(this, () -> vaultFill(), null);
+        } catch (Throwable e) { android.widget.Toast.makeText(this, "보관함을 열지 못했어요", android.widget.Toast.LENGTH_SHORT).show(); }
     }
 
     @Override

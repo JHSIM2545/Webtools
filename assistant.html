@@ -2419,6 +2419,71 @@ async function kkSchedScan() {
   } catch (e) {} finally { KS.busy = false; }
 }
 setInterval(kkSchedScan, 8000); setTimeout(kkSchedScan, 2500); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(kkSchedScan, 600); });
+
+/* ───── 카톡 보고문(수주·해약·인상·인하) → 영업일보 반영 (심정환 전용): 찾으면 "반영할까요?" 묻고, 이미 있으면 "이미 반영된 정보입니다. 중복저장할까요?" ───── */
+const SIN_URL = 'https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-salesin';
+const KSI = { busy: false, wm: 'SIMAS_KSWM', seen: 'SIMAS_KSSEEN', cnt: 'SIMAS_KSCNT', on: 'SIMAS_KSON' };
+const ksiOwner = () => !!(window.simAuth && window.simAuth.isOwner && window.simAuth.isOwner());
+const ksiOn = () => ls.get(KSI.on, '1') !== '0';
+const ksiLike = t => { t = String(t || ''); return t.length >= 12 && /(해약|해지|수주|신규\s*계약|계약\s*체결|계약\s*완료|인상|인하|중지)/.test(t) && (/N\d{6,}/i.test(t) || /\d[\d,]*\s*(만\s?원|천\s?원|원)|월정료|월\s?\d{1,3}(,\d{3})*/.test(t)); };
+const SIN_K = { order: '수주', cancel: '해약', up: '인상', down: '인하' };
+async function sinCall(body) {
+  const r = await tmo(fetch(SIN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ phone: gKey() }, body)) }), 30000);
+  const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || r.status); return j;
+}
+function sinLine(r) {
+  const amt = r.kind === 'up' || r.kind === 'down' ? (r.diff_amount != null ? (r.diff_amount > 0 ? '+' : '') + wonTxt(r.diff_amount) : '') : (r.monthly_fee != null ? '월 ' + wonTxt(r.monthly_fee) : '');
+  const bits = [r.contract_no, r.rep_name && '담당 ' + r.rep_name, amt, r.date && fmtDate(new Date(r.date + 'T00:00:00')), r.product, r.cancel_type, r.reason, r.cancel_reason && r.cancel_reason.slice(0, 40)].filter(Boolean);
+  return '<div style="margin-top:7px"><b>' + SIN_K[r.kind] + ' · ' + esc(r.customer_name) + '</b>' + (r.dup ? ' <span class="pill">⚠ 이미 반영됨</span>' : '') + '<span class="sub" style="display:block">' + esc(bits.join(' · ')) + '</span></div>';
+}
+function sinResult(j) {
+  const n = (j.saved || []).length; if (!n) return j.skipped && j.skipped.some(x => x.why === 'db') ? '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.' : '저장한 항목이 없어요.';
+  const by = {}; j.saved.forEach(x => by[x.kind] = (by[x.kind] || 0) + 1);
+  return '영업일보에 반영했어요: ' + Object.keys(by).map(k => SIN_K[k] + ' ' + by[k] + '건').join(', ') + '.';
+}
+function sinAskDup(room, dups) {
+  bot('이미 반영된 정보입니다. 중복저장할까요?', { html: '<b>⚠ 이미 반영된 정보입니다</b><span class="sub" style="display:block">중복저장할까요?</span>' + dups.map(sinLine).join(''), btns: [
+    { label: '중복 저장', primary: true, fn: async () => { try { toast('저장 중…'); const j = await sinCall({ op: 'save', records: dups.map(x => Object.assign({}, x, { force: true })) }); bot(sinResult(j)); } catch (e) { bot('저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); } } },
+    { label: '저장 안 함', fn: () => toast('저장하지 않았어요') }] });
+}
+async function kkSalesAsk(room, text) {
+  let j; try { j = await sinCall({ op: 'extract', text, room }); } catch (e) { return false; }
+  const recs = j.records || []; if (!recs.length) return false;
+  const news = recs.filter(x => !x.dup), dups = recs.filter(x => x.dup);
+  if (!news.length) { sinAskDup(room, dups); return true; }
+  bot('💬 ' + room + ' 메시지에서 일보 항목을 찾았어요. 영업일보에 반영할까요?', { html: '<b>💬 ' + esc(room) + ' 메시지에서 일보 항목을 찾았어요</b><span class="sub" style="display:block">영업일보에 반영할까요?</span>' + recs.map(sinLine).join('') + (dups.length ? '<span class="sub" style="display:block;margin-top:6px">⚠ 표시는 이미 반영돼 있어, 반영하면 없는 항목만 저장하고 중복은 따로 물어볼게요.</span>' : ''), btns: [
+    { label: '📊 일보에 반영', primary: true, fn: async () => { try { toast('반영 중…'); const r = await sinCall({ op: 'save', records: news }); bot(sinResult(r)); } catch (e) { bot('반영하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); return; } if (dups.length) sinAskDup(room, dups); } },
+    { label: '무시', fn: () => toast('무시했어요') }] });
+  return true;
+}
+async function kkSalesScan() {
+  const B = kkB(); if (KSI.busy || !B || document.hidden || !ksiOwner() || !ksiOn() || !gKey() || !(B.allowed && B.allowed())) return;
+  KSI.busy = true;
+  try {
+    const wm = +ls.get(KSI.wm, '0') || 0; if (!wm) { ls.set(KSI.wm, String(Date.now())); return; }   // 처음 켠 순간부터 새로 온 것만 본다
+    let seen = []; try { seen = JSON.parse(ls.get(KSI.seen, '[]')) || []; } catch (e) {}
+    const day = new Date().toISOString().slice(0, 10); let cn = {}; try { cn = JSON.parse(ls.get(KSI.cnt, '{}')) || {}; } catch (e) {}
+    const rooms = kkRooms().filter(r => r.on && !r.mail && +r.last > wm), floor = Date.now() - 3 * 864e5, cands = []; let maxAt = wm;
+    for (const r of rooms) for (const m of kkMsgs(r.id)) {
+      const at = +m.at || 0; if (at <= wm) continue; maxAt = Math.max(maxAt, at); if (m.me || at < floor) continue;
+      const key = r.id + '|' + at + '|' + ksHash(m.t); if (seen.includes(key) || !ksiLike(m.t)) continue; cands.push({ r, m, key });
+    }
+    ls.set(KSI.wm, String(maxAt));
+    for (const c of cands.slice(-3)) {
+      seen.push(c.key); if ((cn[day] || 0) >= 20) break; cn[day] = (cn[day] || 0) + 1;   // 하루 AI 확인 20건까지
+      await kkSalesAsk(c.r.name || '카톡', String(c.m.t));
+    }
+    ls.set(KSI.seen, JSON.stringify(seen.slice(-300))); ls.set(KSI.cnt, JSON.stringify({ [day]: cn[day] || 0 }));
+  } catch (e) {} finally { KSI.busy = false; }
+}
+setInterval(kkSalesScan, 9000); setTimeout(kkSalesScan, 3500); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(kkSalesScan, 900); });
+function kkSalesCmd(t) {
+  if (!/(카톡|메시지).{0,10}(영업일보|일보).{0,6}(반영|감지|등록)/.test(t) || !/(꺼|끄|끔|켜|켬|해제|그만|중지|시작|활성)/.test(t)) return null;
+  if (!ksiOwner()) return '영업일보 반영은 심정환 계정으로 로그인했을 때만 쓸 수 있어요.';
+  const off = /(꺼|끄|끔|해제|그만|중지)/.test(t); ls.set(KSI.on, off ? '0' : '1');
+  return off ? '카톡 보고문의 영업일보 반영 확인을 껐어요.' : '카톡 보고문(수주·해약·인상·인하)을 찾으면 영업일보에 반영할지 물어볼게요. (대화 저장을 켜 둔 방만 봐요)';
+}
+
 function kkSchedCmd(t) {
   const B = window.SimBrief; if (!(B && B.impGet) || !/(카톡|메시지|메일).{0,8}일정\s*(감지|찾기|확인|알림)/.test(t) || !/(꺼|끄|끔|켜|켬|해제|그만|중지|시작|활성)/.test(t)) return null;
   let c; try { c = JSON.parse(B.impGet()); } catch (e) { return null; }
@@ -3507,7 +3572,7 @@ async function handleText(raw, viaAI) {
   if (!viaAI && window.simAuth && window.simAuth.isOwner()) { const ai = await salesAI(text); if (ai && ai.none) { /* AI: 일보 질문 아님 → 아래 일반 처리 */ } else { const si = ai || salesIntent(text); if (si) return salesAsk(si); } }   // 영업일보 조회   // 기억 저장·조회·삭제 (기기 안에서만 처리)
   if (!viaAI && looksLikeMessage(text) && await importMessage(text)) return;   // 문자 붙여넣기 → 일정 자동 등록
   if (!viaAI && webChat(text)) return;
-  if (!viaAI) { const ac = agendaCmd(text) || impCmd(text) || kkSchedCmd(text); if (ac) return bot(ac); }
+  if (!viaAI) { const ac = agendaCmd(text) || impCmd(text) || kkSchedCmd(text) || kkSalesCmd(text); if (ac) return bot(ac); }
   if (!viaAI && vaultCmd(text)) return;
   if (!viaAI && (gateCmd(text) || buyCmd(text))) return;
   if (!viaAI && window.SimBrief && SimBrief.webSites && /(브라우저|웹|사이트).{0,8}(로그인).{0,8}(정보|기록|기억)?.{0,6}(지워|삭제|초기화|잊어)|로그인\s*(정보|기록)\s*(지워|삭제|초기화)/.test(text)) { try { SimBrief.webForget(); } catch (e) {} return bot('브라우저에 저장된 로그인 정보를 모두 지웠어요. 다음 작업부터 다시 로그인해야 해요'); }

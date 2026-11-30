@@ -4133,7 +4133,9 @@ const SKK = 'https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-kak
 const KK = { draft: null, last: '' };
 const kkB = () => window.SimKakao || null;
 const kkNew = r => r.on ? (r.unread || 0) : (r.offn || 0);   // 저장하는 방은 안 읽은 대화, 저장 안 하는 방은 새로 온 카톡 개수
-function kkBadge(a) { try { const el = $('cKakao'); if (!el) return; const rs = a || (kkB() ? kkRooms() : []); el.textContent = rs.reduce((n, r) => n + kkNew(r), 0); } catch (e) {} }
+function kkBadge(a) { try { const el = $('cKakao'); if (!el) return; const rs = (a || (kkB() ? kkRooms() : [])).filter(kkShown); el.textContent = rs.reduce((n, r) => n + kkNew(r), 0); } catch (e) {} }
+const kkHid = () => { try { return JSON.parse(ls.get('SIMAS_KKHID', '{}')) || {}; } catch (e) { return {}; } };   // 목록에서 숨긴 방: { 방id: 숨긴 시각 } — 방 정보는 그대로 남아 메시지 보내기는 가능
+const kkShown = r => { const h = kkHid()[r.id]; return !h || +r.last > h; };   // 숨긴 뒤 새 카톡이 오면 다시 보인다
 function kkRooms() { try { return JSON.parse(kkB().rooms()).sort((a, b) => b.last - a.last); } catch (e) { return []; } }
 function kkMsgs(id) { try { return JSON.parse(kkB().messages(id)); } catch (e) { return []; } }
 function kkProblem() {
@@ -4260,7 +4262,7 @@ function kkWhen(t) { const d = new Date(t), n = new Date(); return (d.toDateStri
 function renderKakao() {
   const el = $('pKakao'), B = kkB();
   if (!B) { $('cKakao').textContent = 0; el.innerHTML = '<div class="empty">SIM Tools 안드로이드 앱에서만 쓸 수 있어요</div>'; return; }
-  const ok = B.allowed(), a = kkRooms(), keepV = {};
+  const ok = B.allowed(), a = kkRooms().filter(kkShown), keepV = {};
   const scr = {}; el.querySelectorAll('.kx-m').forEach(m => { const c = m.closest('[data-room]'); if (c) scr[c.dataset.room] = m.scrollHeight - m.scrollTop - m.clientHeight < 24 ? -1 : m.scrollTop; });   // 사용자가 위로 올려 보던 중이면 그 자리 유지
   el.querySelectorAll('[data-kxin]').forEach(i => { if (i.value) keepV[i.dataset.kxin] = i.value; });
   kkBadge(a);
@@ -4332,7 +4334,7 @@ function kkRoomMenu(r, x, y) {
     if (k === 'read') { try { B.markRead(r.id, String(Date.now())); if (B.seen) B.seen(r.id); } catch (x) {} renderKakao(); toast('모두 읽음으로 표시했어요'); }
     else if (k === 'clear') {
       if (!B.clearHist) return alert('앱을 최신 버전으로 업데이트하면 이력을 지울 수 있어요');
-      if (confirm('"' + r.name + '" 방의 저장된 대화 이력을 지울까요?\n(방은 목록에 남아 있어 메시지는 계속 보낼 수 있어요)')) { try { B.clearHist(r.id); } catch (x) {} if (KK.open === r.id) KK.open = ''; renderKakao(); toast('이력을 지웠어요'); }
+      if (confirm('"' + r.name + '" 방의 대화 이력을 지우고 목록에서 숨길까요?\n(방 정보는 남아 있어 "○○방에 메시지 보내줘"로 보낼 수 있고, 새 카톡이 오면 다시 나타나요)')) { try { B.clearHist(r.id); } catch (x) {} try { const h = kkHid(); h[r.id] = Date.now(); ls.set('SIMAS_KKHID', JSON.stringify(h)); } catch (x) {} if (KK.open === r.id) KK.open = ''; renderKakao(); toast('이력을 지우고 목록에서 숨겼어요'); }
     } else if (k === 'send') {
       if (r.on) { KK.open = r.id; try { B.markRead(r.id, String(Date.now())); } catch (x) {} renderKakao(); setTimeout(() => { const i = $('pKakao').querySelector('[data-kxin="' + String(r.id).replace(/"/g, '') + '"]'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }, 60); }
       else { const t = prompt('"' + r.name + '"에 보낼 메시지를 입력하세요'); if (t && t.trim()) kkSendInline(r, t.trim()); }

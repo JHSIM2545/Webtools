@@ -3887,7 +3887,7 @@ async function pmWelcome() {   // 접속 인사: 날씨·증시·가족 근황·
   if (st.last) f.last_topic = st.last; if ((st.hist || []).length) f.recent = st.hist;
   const wxP = tmo(brWeather(), 3000).then(v => {
     const o = d => d ? { desc: d.wf, min: d.min, max: d.max, rain_pct: d.pop } : null;
-    f.weather = { today: o(v.daily && v.daily[0]), tomorrow: o(v.daily && v.daily[1]), now_temp: v.now && v.now.temp, fine_dust: brGrade(v.pm10, [30, 80, 150]), ultrafine_dust: brGrade(v.pm25, [15, 35, 75]) };
+    f.weather = { today: o(v.daily && v.daily[0]), tomorrow: h >= 17 ? o(v.daily && v.daily[1]) : undefined, now_temp: v.now && v.now.temp, fine_dust: brGrade(v.pm10, [30, 80, 150]), ultrafine_dust: brGrade(v.pm25, [15, 35, 75]) };
   }).catch(() => {});
   const mkP = tmo(fetch(MKT_URL).then(r => r.json()), 3000).then(j => {
     const it = (j.items || []).filter(x => x.id === 'kospi' || x.id === 'kosdaq' || x.id === 'ixic');

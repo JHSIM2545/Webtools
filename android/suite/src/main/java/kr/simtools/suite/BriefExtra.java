@@ -82,7 +82,7 @@ final class BriefExtra {
         /** 끝난 조사 결과들(JSON 배열)을 가져가고 비운다 */
         @JavascriptInterface public String jobTake() { return ProdJobService.take(a); }
         /** 설정 화면의 '알람 테스트': 지금 바로 같은 방식으로 울려 본다 */
-        @JavascriptInterface public void testAlarm() { new Thread(new Runnable() { @Override public void run() { AlarmReceiver.ring(a, "⏰ 알람 테스트", "이렇게 울려요"); } }).start(); }
+        @JavascriptInterface public void testAlarm() { new Thread(new Runnable() { @Override public void run() { AlarmReceiver.ring(a, "⏰ 알람 테스트", "이렇게 울려요", System.currentTimeMillis()); } }).start(); }
         @JavascriptInterface public void stopAlarm() { try { a.sendBroadcast(new Intent(a, AlarmReceiver.class).setAction(AlarmReceiver.ACT_STOP)); } catch (Exception ignore) {} }
         /** 정확한 알람 권한(안드로이드 12+) 여부 — setAlarmClock 은 필요 없지만 설정 안내용 */
         @JavascriptInterface public boolean alarmOk() {

@@ -225,7 +225,7 @@
     b.querySelector('#syA').onclick = show; b.querySelector('#syB').onclick = scan; b.querySelector('#syX').onclick = close; b.querySelector('#syD').onclick = () => join(b.querySelector('#syC').value);
   }
   window.__simAuthReturn = async () => {   // 브라우저 구글 로그인 후 앱으로 돌아옴: 런처가 받은 세션을 이 화면에도 적용
-    try { close(); const c = await client(); await nativeInit(c); } catch (e) {}
+    try { close(); const c = await client(); const r = await nativeInit(c); if (r === 'in' && document.getElementById('simGate')) location.reload(); } catch (e) {}
   };
   function boot() {
     if (window.__simHandoff) return;   // 브라우저에서 앱으로 로그인 정보를 넘기는 중
@@ -478,8 +478,14 @@
     if (g) return;
     g = document.createElement('div'); g.id = 'simGate';
     g.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:var(--bg,#0f1115);color:var(--text,#fff);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;touch-action:none';
-    g.innerHTML = '<div style="max-width:320px"><div style="font-size:42px">🔒</div><h2 style="margin:10px 0 6px;font-size:18px">로그인 후 사용할 수 있어요</h2><p style="margin:0 0 16px;color:var(--sub,#9aa);font-size:14px;line-height:1.5">SIM Tools 첫 화면에서 구글 계정으로 로그인하면 쓸 수 있어요.</p><a href="index.html" style="display:inline-block;padding:11px 20px;border-radius:10px;background:var(--accent,#4c8dff);color:#fff;text-decoration:none;font-weight:600">로그인하러 가기</a></div>';
+    g.innerHTML = '<div style="max-width:320px"><div style="font-size:42px">🔒</div><h2 style="margin:10px 0 6px;font-size:18px">로그인 후 사용할 수 있어요</h2><p style="margin:0 0 16px;color:var(--sub,#9aa);font-size:14px;line-height:1.5">SIM Tools 첫 화면에서 구글 계정으로 로그인하면 쓸 수 있어요.</p><a id="simGateGo" href="index.html" style="display:inline-block;padding:11px 20px;border-radius:10px;background:var(--accent,#4c8dff);color:#fff;text-decoration:none;font-weight:600">로그인하러 가기</a></div>';
     (document.body || document.documentElement).appendChild(g);
+    /* 단독 앱(예: SoCool): 런처가 없으니 이 앱에서 바로 구글 로그인(기본 브라우저)을 시작한다. 마치면 이 앱으로 돌아온다 */
+    if (window.SimSession && window.SimSession.openBrowser && !window.SimLauncher) {
+      const go = g.querySelector('#simGateGo'), p = g.querySelector('p');
+      if (p) p.textContent = '구글 계정으로 로그인하면 쓸 수 있어요. 버튼을 누르면 브라우저가 열리고, 로그인을 마치면 이 앱으로 돌아와요.';
+      if (go) { go.textContent = '구글 계정으로 로그인'; go.removeAttribute('href'); go.style.cursor = 'pointer'; go.onclick = e => { e.preventDefault(); try { window.SimSession.openBrowser(new URL('app-login.html', location.href).href); } catch (x) { go.textContent = '브라우저를 열지 못했어요'; } }; }
+    }
     ['keydown', 'keyup', 'keypress'].forEach(e => document.addEventListener(e, ev => { if (document.getElementById('simGate')) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true));
   }
   window.simAuth = { user: () => cUser, email: () => (cUser && cUser.email) || '', isOwner: () => !!(cUser && String(cUser.email || '').toLowerCase() === OWNER) };

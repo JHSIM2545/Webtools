@@ -8,6 +8,7 @@
   if (window.simAppMenu) return;
   const LAUNCHER = /\/(index\.html)?$/.test(location.pathname);   // 버전·권한 정보는 런처에서만 (각 도구에는 넣지 않는다)
   const NA = window.SimApp && typeof window.SimApp.info === 'function' ? window.SimApp : null;
+  const SOLO = !!(NA && (() => { try { return JSON.parse(NA.info()).pkg === 'kr.simtools.assistant'; } catch (e) { return false; } })());   // 단독 앱(SoCool): 런처가 없으니 버전·권한 정보를 이 앱의 ⋯ 메뉴에 둔다
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = ms => { try { return ms ? new Date(Number(ms)).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) + ' (KST)' : '—'; } catch (e) { return '—'; } };
 
@@ -143,7 +144,7 @@
       const SU = !!(info && info.suite);
       if (SU) {   // 통합 앱: 화면(웹)은 알아서 최신으로 맞추고, 사용자에게는 버전 하나만 보여준다
         const wn = wl > 0 && (!wv || wl > wv);
-        if (!bad && !need) { st('최신 버전이에요 (' + (info.versionName || '') + ')', 'ok'); if (wn) setTimeout(webApply, 600); }
+        if (!bad && !need) { st('최신 버전이에요 (' + (info.versionName || '') + ')\n화면(웹) 변경은 내려받지 않고 앱을 열 때 자동으로 반영돼요.', 'ok'); if (wn && !SOLO) setTimeout(webApply, 600); }
         else if (need) { $('svApp').hidden = false; st('새 버전이 있어요 (빌드 #' + nr.latest + ', 현재 #' + nr.current + ')\n"앱 업데이트"를 누르면 설치 파일을 받아요.', 'up'); }
         else st('확인하지 못했어요. 인터넷을 확인해 주세요.', 'err');
         return;
@@ -157,6 +158,27 @@
       st(lines.join('\n') + (need ? '\n\n⬇ "앱 업데이트"를 눌러 설치하세요.' : webNeed ? '\n\n♻ "화면 새로 받기"를 눌러 주세요.' : ''), bad ? 'err' : (need || webNeed) ? 'up' : 'ok');
     };
   }
+
+
+  /* ── 단독 앱(SoCool): 실행할 때 새 앱 버전(APK)이 있는지 확인해 알려 준다. 화면(웹)만 바뀐 것은 내려받지 않고 자동 반영 ── */
+  if (SOLO && NA && typeof NA.checkUpdate === 'function') setTimeout(() => {
+    try {
+      const ASK = 'SIM_UPD_ASK', t = setTimeout(() => { window.__simAppUpd = null; }, 20000);
+      window.__simAppUpd = r => {
+        clearTimeout(t); window.__simAppUpd = null;
+        if (!r || !r.ok || !r.need) return;
+        let last = ''; try { last = localStorage.getItem(ASK) || ''; } catch (e) {}
+        const [lb, lt] = last.split('|'); if (lb === String(r.latest) && Date.now() - (+lt || 0) < 12 * 3600e3) return;   // 같은 새 버전은 12시간에 한 번만 알린다
+        try { localStorage.setItem(ASK, r.latest + '|' + Date.now()); } catch (e) {}
+        const bd = modal('새 버전이 있어요');
+        bd.innerHTML = '<div class="simvm-st up">SoCool 새 버전(빌드 #' + esc(r.latest) + ', 현재 #' + esc(r.current) + ')이 나왔어요.\n"지금 업데이트"를 누르면 설치 파일을 받아요.</div><div class="simvm-act"><button id="nvGo" class="pri">⬇ 지금 업데이트</button><button id="nvLater">나중에</button></div>';
+        const st = x => { const e = bd.querySelector('.simvm-st'); if (e) e.textContent = x; };
+        bd.querySelector('#nvLater').onclick = closeModal;
+        bd.querySelector('#nvGo').onclick = () => { bd.querySelector('#nvGo').disabled = true; st('내려받는 중…'); window.__simAppUpdSt = x => st(String(x).indexOf('prog:') === 0 ? '내려받는 중 ' + String(x).split(':')[1] + '%' : x === 'wait' ? '내려받았어요. 설치 화면이 열려요.' : '설치 화면을 여는 중…'); try { NA.installUpdate(); } catch (e) { st('업데이트를 시작하지 못했어요. ⋯ → 버전·업데이트에서 다시 해 주세요.'); } };
+      };
+      NA.checkUpdate();
+    } catch (e) {}
+  }, 5000);
 
   /* ── 권한 정보 ── */
   async function webPerms() {
@@ -218,7 +240,7 @@
     const sws = all.filter(x => typeof x.get === 'function' && typeof x.set === 'function'), ex = all.filter(x => typeof x.run === 'function');
     pop.innerHTML = sws.map((x, i) => '<button role="menuitemcheckbox" data-s="' + i + '" aria-checked="' + !!x.get() + '"><span>' + esc(x.icon || '•') + '</span><span style="flex:1">' + esc(x.label) + '</span><i class="simvm-sw' + (x.get() ? ' on' : '') + '"></i></button>').join('') +
       (sws.length ? '<div style="height:1px;background:var(--line,#333a4d);margin:4px 6px"></div>' : '') +
-      (LAUNCHER ? '<button role="menuitem" data-k="ver"><span>ⓘ</span><span>버전 정보</span></button><button role="menuitem" data-k="perm"><span>🔐</span><span>권한 정보</span></button>' : '') +
+      ((LAUNCHER || SOLO) ? '<button role="menuitem" data-k="ver"><span>ⓘ</span><span>' + (SOLO ? '버전·업데이트' : '버전 정보') + '</span></button><button role="menuitem" data-k="perm"><span>🔐</span><span>권한 정보</span></button>' : '') +
       ex.map((x, i) => '<button role="menuitem" data-x="' + i + '"><span>' + esc(x.icon || '•') + '</span><span>' + esc(x.label) + '</span></button>').join('');
     pop.addEventListener('click', e => {
       const sx = e.target.closest('button[data-s]');

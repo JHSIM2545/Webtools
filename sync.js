@@ -472,6 +472,59 @@
   const OWNER = 'simyou0928@gmail.com';   // 영업일보 조회 허용 계정(심정환)
   const GATED = BG;   // 도구 화면은 전부 로그인해야 쓴다
   const hasTok = () => { try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^sb-.*-auth-token$/.test(k) && localStorage.getItem(k)) return true; } } catch (e) {} return false; };
+
+  /* ───── 단독 앱(SoCool) 인트로: 이메일(아이디)+비밀번호 로그인 · 구글 로그인 · 회원가입 · 아이디 찾기 · 비밀번호 찾기 ───── */
+  function soloIntro(g) {
+    g.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#0f1117;color:#e8eaf0;overflow:auto;-webkit-overflow-scrolling:touch;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+    const css = '#siBox{max-width:360px;margin:0 auto;padding:36px 22px 40px;text-align:center}#siBox h1{margin:10px 0 2px;font-size:26px;letter-spacing:.3px}#siBox .sub{color:#8b92a8;font-size:13px;line-height:1.5;margin:0 0 18px}'
+      + '#siTabs{display:flex;gap:4px;margin:0 0 16px;background:#171a23;border-radius:12px;padding:4px}#siTabs button{flex:1;border:0;background:transparent;color:#8b92a8;font:inherit;font-size:13px;padding:9px 2px;border-radius:9px}#siTabs button.on{background:#2a3350;color:#fff;font-weight:600}'
+      + '#siBox input{width:100%;box-sizing:border-box;margin:0 0 10px;padding:13px 14px;border-radius:11px;border:1px solid #2a2f3d;background:#171a23;color:#fff;font:inherit;font-size:15px;outline:none}#siBox input:focus{border-color:#4cc9f0}'
+      + '#siBox .pri{width:100%;padding:13px;border:0;border-radius:11px;background:#4cc9f0;color:#031a2b;font:inherit;font-size:15px;font-weight:700;margin-top:2px}#siBox .gg{width:100%;padding:12px;border:1px solid #2a2f3d;border-radius:11px;background:#fff;color:#222;font:inherit;font-size:15px;font-weight:600;margin-top:10px}'
+      + '#siBox .lnk{display:flex;justify-content:center;gap:16px;margin-top:16px;font-size:13px;color:#8b92a8}#siBox .lnk a{color:#8b92a8;text-decoration:underline;cursor:pointer}#siMsg{min-height:20px;margin:10px 0 0;font-size:13px;line-height:1.5}#siMsg.err{color:#ff7b7b}#siMsg.ok{color:#7be0a0}#siBox .or{display:flex;align-items:center;gap:10px;color:#5d6580;font-size:12px;margin:16px 0 0}#siBox .or:before,#siBox .or:after{content:"";flex:1;height:1px;background:#242a3a}';
+    g.innerHTML = '<style>' + css + '</style><div id="siBox"><img src="assistant-icon-192.png" width="76" height="76" style="border-radius:20px" alt=""><h1>SoCool</h1><p class="sub" id="siSub"></p><div id="siTabs"></div><div id="siForm"></div><p id="siMsg"></p><div class="lnk" id="siLnk"></div></div>';
+    const $s = id => g.querySelector('#' + id), msg = (t, k) => { const m = $s('siMsg'); m.textContent = t || ''; m.className = k || ''; };
+    const SUB = { login: '이메일(아이디)과 비밀번호로 로그인하세요', join: '이메일로 간단히 가입하세요', id: '가입한 이메일(아이디)을 확인해 보세요', pw: '비밀번호를 다시 정하는 메일을 보내 드려요' };
+    const kor = e => { const m = String((e && e.message) || e || ''); return /invalid login/i.test(m) ? '이메일 또는 비밀번호가 맞지 않아요' : /already registered|already been registered/i.test(m) ? '이미 가입된 이메일이에요. 로그인하거나 비밀번호 찾기를 이용하세요' : /email not confirmed/i.test(m) ? '이메일 확인이 아직이에요. 받은 메일의 확인 링크를 눌러 주세요' : /password.*(at least|short)/i.test(m) ? '비밀번호는 6자 이상이어야 해요' : /rate limit|too many|seconds/i.test(m) ? '요청이 너무 잦아요. 잠시 뒤에 다시 해 주세요' : /invalid.*email|valid email/i.test(m) ? '이메일 형식이 맞지 않아요' : /network|fetch/i.test(m) ? '인터넷 연결을 확인해 주세요' : '문제가 생겼어요: ' + m.slice(0, 80); };
+    const okEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+    const F = (type, id, ph, ac) => '<input id="' + id + '" type="' + type + '" placeholder="' + ph + '" autocomplete="' + (ac || 'off') + '" autocapitalize="none" spellcheck="false">';
+    const submit = fn => async ev => { const b = ev.currentTarget; if (b.disabled) return; b.disabled = true; const t = b.textContent; b.textContent = '처리 중…'; try { await fn(); } catch (e) { msg(kor(e), 'err'); } b.disabled = false; b.textContent = t; };
+    const done = async c => { msg('로그인되었어요. 시작합니다…', 'ok'); try { const { data } = await c.auth.getSession(); if (data.session) nativePut(data.session); } catch (e) {} setTimeout(() => location.reload(), 300); };
+    const tabs = [['login', '로그인'], ['join', '회원가입'], ['id', '아이디 찾기'], ['pw', '비밀번호 찾기']];
+    function show(k) {
+      msg(''); $s('siSub').textContent = SUB[k];
+      $s('siTabs').innerHTML = tabs.map(t => '<button data-k="' + t[0] + '"' + (t[0] === k ? ' class="on"' : '') + '>' + t[1] + '</button>').join('');
+      $s('siTabs').querySelectorAll('button').forEach(b => b.onclick = () => show(b.dataset.k));
+      const f = $s('siForm'), lnk = $s('siLnk');
+      if (k === 'login') {
+        f.innerHTML = F('email', 'siE', '이메일 (아이디)', 'username') + F('password', 'siP', '비밀번호', 'current-password') + '<button class="pri" id="siGo">로그인</button><div class="or">또는</div><button class="gg" id="siGg">구글 계정으로 로그인</button>';
+        lnk.innerHTML = '<a data-k="join">회원가입</a><a data-k="id">아이디 찾기</a><a data-k="pw">비밀번호 찾기</a>';
+        $s('siGo').onclick = submit(async () => { const e = $s('siE').value.trim(), p = $s('siP').value; if (!okEmail(e)) return msg('이메일을 정확히 입력해 주세요', 'err'); if (!p) return msg('비밀번호를 입력해 주세요', 'err'); const c = await client(), r = await c.auth.signInWithPassword({ email: e, password: p }); if (r.error) throw r.error; await done(c); });
+        $s('siGg').onclick = () => { try { window.SimSession.openBrowser(new URL('app-login.html', location.href).href); msg('브라우저가 열려요. 구글 로그인을 마치면 이 앱으로 돌아와요.', 'ok'); } catch (e) { msg('브라우저를 열지 못했어요', 'err'); } };
+      } else if (k === 'join') {
+        f.innerHTML = F('text', 'siN', '이름 (선택)', 'name') + F('email', 'siE', '이메일 (아이디)', 'username') + F('password', 'siP', '비밀번호 (6자 이상)', 'new-password') + F('password', 'siP2', '비밀번호 확인', 'new-password') + '<button class="pri" id="siGo">가입하기</button>';
+        lnk.innerHTML = '<a data-k="login">이미 계정이 있어요 · 로그인</a>';
+        $s('siGo').onclick = submit(async () => {
+          const n = $s('siN').value.trim(), e = $s('siE').value.trim(), p = $s('siP').value, p2 = $s('siP2').value;
+          if (!okEmail(e)) return msg('이메일을 정확히 입력해 주세요', 'err'); if (p.length < 6) return msg('비밀번호는 6자 이상이어야 해요', 'err'); if (p !== p2) return msg('비밀번호 확인이 달라요', 'err');
+          const c = await client(), r = await c.auth.signUp({ email: e, password: p, options: { data: n ? { name: n, full_name: n } : {}, emailRedirectTo: new URL('index.html', location.href).href } });
+          if (r.error) throw r.error;
+          if (r.data && r.data.session) return done(c);
+          if (r.data && r.data.user && r.data.user.identities && r.data.user.identities.length === 0) return msg('이미 가입된 이메일이에요. 로그인하거나 비밀번호 찾기를 이용하세요', 'err');
+          msg('확인 메일을 보냈어요. 메일의 확인 링크를 누른 뒤 로그인해 주세요.', 'ok');
+        });
+      } else if (k === 'id') {
+        f.innerHTML = '<p class="sub" style="text-align:left;margin-bottom:12px">이 앱의 아이디는 <b>가입한 이메일 주소</b>예요. 구글로 로그인했다면 그 구글 이메일이 아이디예요.<br>기억나는 이메일을 넣으면, 가입된 주소일 때 메일이 도착해요(보안상 화면에는 가입 여부를 알려 주지 않아요).</p>' + F('email', 'siE', '기억나는 이메일', 'email') + '<button class="pri" id="siGo">확인 메일 받기</button>';
+        lnk.innerHTML = '<a data-k="login">로그인</a><a data-k="pw">비밀번호 찾기</a>';
+        $s('siGo').onclick = submit(async () => { const e = $s('siE').value.trim(); if (!okEmail(e)) return msg('이메일을 정확히 입력해 주세요', 'err'); const c = await client(); const r = await c.auth.resetPasswordForEmail(e, { redirectTo: new URL('reset.html', location.href).href }); if (r.error) throw r.error; msg('가입된 이메일이면 메일이 도착해요. 메일이 오지 않으면 다른 이메일로 다시 해 보세요.', 'ok'); });
+      } else {
+        f.innerHTML = F('email', 'siE', '가입한 이메일 (아이디)', 'email') + '<button class="pri" id="siGo">재설정 메일 보내기</button>';
+        lnk.innerHTML = '<a data-k="login">로그인</a><a data-k="id">아이디 찾기</a>';
+        $s('siGo').onclick = submit(async () => { const e = $s('siE').value.trim(); if (!okEmail(e)) return msg('이메일을 정확히 입력해 주세요', 'err'); const c = await client(); const r = await c.auth.resetPasswordForEmail(e, { redirectTo: new URL('reset.html', location.href).href }); if (r.error) throw r.error; msg('가입된 이메일이면 비밀번호 재설정 메일이 도착해요. 메일의 링크에서 새 비밀번호를 정한 뒤 이 앱에서 로그인하세요.', 'ok'); });
+      }
+      lnk.querySelectorAll('a').forEach(a => a.onclick = () => show(a.dataset.k));
+    }
+    show('login');
+  }
   function gate(on) {
     let g = document.getElementById('simGate');
     if (!on) { if (g) g.remove(); return; }
@@ -481,12 +534,7 @@
     g.innerHTML = '<div style="max-width:320px"><div style="font-size:42px">🔒</div><h2 style="margin:10px 0 6px;font-size:18px">로그인 후 사용할 수 있어요</h2><p style="margin:0 0 16px;color:var(--sub,#9aa);font-size:14px;line-height:1.5">SIM Tools 첫 화면에서 구글 계정으로 로그인하면 쓸 수 있어요.</p><a id="simGateGo" href="index.html" style="display:inline-block;padding:11px 20px;border-radius:10px;background:var(--accent,#4c8dff);color:#fff;text-decoration:none;font-weight:600">로그인하러 가기</a></div>';
     (document.body || document.documentElement).appendChild(g);
     /* 단독 앱(예: SoCool): 런처가 없으니 이 앱에서 바로 구글 로그인(기본 브라우저)을 시작한다. 마치면 이 앱으로 돌아온다 */
-    try { const dg = document.createElement('div'); dg.style.cssText = 'margin-top:14px;font-size:11px;opacity:.5'; dg.textContent = '진단 v386 · 로그인창구 ' + (window.SimSession && window.SimSession.openBrowser ? '있음' : '없음') + ' · 런처 ' + (window.SimLauncher ? '있음' : '없음'); g.firstChild.appendChild(dg); } catch (e) {}
-    if (window.SimSession && window.SimSession.openBrowser && !window.SimLauncher) {
-      const go = g.querySelector('#simGateGo'), p = g.querySelector('p');
-      if (p) p.textContent = '구글 계정으로 로그인하면 쓸 수 있어요. 버튼을 누르면 브라우저가 열리고, 로그인을 마치면 이 앱으로 돌아와요.';
-      if (go) { go.textContent = '구글 계정으로 로그인'; go.removeAttribute('href'); go.style.cursor = 'pointer'; go.onclick = e => { e.preventDefault(); try { window.SimSession.openBrowser(new URL('app-login.html', location.href).href); } catch (x) { go.textContent = '브라우저를 열지 못했어요'; } }; }
-    }
+    if (window.SimSession && window.SimSession.openBrowser && !window.SimLauncher) { soloIntro(g); return; }   // 단독 앱(SoCool): 자체 로그인 인트로 화면
     ['keydown', 'keyup', 'keypress'].forEach(e => document.addEventListener(e, ev => { if (document.getElementById('simGate')) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true));
   }
   window.simAuth = { user: () => cUser, email: () => (cUser && cUser.email) || '', isOwner: () => !!(cUser && String(cUser.email || '').toLowerCase() === OWNER) };

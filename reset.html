@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>비밀번호 재설정</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#0f1117;color:#e8eaf0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+  .box{width:100%;max-width:340px;text-align:center}
+  input{width:100%;box-sizing:border-box;margin:0 0 10px;padding:13px 14px;border-radius:11px;border:1px solid #2a2f3d;background:#171a23;color:#fff;font:inherit;font-size:15px;outline:none}
+  button{width:100%;padding:13px;border:0;border-radius:11px;background:#4cc9f0;color:#031a2b;font:inherit;font-size:15px;font-weight:700}
+  p{color:#8b92a8;font-size:14px;line-height:1.6}#m{min-height:20px;font-size:13px}.err{color:#ff7b7b}.ok{color:#7be0a0}
+</style>
+</head>
+<body>
+<div class="box">
+  <div style="font-size:42px">🔑</div>
+  <h2 style="margin:10px 0 4px;font-size:19px">새 비밀번호 정하기</h2>
+  <p id="s">메일의 링크로 들어오셨다면 아래에 새 비밀번호를 입력하세요.</p>
+  <div id="f" style="display:none">
+    <input id="p1" type="password" placeholder="새 비밀번호 (6자 이상)" autocomplete="new-password">
+    <input id="p2" type="password" placeholder="새 비밀번호 확인" autocomplete="new-password">
+    <button id="go">비밀번호 변경</button>
+  </div>
+  <p id="m"></p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id), m = (t, k) => { $('m').textContent = t; $('m').className = k || ''; };
+  try {
+    if (!window.supabase) throw new Error('모듈을 불러오지 못했어요 (인터넷 확인)');
+    const c = supabase.createClient('https://rgamgjdnhunzzwzsbnbs.supabase.co', 'sb_publishable_hnBcVEuMXFRdFRqJhOM0OQ_rp72JywU', { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: true } });
+    let ready = false;
+    const open = () => { if (ready) return; ready = true; $('s').textContent = '새 비밀번호를 입력하세요.'; $('f').style.display = 'block'; };
+    c.auth.onAuthStateChange((ev, s) => { if (ev === 'PASSWORD_RECOVERY' || (ev === 'SIGNED_IN' && s)) open(); });
+    setTimeout(async () => { const { data } = await c.auth.getSession(); if (data.session) open(); else if (!ready) { $('s').textContent = '재설정 링크가 만료됐거나 올바르지 않아요. 앱에서 비밀번호 찾기를 다시 해 주세요.'; } }, 1200);
+    $('go').onclick = async () => {
+      const a = $('p1').value, b = $('p2').value;
+      if (a.length < 6) return m('비밀번호는 6자 이상이어야 해요', 'err'); if (a !== b) return m('비밀번호 확인이 달라요', 'err');
+      $('go').disabled = true; const r = await c.auth.updateUser({ password: a });
+      if (r.error) { $('go').disabled = false; return m('변경하지 못했어요: ' + r.error.message, 'err'); }
+      $('f').style.display = 'none'; $('s').textContent = '비밀번호를 바꿨어요. 이제 앱으로 돌아가 새 비밀번호로 로그인하세요.'; m('완료', 'ok'); try { await c.auth.signOut(); } catch (e) {}
+    };
+  } catch (e) { m(e.message || String(e), 'err'); }
+})();
+</script>
+</body>
+</html>

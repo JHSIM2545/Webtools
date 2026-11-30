@@ -978,7 +978,7 @@ function addMsg(kind, html, btns, tok) {
     const w = document.createElement('div'); w.className = 'btns';
     btns.forEach(b => {
       if (b.href) { const a = document.createElement('a'); a.className = 'btn' + (b.primary ? ' primary' : ''); a.href = b.href; setBtnLabel(a, b.label); if (b.fn) a.onclick = () => b.fn(); w.appendChild(a); }
-      else { const x = document.createElement('button'); if (b.primary) x.className = 'primary'; setBtnLabel(x, b.label); x.onclick = () => { unlockAudio(); if (tok && (!pending || pending.tok !== tok)) { toast('이미 지난 요청이에요'); return; } b.fn(); }; w.appendChild(x); }
+      else { const x = document.createElement('button'); if (b.primary) x.className = 'primary'; setBtnLabel(x, b.label); x.onclick = () => { unlockAudio(); if (tok && (!pending || pending.tok !== tok)) { toast('이미 지난 요청이에요'); return; } d.className = 'msg bot'; d.textContent = '✓ ' + String(b.label || '').replace(/^\s*[^\w가-힣]+\s*/, '') + ' 선택하셨어요'; d.style.opacity = '.75'; try { b.fn(); } catch (e) { console.error(e); } }; w.appendChild(x); }
     });
     d.appendChild(w);
   }

@@ -481,6 +481,7 @@
     g.innerHTML = '<div style="max-width:320px"><div style="font-size:42px">🔒</div><h2 style="margin:10px 0 6px;font-size:18px">로그인 후 사용할 수 있어요</h2><p style="margin:0 0 16px;color:var(--sub,#9aa);font-size:14px;line-height:1.5">SIM Tools 첫 화면에서 구글 계정으로 로그인하면 쓸 수 있어요.</p><a id="simGateGo" href="index.html" style="display:inline-block;padding:11px 20px;border-radius:10px;background:var(--accent,#4c8dff);color:#fff;text-decoration:none;font-weight:600">로그인하러 가기</a></div>';
     (document.body || document.documentElement).appendChild(g);
     /* 단독 앱(예: SoCool): 런처가 없으니 이 앱에서 바로 구글 로그인(기본 브라우저)을 시작한다. 마치면 이 앱으로 돌아온다 */
+    try { const dg = document.createElement('div'); dg.style.cssText = 'margin-top:14px;font-size:11px;opacity:.5'; dg.textContent = '진단 v386 · 로그인창구 ' + (window.SimSession && window.SimSession.openBrowser ? '있음' : '없음') + ' · 런처 ' + (window.SimLauncher ? '있음' : '없음'); g.firstChild.appendChild(dg); } catch (e) {}
     if (window.SimSession && window.SimSession.openBrowser && !window.SimLauncher) {
       const go = g.querySelector('#simGateGo'), p = g.querySelector('p');
       if (p) p.textContent = '구글 계정으로 로그인하면 쓸 수 있어요. 버튼을 누르면 브라우저가 열리고, 로그인을 마치면 이 앱으로 돌아와요.';

@@ -689,9 +689,11 @@ function startRing(silent) {
   stopRing();
   if (silent) return;
   try { navigator.vibrate && navigator.vibrate([400, 200, 400]); } catch (e) {}
-  if (!(document.hidden && window.SimBrief && window.SimBrief.setAlarms)) BriefSnd.loop(); ringT = setInterval(() => { try { navigator.vibrate && navigator.vibrate([400, 200, 400]); } catch (e) {} }, 3000);
+  const sysSnd = !ls.get('SIMAS_ASND', '') || ls.get('SIMAS_ASND', '') === 'sys';
+  if (window.SimBrief && SimBrief.toneOn && sysSnd) { if (!document.hidden) { try { SimBrief.toneOn(); } catch (e) {} } }   // 앱 안에서도 폰과 같은 시스템 알람음
+  else if (!(document.hidden && window.SimBrief && window.SimBrief.setAlarms)) BriefSnd.loop(); ringT = setInterval(() => { try { navigator.vibrate && navigator.vibrate([400, 200, 400]); } catch (e) {} }, 3000);
 }
-function stopRing() { clearInterval(ringT); ringT = null; BriefSnd.stop(); try { navigator.vibrate && navigator.vibrate(0); } catch (e) {} }
+function stopRing() { clearInterval(ringT); ringT = null; BriefSnd.stop(); try { window.SimBrief && SimBrief.toneOff && SimBrief.toneOff(); } catch (e) {} try { navigator.vibrate && navigator.vibrate(0); } catch (e) {} }
 async function notifyOS(title, body, tag) {
   try { if (!ringing) BriefSnd.play(); } catch (e) {}
   try {
@@ -734,7 +736,7 @@ async function fireAlarm(a) {
   await put('alarms', a); renderAll();
   const missed = late > 90e3;
   if (window.SimBrief && SimBrief.alarmAcked) { try { if (SimBrief.alarmAcked(at.getTime())) return; } catch (e) {} }   // 앱이 꺼져 있을 때 폰이 이미 알람 화면을 보여 줬으면 ‘놓친 알람’으로 또 띄우지 않는다
-  showRing('⏰ ' + (a.label || '알람'), (missed ? '놓친 알람 · 예정 ' : '') + fmtDT(at), late > 3600e3, a.label || '알람', at.getTime());
+  showRing('⏰ ' + (a.label || '알람'), (missed ? '놓친 알람 · 예정 ' : '') + fmtDT(at), late > 90e3, a.label || '알람', at.getTime());
 }
 /* 일정 등록 = SIM Calendar 에 직접 저장 (simcalendar DB). 알림(10분 전)용으로 음성비서 쪽에는 숨김 사본(hide)만 둔다 */
 async function calOpenW() {
@@ -4612,6 +4614,7 @@ function setAlarm() {
     smSw('a_vib', '진동', '알람이 울릴 때 함께 진동해요', ls.get('SIMAS_AVIB', '1') === '1') +
     smSel('a_snz', '다시 알림 간격', [[3, '3분'], [5, '5분'], [10, '10분'], [15, '15분']], ls.get('SIMAS_SNOOZE', '5')) +
     smSel('a_rem', '새 일정 기본 알림', [[0, '정시'], [5, '5분 전'], [10, '10분 전'], [30, '30분 전'], [60, '1시간 전']], ls.get('SIMAS_REMIND', '10'));
+  if (NB && window.SimBrief.ringInfo) html += '<div class="sm-r"><div class="tx"><b>마지막 알람 진단</b><small>화면이 안 뜰 때 원인을 보여 줘요</small></div><button id="a_diag">보기</button></div>';
   if (NB) html += '<div class="sm-r"><div class="tx"><b>알람 테스트</b><small>앱이 꺼져 있을 때와 같은 방식으로 울려요</small></div><button id="a_test">울려 보기</button></div>';
   else html += smSw('a_wake', '알람 대기 중 화면 켜짐 유지', '켜 두면 알람이 안정적으로 울려요 (배터리 소모 증가)', ls.get('SIMAS_WAKE', '0') === '1');
   const bd = smOpen('⏰ 알람설정', html);
@@ -4621,6 +4624,7 @@ function setAlarm() {
   smBind(bd, 'a_snz', e => ls.set('SIMAS_SNOOZE', e.value));
   smBind(bd, 'a_rem', e => ls.set('SIMAS_REMIND', e.value));
   smBind(bd, 'a_wake', e => { ls.set('SIMAS_WAKE', e.checked ? '1' : '0'); if (e.checked) { unlockAudio(); wakeOn(); } });
+  const dg = bd.querySelector('#a_diag'); if (dg) dg.onclick = () => { try { bot('마지막 알람 기록: ' + SimBrief.ringInfo()); } catch (x) {} };
   const t = bd.querySelector('#a_test'); if (t) t.onclick = () => { nativeSync(); try { SimBrief.testAlarm(); } catch (x) {} };
 }
 

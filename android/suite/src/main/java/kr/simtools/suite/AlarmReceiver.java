@@ -46,7 +46,8 @@ public final class AlarmReceiver extends BroadcastReceiver {
                 try {
                     if (ACTION.equals(act)) {
                         if (quiet) { if (at == 0 || System.currentTimeMillis() - at < 60 * 60000L) agenda(ctx, title == null ? "일정" : title, sub == null ? "" : sub, at); }   // 아침 일정 요약 같은 조용한 알림(반복음 없음)
-                        else if (!fg && (at == 0 || System.currentTimeMillis() - at < 10 * 60000L)) ring(ctx, title == null ? "알람" : title, sub == null ? "" : sub, at);
+                        else if (fg) diag(ctx, "앱 화면이 켜져 있어 폰 알람 생략(앱 안에서 울림)");
+                        else if (at == 0 || System.currentTimeMillis() - at < 10 * 60000L) ring(ctx, title == null ? "알람" : title, sub == null ? "" : sub, at);
                     }
                     scheduleAll(ctx);      // 지난 것은 빼고 남은 것을 다시 맞춘다 (재부팅·앱 업데이트 후에도 이 경로)
                 } catch (Throwable ignore) {
@@ -151,14 +152,18 @@ public final class AlarmReceiver extends BroadcastReceiver {
         } finally { try { if (r != null) r.stop(); } catch (Throwable ignore) {} }
     }
     /** 웹 화면의 끄기·다시 알림: 울림·알림을 멈추고, 이 알람은 처리됐다고 표시한다 */
+    static void toneOn(final Context c) { stop = false; new Thread(new Runnable() { @Override public void run() { sysTone(c, false, 120000L); } }).start(); }
+    static void toneOff() { stop = true; }
     static void dismiss(Context c, long at) {
         stop = true;
         try { ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(NID); } catch (Exception ignore) {}
         if (at > 0) ack(c, at);
     }
 
+    static void diag(Context c, String m) { try { prefs(c).edit().putString("diag", new java.text.SimpleDateFormat("M/d HH:mm:ss", java.util.Locale.KOREA).format(new java.util.Date()) + " " + m).apply(); } catch (Throwable ignore) {} }
     static void ring(Context c, String title, String sub, long at) {
         channel(c);
+        diag(c, "울림 시작 · 전체화면알림허용=" + fsOk(c) + " · 알림허용=" + (Build.VERSION.SDK_INT < 24 || ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).areNotificationsEnabled()));
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         Intent open = new Intent(c, MainActivity.class).setData(Uri.parse("simtools://tool/assistant")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent tap = PendingIntent.getActivity(c, 8101, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -172,7 +177,7 @@ public final class AlarmReceiver extends BroadcastReceiver {
         PendingIntent full = PendingIntent.getActivity(c, 8104, ringUi, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         nb.setFullScreenIntent(full, true);   // 화면이 꺼졌거나 잠겼을 때, 앱이 꺼져 있어도 알람 화면을 전체 화면으로 띄운다
         try { nm.notify(NID, nb.build()); } catch (Exception ignore) {}
-        try { c.startActivity(ringUi); } catch (Throwable ignore) { /* 백그라운드 실행이 막히면 위의 전체 화면 알림이 대신한다 */ }
+        try { c.startActivity(ringUi); diag(c, "울림 · 알람 화면 실행 요청함"); } catch (Throwable e) { diag(c, "울림 · 알람 화면 실행 막힘(" + e.getClass().getSimpleName() + ") → 전체화면 알림에 의존"); }
         stop = false;
         String sid = cfg(c).optString("sound", ""); if (cfg(c).optInt("v", 1) < 2) sid = "sys";   // 이전 버전 설정(알림음·심툴즈 음성)이 남아 있어도 알람은 시스템 알람음
         Vibrator v = (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);

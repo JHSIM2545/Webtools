@@ -2477,6 +2477,24 @@ async function kkSalesScan() {
   } catch (e) {} finally { KSI.busy = false; }
 }
 setInterval(kkSalesScan, 9000); setTimeout(kkSalesScan, 3500); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(kkSalesScan, 900); });
+
+/* "북서울 스탭방에서 일보적용 정보 찾아줘" — 지정한 방에 저장된 메시지에서 일보 항목을 찾아 바로 반영 여부를 묻는다 */
+const ksiIntent = t => /일보/.test(t) && /(방|톡)/.test(t) && /(찾|적용|반영|등록|확인|뽑|있)/.test(t) && !/(조회|얼마|몇\s?건|현황|실적|목표|전망)/.test(t);
+async function kkSalesFind(text) {
+  if (!ksiOwner()) return bot('영업일보 반영은 심정환 계정으로 로그인했을 때만 쓸 수 있어요.');
+  const bad = kkProblem(); if (bad) return bot(bad);
+  let q = ''; const m = text.match(/^(.*?)\s*(?:에서|안에서|의)\s*(?:영업\s*)?일보/); if (m) q = m[1].replace(/^(카카오톡|카톡|단톡방?|톡)\s*/, '').trim();
+  const rooms = kkRooms().filter(r => r.on && !r.mail);
+  let f = q ? kkFind(q) : []; if (q && !f.length) f = rooms.filter(r => kkNorm(r.name).includes(kkNorm(q).replace(/방$/, '')));
+  if (!q) return bot('어느 카톡방에서 찾을까요? 예: "북서울 스탭방에서 일보 반영할 정보 찾아줘"', { btns: rooms.slice(0, 6).map(r => ({ label: r.name, fn: () => kkSalesFind(r.name + '에서 일보 적용 정보 찾아줘') })) });
+  if (!f.length) return bot('"' + q + '" 이름의 켜 둔 카톡방을 찾지 못했어요. 카톡 탭에서 그 방의 저장을 켜 주세요.', { btns: rooms.slice(0, 6).map(r => ({ label: r.name, fn: () => kkSalesFind(r.name + '에서 일보 적용 정보 찾아줘') })) });
+  if (f.length > 1) return bot('비슷한 방이 여러 곳이에요. 어느 방인가요?', { btns: f.slice(0, 6).map(r => ({ label: r.name, fn: () => kkSalesFind(r.name + '에서 일보 적용 정보 찾아줘') })) });
+  const r = f[0], all = kkMsgs(r.id).filter(x => !x.me), cand = all.filter(x => ksiLike(x.t)).slice(-6);
+  if (!cand.length) return bot('"' + r.name + '" 방에 저장된 최근 메시지 ' + all.length + '개에서 수주·해약·인상·인하 보고를 찾지 못했어요. (대화 저장을 켠 뒤 받은 메시지만 볼 수 있어요)');
+  sys('"' + r.name + '" 방의 보고 ' + cand.length + '건을 확인하는 중…');
+  let hit = 0; for (const c of cand) { if (await kkSalesAsk(r.name, String(c.t))) hit++; }
+  if (!hit) bot('보고처럼 보이는 메시지가 있었지만 일보에 넣을 항목(계약처·금액 등)은 뽑히지 않았어요.');
+}
 function kkSalesCmd(t) {
   if (!/(카톡|메시지).{0,10}(영업일보|일보).{0,6}(반영|감지|등록)/.test(t) || !/(꺼|끄|끔|켜|켬|해제|그만|중지|시작|활성)/.test(t)) return null;
   if (!ksiOwner()) return '영업일보 반영은 심정환 계정으로 로그인했을 때만 쓸 수 있어요.';
@@ -3572,6 +3590,7 @@ async function handleText(raw, viaAI) {
   if (!viaAI && window.simAuth && window.simAuth.isOwner()) { const ai = await salesAI(text); if (ai && ai.none) { /* AI: 일보 질문 아님 → 아래 일반 처리 */ } else { const si = ai || salesIntent(text); if (si) return salesAsk(si); } }   // 영업일보 조회   // 기억 저장·조회·삭제 (기기 안에서만 처리)
   if (!viaAI && looksLikeMessage(text) && await importMessage(text)) return;   // 문자 붙여넣기 → 일정 자동 등록
   if (!viaAI && webChat(text)) return;
+  if (!viaAI && ksiIntent(text)) return kkSalesFind(text);
   if (!viaAI) { const ac = agendaCmd(text) || impCmd(text) || kkSchedCmd(text) || kkSalesCmd(text); if (ac) return bot(ac); }
   if (!viaAI && vaultCmd(text)) return;
   if (!viaAI && (gateCmd(text) || buyCmd(text))) return;

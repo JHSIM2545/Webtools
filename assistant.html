@@ -2007,6 +2007,8 @@ const liveSend = o => { try { if (LIVE.ws && LIVE.ws.readyState === 1) LIVE.ws.s
 const L_DT = (d, t) => { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(d || '').trim()), h = /^(\d{1,2}):(\d{2})/.exec(String(t || '').trim()); if (!m) return null; return new Date(+m[1], +m[2] - 1, +m[3], h ? +h[1] : 0, h ? +h[2] : 0); };
 function liveCard(html, btns) { addMsg('bot', html, btns); }
 /* 후보가 여럿일 때: 화면에서 눌러도 되고 "2번"이라고 말해도 된다. 누르면 "N번"이라고 말한 것과 같이 이어서 처리한다 */
+function chooseText(t) { try { if (LIVE.on) liveSend({ clientContent: { turns: [{ role: 'user', parts: [{ text: t }] }], turnComplete: true } }); else handleText(t); } catch (e) {} }
+function kkRoomChoices(f) { liveCard('<b>비슷한 방 ' + f.length + '곳</b>' + f.slice(0, 6).map((r, i) => '<div style="margin-top:4px"><b>' + (i + 1) + '.</b> ' + esc(r.name) + '</div>').join(''), f.slice(0, 6).map((r, i) => ({ label: (i + 1) + '. ' + String(r.name).slice(0, 14), fn: () => chooseText(r.name + ' 방') }))); }
 function choose(n, label) {
   const t = n + '번' + (label ? ' (' + label + ')' : '');
   try { if (LIVE.on) liveSend({ clientContent: { turns: [{ role: 'user', parts: [{ text: t }] }], turnComplete: true } }); else handleText(t); } catch (e) {}
@@ -2282,7 +2284,8 @@ const LTOOLS = {
     const bad = kkProblem(); if (bad) return { ok: false, error: bad };
     const q = String(a.room || '').trim();
     if (!q) { const on = kkRooms().filter(r => r.on); return { ok: true, rooms: on.map(r => ({ room: r.name, new_messages: r.unread })), note: '새 메시지가 있는 방과 개수를 알려 주고 어느 방을 요약할지 묻는다' }; }
-    const f = kkFind(q); if (f.length !== 1) return { ok: false, error: f.length ? '비슷한 방이 여러 곳이에요. 어느 방인지 확인하세요' : '그 이름의 켜 둔 방이 없어요', rooms: (f.length ? f : kkRooms().filter(r => r.on)).map(r => r.name) };
+    const f = kkFind(q); if (f.length > 1) kkRoomChoices(f);
+    if (f.length !== 1) return { ok: false, error: f.length ? '비슷한 방이 여러 곳이에요. 어느 방인지 확인하세요' : '그 이름의 켜 둔 방이 없어요', rooms: (f.length ? f : kkRooms().filter(r => r.on)).map(r => r.name) };
     const all = kkMsgs(f[0].id), fresh = all.filter(m => m.new), use = (fresh.length ? fresh : all).slice(-50);
     if (!use.length) return { ok: true, room: f[0].name, messages: [], note: '모인 메시지가 없다고 알려 준다' };
     kkQuiet = Date.now() + 90000;
@@ -2294,6 +2297,7 @@ const LTOOLS = {
     const bad = kkProblem(); if (bad) return { ok: false, error: bad };
     const text = String(a.message || '').trim(), f = kkFind(String(a.room || ''));
     if (!text) return { ok: false, error: '보낼 내용이 필요해요' };
+    if (f.length > 1) kkRoomChoices(f);
     if (f.length !== 1) return { ok: false, error: f.length ? '비슷한 방이 여러 곳이에요. 어느 방인지 확인하세요' : '그 이름의 켜 둔 방이 없어요', rooms: (f.length ? f : kkRooms().filter(r => r.on)).map(r => r.name) };
     const d = KK.draft = { room: f[0], text, heard: '', asked: false };
     liveCard('<b>💬 ' + esc(d.room.name) + ' 방에 보낼 내용</b><span class="sub">' + esc(text) + '</span>');
@@ -2433,14 +2437,14 @@ const SIN_URL = 'https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant
 const KSI = { busy: false, wm: 'SIMAS_KSWM', seen: 'SIMAS_KSSEEN', cnt: 'SIMAS_KSCNT', on: 'SIMAS_KSON' };
 const ksiOwner = () => !!(window.simAuth && window.simAuth.isOwner && window.simAuth.isOwner());
 const ksiOn = () => ls.get(KSI.on, '1') !== '0';
-const ksiLike = t => { t = String(t || ''); return t.length >= 12 && /(해약|해지|수주|신규\s*계약|계약\s*체결|계약\s*완료|인상|인하|중지)/.test(t) && (/N\d{6,}/i.test(t) || /\d[\d,]*\s*(만\s?원|천\s?원|원)|월정료|월\s?\d{1,3}(,\d{3})*/.test(t)); };
-const SIN_K = { order: '수주', cancel: '해약', up: '인상', down: '인하' };
+const ksiLike = t => { t = String(t || ''); return t.length >= 12 && /(해약|해지|수주|신규\s*계약|계약\s*체결|계약\s*완료|인상|인하|중지|재개시)/.test(t) && (/N\d{6,}/i.test(t) || /\d[\d,]*\s*(만\s?원|천\s?원|원)|월정료|월\s?\d{1,3}(,\d{3})*/.test(t)); };
+const SIN_K = { order: '수주', cancel: '해약', up: '인상', down: '인하', restart: '재개시' };
 async function sinCall(body) {
   const r = await tmo(fetch(SIN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ phone: gKey() }, body)) }), 30000);
   const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || r.status); return j;
 }
 function sinLine(r) {
-  const amt = r.kind === 'up' || r.kind === 'down' ? (r.diff_amount != null ? (r.diff_amount > 0 ? '+' : '') + wonTxt(r.diff_amount) : '') : (r.monthly_fee != null ? '월 ' + wonTxt(r.monthly_fee) : '');
+  const amt = r.kind === 'restart' ? (r.monthly_fee != null ? '월 ' + wonTxt(r.monthly_fee) : '') : r.kind === 'up' || r.kind === 'down' ? (r.diff_amount != null ? (r.diff_amount > 0 ? '+' : '') + wonTxt(r.diff_amount) : '') : (r.monthly_fee != null ? '월 ' + wonTxt(r.monthly_fee) : '');
   const bits = [r.contract_no, r.rep_name && '담당 ' + r.rep_name, amt, r.date && fmtDate(new Date(r.date + 'T00:00:00')), r.product, r.cancel_type, r.reason, r.cancel_reason && r.cancel_reason.slice(0, 40)].filter(Boolean);
   return '<div style="margin-top:7px"><b>' + SIN_K[r.kind] + ' · ' + esc(r.customer_name) + '</b>' + (r.dup ? ' <span class="pill">⚠ 이미 반영됨</span>' : '') + '<span class="sub" style="display:block">' + esc(bits.join(' · ')) + '</span></div>';
 }
@@ -2503,6 +2507,52 @@ async function kkSalesFind(text) {
   let hit = 0; for (const c of cand) { if (await kkSalesAsk(r.name, String(c.t))) hit++; }
   if (!hit) bot('보고처럼 보이는 메시지가 있었지만 일보에 넣을 항목(계약처·금액 등)은 뽑히지 않았어요.');
 }
+
+/* ───── 앱을 열면: 새로 온 카톡을 읽어 요약 · 영업일보 반영 확인(심정환) · 생일 축하 제안 · 할인 정보. 한 번 알린 것은 다시 알리지 않는다 ───── */
+const KD = { wm: 'SIMAS_KDW', seen: 'SIMAS_KDSEEN', bd: 'SIMAS_KDBD', ds: 'SIMAS_KDDS', busy: false, last: 0 };
+async function kkDigest() {
+  const B = kkB(); if (KD.busy || !B || !gKey() || !aiUsable() || !(B.allowed && B.allowed())) return;
+  if (Date.now() - KD.last < 20 * 60000) return; KD.busy = true; KD.last = Date.now();
+  try {
+    const now = Date.now(); let wm = +ls.get(KD.wm, '0') || 0; if (!wm) wm = now - 12 * 36e5;   // 처음엔 최근 12시간만
+    let seen = []; try { seen = JSON.parse(ls.get(KD.seen, '[]')) || []; } catch (e) {}
+    const rooms = kkRooms().filter(r => r.on && !r.mail && +r.last > wm), list = []; let maxAt = wm;
+    for (const r of rooms) for (const m of kkMsgs(r.id)) {
+      const at = +m.at || 0; if (at <= wm || m.me) continue; maxAt = Math.max(maxAt, at);
+      const key = r.id + '|' + at + '|' + ksHash(m.t); if (seen.includes(key)) continue; list.push({ r, m, key, at });
+    }
+    ls.set(KD.wm, String(Math.max(maxAt, wm)));   // 이 시각 이전 메시지는 다시 다루지 않는다
+    if (!list.length) return;
+    list.sort((a, b) => a.at - b.at); const use = list.slice(-60);
+    use.forEach(x => seen.push(x.key)); ls.set(KD.seen, JSON.stringify(seen.slice(-400)));
+    let j = null;
+    try { const r = await tmo(fetch('https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-kkdigest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: gKey(), messages: use.map(x => ({ room: x.r.name, from: x.m.s, text: x.m.t, at: x.at })) }) }), 30000); j = await r.json().catch(() => null); if (!r.ok || !j || !j.ok) j = null; } catch (e) { j = null; }
+    const roomN = new Set(use.map(x => x.r.id)).size;
+    let ds = []; try { ds = JSON.parse(ls.get(KD.ds, '[]')) || []; } catch (e) {}
+    const disc = ((j && j.discounts) || []).filter(x => { const k = String(ksHash(x.what)); if (ds.includes(k)) return false; ds.push(k); return true; });
+    ls.set(KD.ds, JSON.stringify(ds.slice(-60)));
+    const head = '💬 새 카톡 ' + use.length + '건(' + roomN + '개 방)';
+    const sum = j && j.summary ? j.summary : (j ? '' : '새 카톡이 ' + use.length + '건 있어요. (요약은 지금 만들지 못했어요)');
+    if (sum || disc.length) bot(head + ' — ' + sum + (disc.length ? ' 주요 할인 정보도 있네요: ' + disc.map(x => x.what).join(' / ') : ''), { html: '<b>' + esc(head) + '</b>' + (sum ? '<span class="sub" style="display:block;margin-top:4px">' + esc(sum) + '</span>' : '') + (disc.length ? '<span class="sub" style="display:block;margin-top:6px">🏷 주요 할인 정보도 있네요</span>' + disc.map(x => '<span class="sub" style="display:block">• ' + esc(x.what) + (x.room ? ' <small>(' + esc(x.room) + ')</small>' : '') + '</span>').join('') : ''), quiet: false });
+    /* 생일 */
+    let bd = {}; try { bd = JSON.parse(ls.get(KD.bd, '{}')) || {}; } catch (e) {} const td = todayStr(); if (!bd[td]) bd = { [td]: [] };
+    for (const b of ((j && j.birthdays) || [])) {
+      const nm = String(b.name).replace(/(님|씨)$/, ''); if (!nm || bd[td].includes(nm)) continue; bd[td].push(nm); ls.set(KD.bd, JSON.stringify(bd));
+      const room = (use.find(x => x.r.name === b.room) || use.find(x => x.m.t.includes(nm)) || use[0]).r;
+      const txt = nm + '님, 생일 진심으로 축하드립니다! 🎂 행복하고 즐거운 하루 보내세요.';
+      bot('오늘 ' + nm + '님이 생일인가 봅니다. 축하 메시지를 보낼까요?', { html: '<b>🎂 오늘 ' + esc(nm) + '님이 생일인가 봅니다</b><span class="sub" style="display:block">축하 메시지를 보낼까요? (' + esc(room.name) + ' 방)</span><span class="sub" style="display:block;margin-top:4px">' + esc(txt) + '</span>', btns: [
+        { label: '🎂 축하 메시지 보내기', primary: true, fn: () => kkConfirm(room, txt) }, { label: '나중에', fn: () => toast('알겠어요') }] });
+    }
+    /* 영업일보 반영(심정환 전용): 수주·해약·재개시·인상·인하 보고 */
+    if (ksiOwner() && ksiOn()) {
+      let ss = []; try { ss = JSON.parse(ls.get(KSI.seen, '[]')) || []; } catch (e) {}
+      const cands = use.filter(x => ksiLike(x.m.t) && !ss.includes(x.key)).slice(-3);
+      cands.forEach(x => ss.push(x.key)); ls.set(KSI.seen, JSON.stringify(ss.slice(-300)));
+      for (const x of cands) await kkSalesAsk(x.r.name || '카톡', String(x.m.t));
+    }
+  } catch (e) {} finally { KD.busy = false; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => { try { kkDigest(); } catch (e) {} }, 1500); });
 function kkSalesCmd(t) {
   if (!/(카톡|메시지).{0,10}(영업일보|일보).{0,6}(반영|감지|등록)/.test(t) || !/(꺼|끄|끔|켜|켬|해제|그만|중지|시작|활성)/.test(t)) return null;
   if (!ksiOwner()) return '영업일보 반영은 심정환 계정으로 로그인했을 때만 쓸 수 있어요.';
@@ -4850,7 +4900,7 @@ uiApply();
   if (!SR) sys('이 브라우저는 음성 인식을 지원하지 않아요. 키보드의 🎤(받아쓰기)를 쓰거나 Chrome·Safari에서 열어 주세요.');
   else if (ios && standalone) sys('iPhone 홈 화면 앱에서는 음성 인식이 막힐 수 있어요. 안 되면 키보드의 🎤(받아쓰기)를 쓰거나 Safari에서 열어 주세요.');
   if (memOnly) sys('이 브라우저는 저장소를 쓸 수 없어 임시로만 동작해요. 닫으면 사라져요.');
-  try { pmWelcome().catch(() => {}); } catch (e) {} setTimeout(fsNag, 7000); setTimeout(() => { try { onbStart(); } catch (e) {} }, 2000);
+  try { pmWelcome().catch(() => {}); } catch (e) {} setTimeout(fsNag, 7000); setTimeout(() => { try { kkDigest(); } catch (e) {} }, 9000); setTimeout(() => { try { onbStart(); } catch (e) {} }, 2000);
 })();
 })();
 </script>

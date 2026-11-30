@@ -324,6 +324,7 @@ public final class BriefReceiver extends BroadcastReceiver {
         if (id == null || id.isEmpty()) id = voiceFile(c).exists() ? "voice" : "tts";
         int usage = preview ? AudioAttributes.USAGE_MEDIA : AudioAttributes.USAGE_ALARM;
         String err;
+        if ("sys".equals(id)) { AlarmReceiver.sysTone(c, true, 0); return; }
         if ("tts".equals(id)) { sayName(c, usage); return; }
         if ("voice".equals(id) && voiceFile(c).exists() && voiceFile(c).length() > 1000) err = playMp(c, voiceFile(c), 0, usage);
         else {

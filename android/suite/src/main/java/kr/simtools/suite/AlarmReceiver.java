@@ -130,6 +130,33 @@ public final class AlarmReceiver extends BroadcastReceiver {
         return true;
     }
 
+
+    /** 기기의 시스템 알람음(없으면 벨소리·알림음 순)을 알람 볼륨으로 울린다. preview 면 3초만, 아니면 maxMs 또는 stop 까지 */
+    static void sysTone(Context c, boolean preview, long maxMs) {
+        android.media.Ringtone r = null;
+        try {
+            Uri u = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM);
+            if (u == null) u = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE);
+            if (u == null) u = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION);
+            r = android.media.RingtoneManager.getRingtone(c, u); if (r == null) return;
+            r.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            if (Build.VERSION.SDK_INT >= 28) r.setLooping(true);
+            long end = System.currentTimeMillis() + (preview ? 3000L : maxMs);
+            r.play();
+            while ((preview || !stop) && System.currentTimeMillis() < end) {
+                try { Thread.sleep(150); } catch (InterruptedException e) { break; }
+                if (Build.VERSION.SDK_INT < 28 && !r.isPlaying()) r.play();
+            }
+        } catch (Throwable ignore) {
+        } finally { try { if (r != null) r.stop(); } catch (Throwable ignore) {} }
+    }
+    /** 웹 화면의 끄기·다시 알림: 울림·알림을 멈추고, 이 알람은 처리됐다고 표시한다 */
+    static void dismiss(Context c, long at) {
+        stop = true;
+        try { ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(NID); } catch (Exception ignore) {}
+        if (at > 0) ack(c, at);
+    }
+
     static void ring(Context c, String title, String sub, long at) {
         channel(c);
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -150,6 +177,10 @@ public final class AlarmReceiver extends BroadcastReceiver {
         String sid = cfg(c).optString("sound", "");
         Vibrator v = (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
         int times = Math.max(1, Math.min(20, cfg(c).optInt("repeat", 6))); boolean vib = cfg(c).optBoolean("vib", true);
+        if (sid.isEmpty() || "sys".equals(sid)) {   // 기본: 알림톡 같은 알림음이 아니라 기기의 시스템 알람음
+            if (v != null && vib) { try { if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createWaveform(new long[]{0, 500, 300, 500, 300, 500}, -1)); else v.vibrate(new long[]{0, 500, 300, 500, 300, 500}, -1); } catch (Exception ignore) {} }
+            sysTone(c, false, Math.min(120000L, times * 8000L)); return;
+        }
         for (int k = 0; k < times && !stop; k++) {       // 알림음을 설정한 횟수만큼 반복(끄기·알림 지우기로 멈춤)
             try { if (v != null && vib) { if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createWaveform(new long[]{0, 400, 200, 400}, -1)); else v.vibrate(new long[]{0, 400, 200, 400}, -1); } } catch (Exception ignore) {}
             BriefReceiver.play(c, sid, false);

@@ -65,6 +65,7 @@ final class BriefExtra {
         @JavascriptInterface public void gateLimit(int won) { Gate.setLimit(a, won); }
         @JavascriptInterface public void gateDaily(int n) { Gate.setDaily(a, n); }
         /** 알람 화면을 이미 네이티브가 보여 줬는지 / 전체 화면 알림 권한 / 그 설정 화면 */
+        @JavascriptInterface public void alarmDismiss(double at) { AlarmReceiver.dismiss(a, (long) at); }
         @JavascriptInterface public boolean alarmAcked(double at) { return AlarmReceiver.acked(a, (long) at); }
         @JavascriptInterface public boolean fsOk() { return AlarmReceiver.fsOk(a); }
         @JavascriptInterface public void fsSettings() {

@@ -672,6 +672,7 @@ const BriefSnd = (() => {
     return 'brief-sounds/brief_s_' + (/^(chime|pop|bell|harp|game|morning|synth)$/.test(id) ? id : 'chime') + '.wav';
   };
   function once() {
+    if (!ls.get('SIMAS_ASND', '') || ls.get('SIMAS_ASND', '') === 'sys') { if (on) { unlockAudio(); beep(); if (loopT === 'loop') setTimeout(() => on && loopT === 'loop' && once(), 1400); } return; }
     try { if (a) a.pause(); a = new Audio(src()); a.volume = 1; const pr = a.play(); if (pr && pr.catch) pr.catch(() => { if (on) beep(); }); a.onended = () => { if (on && loopT === 'loop') setTimeout(() => on && loopT === 'loop' && once(), 1200); }; } catch (e) { try { beep(); } catch (x) {} }
   }
   return { play() { on = true; loopT = ''; once(); }, loop() { on = true; loopT = 'loop'; once(); }, stop() { on = false; loopT = null; try { a && a.pause(); } catch (e) {} } };
@@ -700,8 +701,9 @@ async function notifyOS(title, body, tag) {
     if (reg && reg.showNotification) reg.showNotification(title, opt); else new Notification(title, opt);
   } catch (e) {}
 }
-function showRing(title, sub, silent, snoozeLabel) {
-  ringing = { snoozeLabel };
+function ringDone() { try { if (window.SimBrief && SimBrief.alarmDismiss && ringing && ringing.at) SimBrief.alarmDismiss(ringing.at); } catch (e) {} }
+function showRing(title, sub, silent, snoozeLabel, atMs) {
+  ringing = { snoozeLabel, at: atMs || 0 };
   $('ringTitle').textContent = title; $('ringSub').textContent = sub;
   $('ring').classList.add('on'); startRing(silent);
   if (document.hidden) notifyOS(title, sub, 'simas-ring');
@@ -724,12 +726,15 @@ function firstOccurrence(h, mi, repeat, now) {
 }
 async function fireAlarm(a) {
   const at = new Date(a.at), late = Date.now() - at.getTime();
+  const fk = (a.id || '') + '|' + at.getTime(); let fl = []; try { fl = JSON.parse(ls.get('SIMAS_FIRED', '[]')) || []; } catch (e) {}
+  if (fl.includes(fk)) { if (!a.repeat) { a.active = false; await put('alarms', a); renderAll(); } return; }   // 이미 울렸거나 끈 알람은 다시 띄우지 않는다
+  fl.push(fk); ls.set('SIMAS_FIRED', JSON.stringify(fl.slice(-40)));
   if (a.repeat) { let n = at; do { n = nextMatch(a.repeat, n, at.getHours(), at.getMinutes(), 1) || new Date(Date.now() + 864e5); } while (n.getTime() <= Date.now()); a.at = n.toISOString(); }
   else a.active = false;
   await put('alarms', a); renderAll();
   const missed = late > 90e3;
   if (missed && window.SimBrief && SimBrief.alarmAcked) { try { if (SimBrief.alarmAcked(at.getTime())) return; } catch (e) {} }   // 앱이 꺼져 있을 때 폰이 이미 알람 화면을 보여 줬으면 ‘놓친 알람’으로 또 띄우지 않는다
-  showRing('⏰ ' + (a.label || '알람'), (missed ? '놓친 알람 · 예정 ' : '') + fmtDT(at), late > 3600e3, a.label || '알람');
+  showRing('⏰ ' + (a.label || '알람'), (missed ? '놓친 알람 · 예정 ' : '') + fmtDT(at), late > 3600e3, a.label || '알람', at.getTime());
 }
 /* 일정 등록 = SIM Calendar 에 직접 저장 (simcalendar DB). 알림(10분 전)용으로 음성비서 쪽에는 숨김 사본(hide)만 둔다 */
 async function calOpenW() {
@@ -781,9 +786,9 @@ function tick() {
   const a = MEM.alarms.find(x => x.active && new Date(x.at).getTime() <= now); if (a) return fireAlarm(a);
   const e = MEM.events.find(x => !x.allDay && !x.notified && x.remind != null && new Date(x.start).getTime() - x.remind * 60000 <= now); if (e) return fireEvent(e);
 }
-$('ringStop').onclick = () => { stopRing(); ringing = null; $('ring').classList.remove('on'); };
+$('ringStop').onclick = () => { stopRing(); ringDone(); ringing = null; $('ring').classList.remove('on'); };
 $('ringSnooze').onclick = async () => {
-  const lab = ringing && ringing.snoozeLabel; stopRing(); ringing = null; $('ring').classList.remove('on');
+  const lab = ringing && ringing.snoozeLabel; stopRing(); ringDone(); ringing = null; $('ring').classList.remove('on');
   await put('alarms', { id: rid(), at: new Date(Date.now() + (+ls.get('SIMAS_SNOOZE', '5') || 5) * 60000).toISOString(), label: (lab || '알람') + ' (다시 알림)', repeat: null, active: true });
   renderAll(); toast((+ls.get('SIMAS_SNOOZE', '5') || 5) + '분 뒤에 다시 알려드릴게요');
 };
@@ -862,7 +867,7 @@ function nativeSync() {
     MEM.events.filter(e => !e.allDay && !e.notified && e.remind != null).forEach(e => { const t = new Date(e.start).getTime() - e.remind * 60000; if (t > now) items.push({ at: t, title: '📅 ' + e.title, sub: fmtDT(new Date(e.start)) + (e.remind ? ' · ' + e.remind + '분 뒤 시작' : '') }); });
     AGI.forEach(x => { if (x.at > now) items.push(x); });   // 아침 일정 요약(조용한 알림)
     items.sort((a, b) => a.at - b.at);
-    const c = briefCfg(); B.setAlarms(JSON.stringify({ sound: ls.get('SIMAS_ASND', '') || c.soundId || '', repeat: +ls.get('SIMAS_AREP', '6') || 6, vib: ls.get('SIMAS_AVIB', '1') === '1', items: items.slice(0, 60) }));
+    const c = briefCfg(); B.setAlarms(JSON.stringify({ sound: ls.get('SIMAS_ASND', '') || 'sys', repeat: +ls.get('SIMAS_AREP', '6') || 6, vib: ls.get('SIMAS_AVIB', '1') === '1', items: items.slice(0, 60) }));
   } catch (e) {}
 }
 setInterval(nativeSync, 5 * 60000);
@@ -4595,13 +4600,13 @@ function setVoice() {
   smBind(bd, 'v_vol', e => { LIVE.vol = +e.value; ls.set('SIMAS_LIVE_VOL', String(LIVE.vol)); if (LIVE.gain) LIVE.gain.gain.value = LIVE.vol; try { $('liveVol').value = LIVE.vol; } catch (x) {} bd.querySelector('#v_volv').textContent = e.value; }, 'input');
 }
 
-const AL_SND = [['', '기본(내 SIM Brief 알림음)'], ['tts', '심툴즈 (폰 음성)'], ['chime', '차임'], ['pop', '팝'], ['bell', '벨'], ['harp', '하프'], ['game', '게임'], ['morning', '모닝'], ['synth', '신스']];
+const AL_SND = [['sys', '시스템 알람음 (기본)'], ['tts', '심툴즈 (폰 음성)'], ['chime', '차임'], ['pop', '팝'], ['bell', '벨'], ['harp', '하프'], ['game', '게임'], ['morning', '모닝'], ['synth', '신스']];
 function alPreview(id) {
   try { if (window.SimBrief && SimBrief.preview) return SimBrief.preview(id || ''); } catch (e) {}
   const keep = ls.get('SIMAS_ASND', ''); ls.set('SIMAS_ASND', id || ''); BriefSnd.play(); setTimeout(() => ls.set('SIMAS_ASND', keep), 400);
 }
 function setAlarm() {
-  const NB = !!(window.SimBrief && SimBrief.setAlarms), cur = ls.get('SIMAS_ASND', '');
+  const NB = !!(window.SimBrief && SimBrief.setAlarms), cur = ls.get('SIMAS_ASND', '') || 'sys';
   let html = '<div class="sm-sec">알림음</div><div class="sm-snd">' + AL_SND.map(o => '<button data-sid="' + o[0] + '" class="' + (o[0] === cur ? 'on' : '') + '">' + esc(o[1]) + '</button>').join('') + '</div>' +
     smSel('a_rep', '알림음 반복 횟수', [[1, '1번'], [3, '3번'], [6, '6번'], [10, '10번'], [20, '20번']], ls.get('SIMAS_AREP', '6')) +
     smSw('a_vib', '진동', '알람이 울릴 때 함께 진동해요', ls.get('SIMAS_AVIB', '1') === '1') +

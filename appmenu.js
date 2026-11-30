@@ -78,6 +78,23 @@
     try { const ks = await caches.keys(); await Promise.all(ks.filter(k => /^simwebtools-shell/.test(k)).map(k => caches.delete(k))); } catch (e) {}
     location.reload();
   }
+  /* 자동 업데이트: 화면(웹) 버전이 새로 올라오면 사람이 Ctrl+F5 를 누르지 않아도 스스로 캐시를 비우고 새로 받는다 (저장된 데이터는 그대로). 앱 APK 는 건드리지 않는다 */
+  (function autoWeb() {
+    if (!WEBOK || !('caches' in window)) return;
+    let t0 = 0, busy = false;
+    async function check() {
+      if (busy || Date.now() - t0 < 3 * 60000) return; busy = true; t0 = Date.now();
+      try {
+        const cur = await webVer(), lat = await webLatest();
+        if (cur > 0 && lat > cur) {
+          const k = 'SIM_AUTOREF', n = +(sessionStorage.getItem(k) || 0);
+          if (n < 2) { sessionStorage.setItem(k, String(n + 1)); await webApply(); return; }   // 새로 받았는데도 그대로면 무한 새로고침 방지
+        } else sessionStorage.removeItem('SIM_AUTOREF');
+      } catch (e) {} busy = false;
+    }
+    setTimeout(check, 2500);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(check, 800); });
+  })();
   const OLDAPK = !NA && !!(window.SimSession || window.SimShare);   // 안드로이드 앱인데 ⋯ 메뉴 창구(SimApp)가 아직 없는 옛 APK
   const nativeInfo = () => { try { return NA ? JSON.parse(NA.info()) : null; } catch (e) { return null; } };
   const appName = () => { const h = document.querySelector('header h1, .bar h1'); return h ? h.textContent.replace(/\s+/g, ' ').trim() : document.title; };

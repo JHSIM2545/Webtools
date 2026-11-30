@@ -131,6 +131,7 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 .card.mc .mapp{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:color-mix(in srgb,var(--mc) 80%,#fff);margin-bottom:3px;letter-spacing:.2px}
 .card.mc .mapp .mi{width:1.45em;height:1.45em;border-radius:5px;object-fit:cover;display:block}
 .card.mc.op{cursor:pointer}
+.card.mc{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.card.mc input{-webkit-user-select:text;user-select:text}
 .card.mc .pen{background:none;border:0;padding:0 6px;margin-left:4px;font-size:13px;color:var(--sub);vertical-align:1px}
 .kx{margin-top:10px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--mc) 30%,transparent);cursor:default}
 .kx-h{display:flex;align-items:center;justify-content:space-between;color:var(--sub);font-size:12px;font-weight:700}.kx-h button{padding:5px 12px;font-size:13px}
@@ -4170,6 +4171,45 @@ $('pKakao').addEventListener('click', e => {   // 카드를 누르면 내용이 
   if (KK.open) { try { kkB().markRead(id, String(Date.now())); } catch (x) {} }
   renderKakao();
 });
+
+/* ───── 방 카드를 길게 누르면 메뉴: 이력삭제 · 메시지 보내기 · 모두읽음 (방 목록은 그대로 남아 보내기는 계속 가능) ───── */
+function kkRoomMenu(r, x, y) {
+  const old = document.getElementById('kkMenu'); if (old) old.remove();
+  const m = document.createElement('div'); m.id = 'kkMenu';
+  m.style.cssText = 'position:fixed;z-index:9999;min-width:190px;background:var(--panel);border:1px solid var(--line,#2a3142);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);padding:6px;display:flex;flex-direction:column';
+  const items = [['send', '✉️ 메시지 보내기'], ['read', '✔ 모두 읽음'], ['clear', '🗑 이력 삭제']];
+  m.innerHTML = '<div style="padding:8px 12px 6px;font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px">' + esc(r.name) + '</div>' + items.map(i => '<button data-m="' + i[0] + '" style="text-align:left;background:none;border:0;color:var(--text,#fff);padding:12px;font-size:15px;border-radius:10px">' + i[1] + '</button>').join('');
+  document.body.appendChild(m);
+  const w = m.offsetWidth, h = m.offsetHeight; m.style.left = Math.max(8, Math.min(innerWidth - w - 8, x - w / 2)) + 'px'; m.style.top = Math.max(8, Math.min(innerHeight - h - 8, y)) + 'px';
+  const close = () => { m.remove(); document.removeEventListener('pointerdown', away, true); };
+  const away = e => { if (!m.contains(e.target)) close(); };
+  setTimeout(() => document.addEventListener('pointerdown', away, true), 0);
+  m.onclick = e => {
+    const b = e.target.closest('[data-m]'); if (!b) return; const k = b.dataset.m; close();
+    const B = kkB(); if (!B) return;
+    if (k === 'read') { try { B.markRead(r.id, String(Date.now())); if (B.seen) B.seen(r.id); } catch (x) {} renderKakao(); toast('모두 읽음으로 표시했어요'); }
+    else if (k === 'clear') {
+      if (!B.clearHist) return alert('앱을 최신 버전으로 업데이트하면 이력을 지울 수 있어요');
+      if (confirm('"' + r.name + '" 방의 저장된 대화 이력을 지울까요?\n(방은 목록에 남아 있어 메시지는 계속 보낼 수 있어요)')) { try { B.clearHist(r.id); } catch (x) {} if (KK.open === r.id) KK.open = ''; renderKakao(); toast('이력을 지웠어요'); }
+    } else if (k === 'send') {
+      if (r.on) { KK.open = r.id; try { B.markRead(r.id, String(Date.now())); } catch (x) {} renderKakao(); setTimeout(() => { const i = $('pKakao').querySelector('[data-kxin="' + String(r.id).replace(/"/g, '') + '"]'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }, 60); }
+      else { const t = prompt('"' + r.name + '"에 보낼 메시지를 입력하세요'); if (t && t.trim()) kkSendInline(r, t.trim()); }
+    }
+  };
+}
+(() => {
+  const pk = $('pKakao'); let tm = null, sx = 0, sy = 0, fired = false;
+  const clr = () => { clearTimeout(tm); tm = null; };
+  pk.addEventListener('touchstart', e => {
+    const c = e.target.closest('.card.mc[data-room]'); if (!c || e.target.closest('input,textarea,select')) return;
+    const t = e.touches[0]; sx = t.clientX; sy = t.clientY; fired = false; clr();
+    tm = setTimeout(() => { const r = kkRooms().find(x => x.id === c.dataset.room); if (!r) return; fired = true; try { navigator.vibrate && navigator.vibrate(15); } catch (x) {} kkRoomMenu(r, sx, sy + 8); }, 550);
+  }, { passive: true });
+  pk.addEventListener('touchmove', e => { const t = e.touches[0]; if (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10) clr(); }, { passive: true });
+  ['touchend', 'touchcancel'].forEach(n => pk.addEventListener(n, clr, { passive: true }));
+  pk.addEventListener('contextmenu', e => { if (e.target.closest('.card.mc[data-room]')) e.preventDefault(); });
+  pk.addEventListener('click', e => { if (fired) { e.stopPropagation(); e.preventDefault(); fired = false; } }, true);   // 길게 누른 뒤 손을 뗄 때 카드가 열리지 않게
+})();
 
 /* ───── SIM Message 기능: 메신저 방 안에서 AI가 문구를 써 준다(인사·일정안내·상품소개 → 마음에 드는 문안을 답장 입력칸에 채움) ───── */
 KK.ai = ''; KK.aiSt = null;

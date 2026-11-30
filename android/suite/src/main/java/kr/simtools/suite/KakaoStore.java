@@ -249,6 +249,16 @@ final class KakaoStore {
         } catch (Exception e) { /* 그대로 둠 */ }
     }
 
+    /** 이 방의 저장된 대화만 지운다. 방 자체와 답장 기능(보내기)은 그대로 남긴다 */
+    static synchronized void clearHist(Context c, String id) {
+        try {
+            JSONObject all = rooms(c), r = all.optJSONObject(id);
+            if (r == null) return;
+            r.put("read", System.currentTimeMillis()).put("offn", 0);
+            sp(c).edit().putString("rooms", all.toString()).remove("m:" + id).apply();
+        } catch (Exception e) { /* 그대로 둠 */ }
+    }
+
     static synchronized void clear(Context c) { sp(c).edit().clear().apply(); REPLIES.clear(); }
 
     /** "ok" | "off"(켜지 않은 방) | "empty" | "nosession"(답장할 알림이 없음) | "fail" */

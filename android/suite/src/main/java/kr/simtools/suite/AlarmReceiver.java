@@ -174,7 +174,7 @@ public final class AlarmReceiver extends BroadcastReceiver {
         try { nm.notify(NID, nb.build()); } catch (Exception ignore) {}
         try { c.startActivity(ringUi); } catch (Throwable ignore) { /* 백그라운드 실행이 막히면 위의 전체 화면 알림이 대신한다 */ }
         stop = false;
-        String sid = cfg(c).optString("sound", "");
+        String sid = cfg(c).optString("sound", ""); if (cfg(c).optInt("v", 1) < 2) sid = "sys";   // 이전 버전 설정(알림음·심툴즈 음성)이 남아 있어도 알람은 시스템 알람음
         Vibrator v = (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
         int times = Math.max(1, Math.min(20, cfg(c).optInt("repeat", 6))); boolean vib = cfg(c).optBoolean("vib", true);
         if (sid.isEmpty() || "sys".equals(sid)) {   // 기본: 알림톡 같은 알림음이 아니라 기기의 시스템 알람음

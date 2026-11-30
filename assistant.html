@@ -733,7 +733,7 @@ async function fireAlarm(a) {
   else a.active = false;
   await put('alarms', a); renderAll();
   const missed = late > 90e3;
-  if (missed && window.SimBrief && SimBrief.alarmAcked) { try { if (SimBrief.alarmAcked(at.getTime())) return; } catch (e) {} }   // 앱이 꺼져 있을 때 폰이 이미 알람 화면을 보여 줬으면 ‘놓친 알람’으로 또 띄우지 않는다
+  if (window.SimBrief && SimBrief.alarmAcked) { try { if (SimBrief.alarmAcked(at.getTime())) return; } catch (e) {} }   // 앱이 꺼져 있을 때 폰이 이미 알람 화면을 보여 줬으면 ‘놓친 알람’으로 또 띄우지 않는다
   showRing('⏰ ' + (a.label || '알람'), (missed ? '놓친 알람 · 예정 ' : '') + fmtDT(at), late > 3600e3, a.label || '알람', at.getTime());
 }
 /* 일정 등록 = SIM Calendar 에 직접 저장 (simcalendar DB). 알림(10분 전)용으로 음성비서 쪽에는 숨김 사본(hide)만 둔다 */
@@ -867,7 +867,7 @@ function nativeSync() {
     MEM.events.filter(e => !e.allDay && !e.notified && e.remind != null).forEach(e => { const t = new Date(e.start).getTime() - e.remind * 60000; if (t > now) items.push({ at: t, title: '📅 ' + e.title, sub: fmtDT(new Date(e.start)) + (e.remind ? ' · ' + e.remind + '분 뒤 시작' : '') }); });
     AGI.forEach(x => { if (x.at > now) items.push(x); });   // 아침 일정 요약(조용한 알림)
     items.sort((a, b) => a.at - b.at);
-    const c = briefCfg(); B.setAlarms(JSON.stringify({ sound: ls.get('SIMAS_ASND', '') || 'sys', repeat: +ls.get('SIMAS_AREP', '6') || 6, vib: ls.get('SIMAS_AVIB', '1') === '1', items: items.slice(0, 60) }));
+    const c = briefCfg(); B.setAlarms(JSON.stringify({ v: 2, sound: ls.get('SIMAS_ASND', '') || 'sys', repeat: +ls.get('SIMAS_AREP', '6') || 6, vib: ls.get('SIMAS_AVIB', '1') === '1', items: items.slice(0, 60) }));
   } catch (e) {}
 }
 setInterval(nativeSync, 5 * 60000);

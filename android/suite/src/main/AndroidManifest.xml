@@ -86,7 +86,7 @@
         <!-- SIM Assistant 카톡 도우미: 사용자가 '알림 접근'을 허용한 경우에만 카카오톡 알림을 읽는다 -->
         <service
             android:name=".KakaoListener"
-            android:label="SIM Assistant 카톡 도우미"
+            android:label="@string/kakao_label"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:exported="true">
             <intent-filter>

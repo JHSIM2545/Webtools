@@ -31,11 +31,13 @@ android {
             dimension 'edition'
             applicationId 'kr.simtools.app'
             resValue 'string', 'app_name', 'SIM Tools'
+            resValue 'string', 'kakao_label', 'SIM Assistant 카톡 도우미'
         }
         assistant {
             dimension 'edition'
             applicationId 'kr.simtools.assistant'
-            resValue 'string', 'app_name', 'SIM Assistant'
+            resValue 'string', 'app_name', 'SoCool'
+            resValue 'string', 'kakao_label', 'SoCool 카톡 도우미'
             buildConfigField 'String', 'SOLO_TOOL', '"assistant"'
             buildConfigField 'String', 'REL_TAG', '"assistant-latest"'
             buildConfigField 'String', 'APK_FILE', '"SIM-Assistant.apk"'

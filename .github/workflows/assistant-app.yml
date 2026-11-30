@@ -1,4 +1,4 @@
-name: SIM Assistant 단독 앱 (APK)
+name: SoCool 단독 앱 (APK)
 
 on:
   push:
@@ -55,6 +55,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view assistant-latest >/dev/null 2>&1 || gh release create assistant-latest --title "SIM Assistant (단독 앱)" --notes "SIM Assistant 만 담은 단독 APK" --latest=false
+          gh release view assistant-latest >/dev/null 2>&1 || gh release create assistant-latest --title "SoCool (단독 앱)" --notes "SoCool(SIM Assistant) 단독 APK" --latest=false
           gh release upload assistant-latest SIM-Assistant.apk --clobber
           gh release edit assistant-latest --notes "build=${{ github.run_number }}"

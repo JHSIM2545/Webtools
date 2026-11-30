@@ -1,0 +1,60 @@
+name: SIM Assistant 단독 앱 (APK)
+
+on:
+  push:
+    paths:
+      - 'android/**'
+      - '*.html'              # 화면 파일은 앱 안에도 함께 넣는다(인터넷이 없을 때 대비)
+      - '*.js'
+      - '*.png'
+      - 'appmenu.js'
+      - 'VERSION'
+      - 'ui-guard.js'
+      - 'icon-192.png'
+      - '.github/workflows/assistant-app.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: assistant-apk
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: SIM Control 화면 파일을 앱 안에 함께 넣기
+        run: |
+          mkdir -p android/suite/src/main/assets
+          cp pad.html pad-icon-192.png ui-guard.js appmenu.js android/suite/src/main/assets/
+          # 인터넷이 없을 때 쓰는 화면 파일 전체(앱에 함께 들어감)
+          mkdir -p android/suite/src/main/assets/web
+          cp *.html *.js *.png *.svg *.webmanifest android/suite/src/main/assets/web/ 2>/dev/null || true
+      - name: 통합 APK 빌드
+        run: >
+          gradle -p android :suite:assembleAssistantDebug --no-daemon --stacktrace
+          -PverCode=${{ github.run_number }} -PbuildTime=$(date +%s)000 -PverName=$(cat VERSION).${{ github.run_number }}
+      - name: 파일 이름 정리
+        run: cp "$(find android/suite/build/outputs/apk -name '*.apk' | head -n1)" SIM-Assistant.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SIM-Assistant-apk
+          path: SIM-Assistant.apk
+      - name: 릴리스로 올리기
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view assistant-latest >/dev/null 2>&1 || gh release create assistant-latest --title "SIM Assistant (단독 앱)" --notes "SIM Assistant 만 담은 단독 APK" --latest=false
+          gh release upload assistant-latest SIM-Assistant.apk --clobber
+          gh release edit assistant-latest --notes "build=${{ github.run_number }}"

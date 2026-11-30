@@ -14,13 +14,32 @@ android {
     buildFeatures { buildConfig true }
 
     defaultConfig {
-        applicationId 'kr.simtools.app'
         minSdk 28
         targetSdk 34
         versionCode verCode
         versionName verName
-        resValue 'string', 'app_name', 'SIM Tools'
+        buildConfigField 'String', 'SOLO_TOOL', '""'
+        buildConfigField 'String', 'REL_TAG', '"suite-latest"'
+        buildConfigField 'String', 'APK_FILE', '"SIM-Tools.apk"'
         buildConfigField 'long', 'BUILD_TIME', "${buildStamp}L"
+    }
+
+    // full = 통합 SIM Tools(런처+모든 도구), assistant = SIM Assistant 만 여는 단독 앱 (같은 코드, 다른 앱 이름·패키지·아이콘)
+    flavorDimensions 'edition'
+    productFlavors {
+        full {
+            dimension 'edition'
+            applicationId 'kr.simtools.app'
+            resValue 'string', 'app_name', 'SIM Tools'
+        }
+        assistant {
+            dimension 'edition'
+            applicationId 'kr.simtools.assistant'
+            resValue 'string', 'app_name', 'SIM Assistant'
+            buildConfigField 'String', 'SOLO_TOOL', '"assistant"'
+            buildConfigField 'String', 'REL_TAG', '"assistant-latest"'
+            buildConfigField 'String', 'APK_FILE', '"SIM-Assistant.apk"'
+        }
     }
 
     signingConfigs {

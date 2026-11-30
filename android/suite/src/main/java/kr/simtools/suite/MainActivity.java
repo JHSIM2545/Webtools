@@ -53,6 +53,7 @@ import java.util.Map;
 
 /** SIM Tools 의 화면(웹)을 앱으로 띄우는 공용 껍데기. 런처 앱과 도구별 앱이 같이 쓴다. */
 public class MainActivity extends Activity {
+    static final boolean SOLO = BuildConfig.SOLO_TOOL.length() > 0;
     private static final String BASE = "https://jhsim2545.github.io/";
     private static final String SHARE_HOST = "https://simshare.invalid/__share/";   // 공유받은 파일을 화면(웹)이 가져가는 가짜 주소 (서비스워커를 거치지 않게 다른 출처로 둠)
     private static final int REQ_FILE = 77, REQ_MEDIA = 78, REQ_GEO = 79, REQ_CONTACTS = 80, REQ_WCONTACTS = 81;
@@ -99,7 +100,7 @@ public class MainActivity extends Activity {
                 Uri u = r.getUrl();
                 String s = u.toString();
                 if (s.startsWith(BASE)) {
-                    if (!isLauncher && isLauncherPage(u)) { openLauncher(); return true; }
+                    if (!isLauncher && isLauncherPage(u)) { if (SOLO) return true; openLauncher(); return true; }
                     return false;
                 }
                 try {      // tel:, sms:, 지도·내비 앱, 외부 링크는 알맞은 앱으로
@@ -548,6 +549,7 @@ public class MainActivity extends Activity {
             else if (c.endsWith("ShareNoteAlias")) k = "note";
         }
         if (k != null && !SuiteExtra.valid(k)) k = null;
+        if (SOLO) k = BuildConfig.SOLO_TOOL;   // 단독 앱: 항상 이 도구만 연다
         key = k; isLauncher = k == null;
         startUrl = BASE + "Webtools/" + (k == null ? "index.html" : SuiteExtra.page(k));
     }
@@ -650,8 +652,8 @@ public class MainActivity extends Activity {
 
     private void goBackOrExit() {
         if (web.canGoBack()) { web.goBack(); return; }
-        if (isLauncher) {
-            // 런처에서 뒤로가기: 한 번 더 누르면 앱 종료(2초 안에)
+        if (isLauncher || SOLO) {
+            // 런처(단독 앱은 첫 화면)에서 뒤로가기: 한 번 더 누르면 앱 종료(2초 안에)
             long now = android.os.SystemClock.uptimeMillis();
             if (now - lastBackAt < 2000) { finishAffinity(); return; }
             lastBackAt = now;

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIM Assistant 단독 앱: 다른 도구로 가는 '공유' 목록 항목은 뺀다 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <activity-alias android:name=".ShareContactAlias" tools:node="remove" />
+        <activity-alias android:name=".ShareRecipeAlias" tools:node="remove" />
+        <activity-alias android:name=".ShareCalendarAlias" tools:node="remove" />
+        <activity-alias android:name=".ShareNoteAlias" tools:node="remove" />
+    </application>
+</manifest>

@@ -42,7 +42,7 @@ jobs:
           cp *.html *.js *.png *.svg *.webmanifest android/suite/src/main/assets/web/ 2>/dev/null || true
       - name: 통합 APK 빌드
         run: >
-          gradle -p android :suite:assembleDebug --no-daemon --stacktrace
+          gradle -p android :suite:assembleFullDebug --no-daemon --stacktrace
           -PverCode=${{ github.run_number }} -PbuildTime=$(date +%s)000 -PverName=$(cat VERSION).${{ github.run_number }}
       - name: 파일 이름 정리
         run: cp "$(find android/suite/build/outputs/apk -name '*.apk' | head -n1)" SIM-Tools.apk

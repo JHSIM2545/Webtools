@@ -256,7 +256,7 @@ final class AppBridge {
         js("window.__simAppPerm&&window.__simAppPerm('" + id + "'," + ok + "," + perma + ")");
     }
 
-    private static final String REL = "https://api.github.com/repos/JHSIM2545/Webtools/releases/tags/suite-latest";
+    private static final String REL = "https://api.github.com/repos/JHSIM2545/Webtools/releases/tags/" + BuildConfig.REL_TAG;
     private String dlUrl = "";
 
     /** 앱 본체 업데이트 확인: 릴리스(suite-latest)의 빌드 번호와 지금 설치된 빌드 번호를 비교 */
@@ -304,9 +304,9 @@ final class AppBridge {
             @Override public void run() {
                 try {
                     if (!canInstall()) { tell("perm"); openInstallSettings(); return; }
-                    final String file = "SIM-Tools.apk";
+                    final String file = BuildConfig.APK_FILE;
                     try { new File(a.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), file).delete(); } catch (Exception e) { /* 무시 */ }
-                    String u = dlUrl.isEmpty() ? "https://github.com/JHSIM2545/Webtools/releases/download/suite-latest/SIM-Tools.apk" : dlUrl;
+                    String u = dlUrl.isEmpty() ? "https://github.com/JHSIM2545/Webtools/releases/download/" + BuildConfig.REL_TAG + "/" + BuildConfig.APK_FILE : dlUrl;
                     DownloadManager dm = (DownloadManager) a.getSystemService(Context.DOWNLOAD_SERVICE);
                     DownloadManager.Request r = new DownloadManager.Request(Uri.parse(u));
                     r.setTitle("SIM Tools 업데이트 내려받는 중");

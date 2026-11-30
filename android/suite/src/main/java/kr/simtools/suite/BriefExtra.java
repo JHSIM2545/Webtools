@@ -64,6 +64,12 @@ final class BriefExtra {
         @JavascriptInterface public void gateRemove(String site) { Gate.remove(a, site); }
         @JavascriptInterface public void gateLimit(int won) { Gate.setLimit(a, won); }
         @JavascriptInterface public void gateDaily(int n) { Gate.setDaily(a, n); }
+        /** 알람 화면을 이미 네이티브가 보여 줬는지 / 전체 화면 알림 권한 / 그 설정 화면 */
+        @JavascriptInterface public boolean alarmAcked(double at) { return AlarmReceiver.acked(a, (long) at); }
+        @JavascriptInterface public boolean fsOk() { return AlarmReceiver.fsOk(a); }
+        @JavascriptInterface public void fsSettings() {
+            try { Intent i = Build.VERSION.SDK_INT >= 34 ? new Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + a.getPackageName())) : new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, a.getPackageName()); a.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignore) {}
+        }
         @JavascriptInterface public boolean webStart(String id, String phone, String goal, String meta, String label) { return WebAgentService.start(a, id, phone, goal, meta, label); }
         @JavascriptInterface public void webCancel() { WebAgentService.cancel(); }
         @JavascriptInterface public String webSites() { return new org.json.JSONArray(WebAgentService.sites(a)).toString(); }

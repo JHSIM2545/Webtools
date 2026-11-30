@@ -728,6 +728,7 @@ async function fireAlarm(a) {
   else a.active = false;
   await put('alarms', a); renderAll();
   const missed = late > 90e3;
+  if (missed && window.SimBrief && SimBrief.alarmAcked) { try { if (SimBrief.alarmAcked(at.getTime())) return; } catch (e) {} }   // 앱이 꺼져 있을 때 폰이 이미 알람 화면을 보여 줬으면 ‘놓친 알람’으로 또 띄우지 않는다
   showRing('⏰ ' + (a.label || '알람'), (missed ? '놓친 알람 · 예정 ' : '') + fmtDT(at), late > 3600e3, a.label || '알람');
 }
 /* 일정 등록 = SIM Calendar 에 직접 저장 (simcalendar DB). 알림(10분 전)용으로 음성비서 쪽에는 숨김 사본(hide)만 둔다 */
@@ -3965,6 +3966,14 @@ function buyCmd(text) {
   bot(site + '은(는) 구매 허용 목록에 없어요. 허용하면 결제 직전에 상품·금액을 보여 드리고 지문·화면잠금으로 승인해야만 앱이 결제 버튼을 눌러요(1회 ' + wonTxt(g.limit || 0) + ' 이내, 하루 ' + (g.daily || 0) + '회).', { btns: [{ label: '허용하고 진행', primary: true, fn: () => { try { SimBrief.gateAdd(site); } catch (e) {} webGo(t); } }, { label: '조회만 하기', fn: () => webGo(t + ' (결제·예약 확정은 하지 말고 조회까지만)') }, { label: '취소', fn: () => bot('취소했어요.') }] });
   return true;
 }
+/* 알람이 앱이 꺼져 있거나 화면이 잠겼을 때도 전체 화면으로 뜨려면 안드로이드 14 이상에서 ‘전체 화면 알림’을 허용해야 한다 */
+function fsNag() {
+  try {
+    if (!(window.SimBrief && SimBrief.fsOk) || SimBrief.fsOk()) return;
+    const k = 'SIMAS_FSNAG', last = +ls.get(k, '0'); if (Date.now() - last < 3 * 864e5) return; ls.set(k, String(Date.now()));
+    bot('알람이 앱을 꺼 둔 상태나 잠금 화면에서도 크게 뜨려면 "전체 화면 알림" 허용이 필요해요.', { btns: [{ label: '설정 열기', primary: true, fn: () => { try { SimBrief.fsSettings(); } catch (e) {} } }, { label: '나중에', fn: () => {} }] });
+  } catch (e) {}
+}
 /* ───────── 카톡 도우미 (안드로이드 앱 전용) ─────────
    앱이 모은 카톡 알림(켜 둔 방만, 이 폰 안에 보관)을 요약하고, 사용자가 확인한 답장만 보낸다.
    대화 내용은 hLog(대화 기록)에 남기지 않는다. */
@@ -4698,7 +4707,7 @@ uiApply();
   if (!SR) sys('이 브라우저는 음성 인식을 지원하지 않아요. 키보드의 🎤(받아쓰기)를 쓰거나 Chrome·Safari에서 열어 주세요.');
   else if (ios && standalone) sys('iPhone 홈 화면 앱에서는 음성 인식이 막힐 수 있어요. 안 되면 키보드의 🎤(받아쓰기)를 쓰거나 Safari에서 열어 주세요.');
   if (memOnly) sys('이 브라우저는 저장소를 쓸 수 없어 임시로만 동작해요. 닫으면 사라져요.');
-  try { pmWelcome().catch(() => {}); } catch (e) {} setTimeout(() => { try { onbStart(); } catch (e) {} }, 2000);
+  try { pmWelcome().catch(() => {}); } catch (e) {} setTimeout(fsNag, 7000); setTimeout(() => { try { onbStart(); } catch (e) {} }, 2000);
 })();
 })();
 </script>

@@ -46,7 +46,7 @@ public final class AlarmReceiver extends BroadcastReceiver {
                 try {
                     if (ACTION.equals(act)) {
                         if (quiet) { if (at == 0 || System.currentTimeMillis() - at < 60 * 60000L) agenda(ctx, title == null ? "일정" : title, sub == null ? "" : sub, at); }   // 아침 일정 요약 같은 조용한 알림(반복음 없음)
-                        else if (!fg && (at == 0 || System.currentTimeMillis() - at < 10 * 60000L)) ring(ctx, title == null ? "알람" : title, sub == null ? "" : sub);
+                        else if (!fg && (at == 0 || System.currentTimeMillis() - at < 10 * 60000L)) ring(ctx, title == null ? "알람" : title, sub == null ? "" : sub, at);
                     }
                     scheduleAll(ctx);      // 지난 것은 빼고 남은 것을 다시 맞춘다 (재부팅·앱 업데이트 후에도 이 경로)
                 } catch (Throwable ignore) {
@@ -106,7 +106,31 @@ public final class AlarmReceiver extends BroadcastReceiver {
         try { nm.notify(8200 + (int) ((at / 60000L) % 500L), nb.build()); } catch (Exception ignore) { /* 무시 */ }
     }
 
-    static void ring(Context c, String title, String sub) {
+    /** 알람 화면을 이미 보여 줬다는 표시(최근 시각 몇 개만) */
+    static void ack(Context c, long at) {
+        try { org.json.JSONArray a = new org.json.JSONArray(prefs(c).getString("ack", "[]")), n = new org.json.JSONArray(); for (int i = Math.max(0, a.length() - 20); i < a.length(); i++) n.put(a.getLong(i)); n.put(at); prefs(c).edit().putString("ack", n.toString()).apply(); } catch (Exception ignore) {}
+    }
+    static boolean acked(Context c, long at) {
+        try { org.json.JSONArray a = new org.json.JSONArray(prefs(c).getString("ack", "[]")); for (int i = 0; i < a.length(); i++) if (Math.abs(a.getLong(i) - at) < 120000L) return true; } catch (Exception ignore) {}
+        return false;
+    }
+    /** N분 뒤 같은 알람을 다시 울린다 */
+    static void snooze(Context c, String title, String sub, int min) {
+        try {
+            AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE); long at = System.currentTimeMillis() + min * 60000L;
+            Intent i = new Intent(c, AlarmReceiver.class).setAction(ACTION).putExtra("title", title).putExtra("sub", sub).putExtra("at", at).putExtra("q", false);
+            PendingIntent p = PendingIntent.getBroadcast(c, 8300, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            PendingIntent show = PendingIntent.getActivity(c, 8100, new Intent(c, MainActivity.class).setData(Uri.parse("simtools://tool/assistant")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, show), p);
+        } catch (Throwable ignore) {}
+    }
+    /** 전체 화면 알림 권한(안드로이드 14+는 사용자가 허용해야 함). 이전 버전은 항상 true */
+    static boolean fsOk(Context c) {
+        try { if (Build.VERSION.SDK_INT >= 34) return ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).canUseFullScreenIntent(); } catch (Throwable ignore) {}
+        return true;
+    }
+
+    static void ring(Context c, String title, String sub, long at) {
         channel(c);
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         Intent open = new Intent(c, MainActivity.class).setData(Uri.parse("simtools://tool/assistant")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -117,7 +141,11 @@ public final class AlarmReceiver extends BroadcastReceiver {
                 .setCategory(android.app.Notification.CATEGORY_ALARM).setContentIntent(tap).setDeleteIntent(off).setAutoCancel(true).setOngoing(false)
                 .addAction(new android.app.Notification.Action.Builder(null, "끄기", off).build());
         if (Build.VERSION.SDK_INT < 26) nb.setPriority(android.app.Notification.PRIORITY_HIGH);
+        Intent ringUi = new Intent(c, AlarmRingActivity.class).putExtra("title", title).putExtra("sub", sub).putExtra("at", at == 0 ? System.currentTimeMillis() : at).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent full = PendingIntent.getActivity(c, 8104, ringUi, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        nb.setFullScreenIntent(full, true);   // 화면이 꺼졌거나 잠겼을 때, 앱이 꺼져 있어도 알람 화면을 전체 화면으로 띄운다
         try { nm.notify(NID, nb.build()); } catch (Exception ignore) {}
+        try { c.startActivity(ringUi); } catch (Throwable ignore) { /* 백그라운드 실행이 막히면 위의 전체 화면 알림이 대신한다 */ }
         stop = false;
         String sid = cfg(c).optString("sound", "");
         Vibrator v = (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);

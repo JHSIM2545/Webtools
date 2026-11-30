@@ -23,6 +23,7 @@
     <!-- SIM Brief: 정해진 시각 브리핑 알림, 기기 달력 읽기, 재부팅 후 알림 다시 맞추기 -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- SIM Control: 차량·PC 에 블루투스 마우스·키보드(HID)로 연결 -->
@@ -77,6 +78,7 @@
         <service android:name=".ProdJobService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".WebAgentService" android:exported="false" android:foregroundServiceType="dataSync" />
         <activity android:name=".AgentActivity" android:exported="false" android:launchMode="singleTop" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+        <activity android:name=".AlarmRingActivity" android:exported="false" android:launchMode="singleInstance" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
         <activity android:name=".AskActivity" android:exported="false" android:launchMode="singleTop" android:excludeFromRecents="true" android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
         <activity android:name=".LoginActivity" android:exported="false" android:launchMode="singleTop" android:excludeFromRecents="true" android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
         <service android:name=".RadioService" android:exported="false" android:foregroundServiceType="mediaPlayback" />

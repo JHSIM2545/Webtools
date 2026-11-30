@@ -2006,6 +2006,11 @@ const liveSend = o => { try { if (LIVE.ws && LIVE.ws.readyState === 1) LIVE.ws.s
 /* 도구 실행 — 서버(Gemini)가 부르면 이 폰의 데이터에 실제로 적용한다 */
 const L_DT = (d, t) => { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(d || '').trim()), h = /^(\d{1,2}):(\d{2})/.exec(String(t || '').trim()); if (!m) return null; return new Date(+m[1], +m[2] - 1, +m[3], h ? +h[1] : 0, h ? +h[2] : 0); };
 function liveCard(html, btns) { addMsg('bot', html, btns); }
+/* 후보가 여럿일 때: 화면에서 눌러도 되고 "2번"이라고 말해도 된다. 누르면 "N번"이라고 말한 것과 같이 이어서 처리한다 */
+function choose(n, label) {
+  const t = n + '번' + (label ? ' (' + label + ')' : '');
+  try { if (LIVE.on) liveSend({ clientContent: { turns: [{ role: 'user', parts: [{ text: t }] }], turnComplete: true } }); else handleText(t); } catch (e) {}
+}
 /* 음성 대화에서 연락처 고르기: 후보 번호(index)나 후보 이름으로 정확히 집어 낸다 */
 const liveCQ = q => { let t = String(q || '').replace(/\s*[\(（\[].*$/, '').trim(); if (t.length > 2) t = t.replace(/(님|씨)$/, ''); return t; };
 function liveCPick(a) {
@@ -2056,7 +2061,8 @@ const LTOOLS = {
     }
     if (!r.length) { const why = devDiag || '휴대폰 연락처·SIM Phone 모두 일치 없음'; liveCard('<b>' + esc(a.query || '') + '</b><span class="sub">' + esc(why) + '</span>', devPickBtns('find', { name: q })); return { ok: true, found: 0, reason: why, note: '못 찾은 이유(reason)를 사용자에게 그대로 알려 주세요. 휴대폰 연락처를 못 읽은 것이면 연락처에 없다고 단정하지 마세요' }; }
     LIVE.ccands = r;
-    liveCard(contactCard(r[0]), callBtns(r[0], true));
+    if (r.length > 1) liveCard(r.map((c, i) => '<div style="margin-top:4px"><b>' + (i + 1) + '.</b> ' + whoHtml(c) + '</div>').join(''), r.map((c, i) => ({ label: (i + 1) + '. ' + (c.name || c.company), fn: () => { LIVE.ccands = [c]; liveCard(contactCard(c), callBtns(c, true)); } })));
+    else liveCard(contactCard(r[0]), callBtns(r[0], true));
     return { ok: true, found: r.length, contacts: r.map((c, i) => ({ index: i + 1, name: c.name, company: c.company, title: c.title, mobile: c.mobile, tel: c.tel, email: c.email })) };
   },
   async call_contact(a) {
@@ -2191,7 +2197,7 @@ const LTOOLS = {
   async find_destination(a) {
     const q = String(a.query || '').trim(); if (!q) return { ok: false, error: '목적지가 비었어요' };
     try { const mp = await mapFind(q); if (mp.length) { LIVE.cands = mp.map(mapCand);
-      liveCard('<b>SIM Map 저장 장소 ' + mp.length + '곳</b>' + LIVE.cands.map((c, i) => '<div class="who" style="margin-top:6px"><div class="av" style="background:#0ea5e9">' + (i + 1) + '</div><div><b>' + esc(c.name) + '</b><small>' + esc(c.addr || '') + '</small></div></div>').join(''));
+      liveCard('<b>SIM Map 저장 장소 ' + mp.length + '곳</b>' + LIVE.cands.map((c, i) => '<div class="who" style="margin-top:6px"><div class="av" style="background:#0ea5e9">' + (i + 1) + '</div><div><b>' + esc(c.name) + '</b><small>' + esc(c.addr || '') + '</small></div></div>').join(''), LIVE.cands.length > 1 ? LIVE.cands.map((c, i) => ({ label: (i + 1) + '. ' + c.name, fn: () => choose(i + 1, c.name) })) : undefined);
       const qn0 = q.replace(/\s/g, '').toLowerCase(), sim0 = !LIVE.cands.some(c => String(c.name || '').replace(/\s/g, '').toLowerCase() === qn0); return { ok: true, similar: sim0, source: 'SIM Map(사용자가 직접 저장한 장소)', note: sim0 ? '말한 이름과 똑같은 장소는 없고 비슷한 이름의 저장 장소예요. 음성 인식이 잘못 알아들었을 수 있으니 "OO 말씀이세요?"라고 확인한 뒤 맞다고 하면 start_navigation 하세요' : '사용자가 SIM Map에 저장해 둔 장소예요. 정확하므로 후보가 1곳이면 바로 start_navigation 하세요', candidates: LIVE.cands.map((c, i) => ({ index: i + 1, name: c.name, address: c.addr })) }; } } catch (e) {}
     const kp = kbPlace(q);
     if (kp && kp.lat != null) { LIVE.cands = [kbPlaceCand(kp)]; liveCard('<b>' + esc(kp.name) + ' — 기억한 장소</b>' + kvRows([['주소', kp.addr || kp.q]])); return { ok: true, note: '사용자가 기억해 둔 장소예요', candidates: [{ index: 1, name: kp.name, address: kp.addr || kp.q, exact_number_matched: true }] }; }
@@ -2200,7 +2206,7 @@ const LTOOLS = {
     r.forEach(c => { c.approx = nums.length > 0 && !nums.every(n => hasNum(c, n)); if (!out.some(o => near(o, c) || (o.name === c.name && o.addr === c.addr))) out.push(c); });
     out.sort((x, y) => (x.approx ? 1 : 0) - (y.approx ? 1 : 0)); LIVE.cands = out.slice(0, 4);
     if (!LIVE.cands.length) return { ok: false, error: '위치를 찾지 못했어요' };
-    liveCard('<b>' + esc(q) + ' — 후보 ' + LIVE.cands.length + '곳</b>' + LIVE.cands.map((c, i) => '<div class="who" style="margin-top:6px"><div class="av" style="background:#0ea5e9">' + (i + 1) + '</div><div><b>' + esc(c.name) + '</b><small>' + esc(c.addr || '') + (c.approx ? ' · ⚠ 번지 미확인' : '') + '</small></div></div>').join(''));
+    liveCard('<b>' + esc(q) + ' — 후보 ' + LIVE.cands.length + '곳</b>' + LIVE.cands.map((c, i) => '<div class="who" style="margin-top:6px"><div class="av" style="background:#0ea5e9">' + (i + 1) + '</div><div><b>' + esc(c.name) + '</b><small>' + esc(c.addr || '') + (c.approx ? ' · ⚠ 번지 미확인' : '') + '</small></div></div>').join(''), LIVE.cands.length > 1 ? LIVE.cands.map((c, i) => ({ label: (i + 1) + '. ' + c.name, fn: () => choose(i + 1, c.name) })) : undefined);
     return { ok: true, candidates: LIVE.cands.map((c, i) => ({ index: i + 1, name: c.name, address: c.addr, exact_number_matched: !c.approx })) };
   },
   async get_eta(a) {
@@ -2243,7 +2249,9 @@ const LTOOLS = {
   async find_recipe(a) {
     let rows; try { rows = await recFind(a.query || ''); } catch (e) { return { ok: false, error: String(e.message || e) }; }
     if (!rows.length) return { ok: false, error: 'SIM Recipe에서 찾지 못했어요' };
-    LIVE.recs = rows; return { ok: true, count: rows.length, recipes: rows.map((r, i) => ({ index: i + 1, title: r.title, owner: r.owner_name || '' })), note: '하나뿐이거나 사용자가 고르면 read_recipe 를 부른다. 여럿이면 번호를 붙여 제목만 읽어 주고 고르게 한다' };
+    LIVE.recs = rows;
+    if (rows.length > 1) liveCard('<b>레시피 ' + rows.length + '개</b>' + rows.slice(0, 8).map((r, i) => '<div style="margin-top:4px"><b>' + (i + 1) + '.</b> ' + esc(r.title) + '</div>').join(''), rows.slice(0, 8).map((r, i) => ({ label: (i + 1) + '. ' + String(r.title).slice(0, 14), fn: () => { try { LTOOLS.read_recipe({ index: i + 1 }); } catch (e) {} } })));
+    return { ok: true, count: rows.length, recipes: rows.map((r, i) => ({ index: i + 1, title: r.title, owner: r.owner_name || '' })), note: '하나뿐이거나 사용자가 고르면 read_recipe 를 부른다. 여럿이면 번호를 붙여 제목만 읽어 주고 고르게 한다' };
   },
   async read_recipe(a) {
     const r = (LIVE.recs || [])[(+a.index || 1) - 1]; if (!r) return { ok: false, error: '그 번호의 레시피가 없어요. 먼저 find_recipe 를 부르세요' };

@@ -286,7 +286,7 @@
   const loadSB = () => window.supabase ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; s.onload = ok; s.onerror = () => no(new Error('로그인 모듈을 불러오지 못했어요 (인터넷 확인)')); document.head.appendChild(s); });
   /* 안드로이드 앱: 앱(런처·도구)마다 저장소가 따로라서 로그인 세션을 런처가 한 곳에 보관하고(SimSession) 모든 앱이 그걸 받아 쓴다.
      refresh 토큰이 둘로 갈라져 서로를 로그아웃시키지 않도록, 앱에서는 자동 갱신 타이머를 끄고 동기화 직전에 런처의 최신 세션을 먼저 받는다. */
-  const NS = window.SimSession || null, IS_L = !!window.SimLauncher;
+  const NS = window.SimSession || null, IS_L = !!window.SimLauncher, SOLO = !!(NS && NS.openBrowser && !IS_L && window.SimApp && (() => { try { return JSON.parse(window.SimApp.info()).pkg === 'kr.simtools.assistant'; } catch (e) { return false; } })());   // SOLO: 단독 앱(SoCool)
   async function nativeInit(c) {   // 반환: 'in'(새로 로그인됨) · 'sw'(세션 교체) · 'out'(로그아웃됨) · ''(변화 없음)
     if (!NS) return '';
     let raw; try { raw = NS.get(); } catch (e) { return ''; }
@@ -311,7 +311,7 @@
       await loadSB();
       const c = supabase.createClient(C_URL, C_KEY, { auth: { persistSession: true, autoRefreshToken: !NS, detectSessionInUrl: !NS } });
       if (NS) {
-        c.auth.onAuthStateChange((ev, s) => { if (s && (ev === 'SIGNED_IN' || ev === 'TOKEN_REFRESHED')) nativePut(s); else if (ev === 'SIGNED_OUT' && IS_L) { try { NS.clear(); } catch (e) {} } });   // 갱신된 토큰은 즉시 런처 보관본에 되돌려 둔다
+        c.auth.onAuthStateChange((ev, s) => { if (s && (ev === 'SIGNED_IN' || ev === 'TOKEN_REFRESHED')) nativePut(s); else if (ev === 'SIGNED_OUT' && (IS_L || SOLO)) { try { NS.clear(); } catch (e) {} } });   // 갱신된 토큰은 즉시 런처 보관본에 되돌려 둔다
         await nativeInit(c);
         document.addEventListener('visibilitychange', async () => {   // 앱으로 돌아올 때 런처의 최신 세션으로 맞춘다
           if (document.hidden) return; const r = await nativeInit(c);
@@ -427,10 +427,11 @@
   async function finishLogout() {
     const b = modal('로그아웃 중…', '<p>이 기기의 데이터를 지우는 중…</p>');
     cUser = null; clearInterval(cTimer);
-    if (NS && IS_L) { try { NS.clear(); } catch (e) {} }
+    if (NS && (IS_L || SOLO)) { try { NS.clear(); } catch (e) {} }
     try { const c = await client(); await c.auth.signOut(); } catch (e) {}
     await wipeLocal();
     try { localStorage.setItem('SIM_LOGGED_OUT', '1'); } catch (e) {}
+    if (SOLO) { location.replace(location.pathname + '?out=' + Date.now()); return; }   // 단독 앱은 돌아갈 런처가 없으니 같은 화면을 다시 열어 로그인 인트로를 보인다
     location.replace(location.pathname.replace(/[^/]*$/, 'index.html'));
   }
   async function logoutFlow() {
@@ -537,7 +538,23 @@
     if (window.SimSession && window.SimSession.openBrowser && !window.SimLauncher) { soloIntro(g); return; }   // 단독 앱(SoCool): 자체 로그인 인트로 화면
     ['keydown', 'keyup', 'keypress'].forEach(e => document.addEventListener(e, ev => { if (document.getElementById('simGate')) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true));
   }
-  window.simAuth = { user: () => cUser, email: () => (cUser && cUser.email) || '', isOwner: () => !!(cUser && String(cUser.email || '').toLowerCase() === OWNER) };
+  window.simAuth = { logout: () => logoutFlow(), account: () => acctMenu(), user: () => cUser, email: () => (cUser && cUser.email) || '', isOwner: () => !!(cUser && String(cUser.email || '').toLowerCase() === OWNER) };
+
+  /* 단독 앱(SoCool): 상단 오른쪽에 로그인한 계정(사진+이름)을 보이고, 누르면 내 계정(동기화·로그아웃) */
+  function soloChip() {
+    if (!SOLO || !cUser) return;
+    const bar = document.querySelector('.bar'); if (!bar) { setTimeout(soloChip, 400); return; }
+    let c = document.getElementById('soloChip');
+    if (!c) {
+      c = document.createElement('button'); c.id = 'soloChip'; c.type = 'button';
+      c.style.cssText = 'margin-left:auto;display:inline-flex;align-items:center;gap:7px;max-width:128px;padding:4px 10px 4px 5px;border-radius:999px;border:1px solid var(--line,#2a2f3d);background:var(--panel2,#1b2030);color:inherit;font:inherit;font-size:13px;cursor:pointer;flex:none;overflow:hidden';
+      c.onclick = () => acctMenu();
+      const more = bar.querySelector(':scope > .simvm-btn'); bar.insertBefore(c, more || null);
+      const h1 = bar.querySelector('h1'); if (h1) h1.style.flex = '1';
+    }
+    c.innerHTML = '<span style="display:inline-flex;width:30px;height:30px;flex:none">' + avatar(cUser, 30) + '</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(who(cUser)) + '</span>';
+    if (c.nextSibling === null && bar.querySelector(':scope > .simvm-btn') && bar.lastElementChild !== bar.querySelector(':scope > .simvm-btn')) { /* 순서 유지 */ }
+  }
   async function bgBoot() {
     if (bgOn) return; bgOn = true;
     if (GATED && !hasTok()) gate(true);   // 로그인 흔적이 없으면 확인 전에 먼저 막는다
@@ -548,7 +565,7 @@
         else if (lget('SIM_LOGGED_OUT') === '1' && !sessionStorage.getItem('SIM_BG_WIPE')) { await wipeLocal(); try { localStorage.setItem('SIM_LOGGED_OUT', '1'); sessionStorage.setItem('SIM_BG_WIPE', '1'); } catch (e) {} location.reload(); }   // 로그아웃 상태인데 남은 데이터가 있으면 지운다
         return;
       }
-      cUser = data.session.user; gate(false); try { localStorage.removeItem('SIM_LOGGED_OUT'); } catch (e) {}
+      cUser = data.session.user; gate(false); try { localStorage.removeItem('SIM_LOGGED_OUT'); } catch (e) {} soloChip(); setTimeout(soloChip, 1500);
       const st = await cloudSync();
       if (st && (st.put || st.del) && !sessionStorage.getItem('SIM_BG_RELOAD')) { sessionStorage.setItem('SIM_BG_RELOAD', '1'); location.reload(); return; }
       sessionStorage.removeItem('SIM_BG_RELOAD');

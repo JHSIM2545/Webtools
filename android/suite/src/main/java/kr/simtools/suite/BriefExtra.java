@@ -39,6 +39,15 @@ final class BriefExtra {
             } catch (Exception e) { return false; }
         }
 
+        /** 모닝톡 설정 저장 + 알람 맞추기. json: {on, t:"07:30", name, auto, lat, lon, place, sched:[{d:"YYYY-MM-DD",t:"HH:MM",title}]} */
+        @JavascriptInterface public boolean setMorning(String json) {
+            try { new JSONObject(json); BriefReceiver.prefs(a).edit().putString("morning", json).apply(); BriefReceiver.scheduleAll(a); return true; } catch (Exception e) { return false; }
+        }
+        /** 모닝톡을 지금 바로 한 번 띄워 본다(설정 화면의 '지금 테스트') */
+        @JavascriptInterface public void testMorning() {
+            new Thread(new Runnable() { @Override public void run() { try { JSONObject m = BriefReceiver.morningCfg(a); m.put("test", true); BriefReceiver.prefs(a).edit().putString("morning", m.toString()).apply(); BriefReceiver.postMorning(a); m.remove("test"); BriefReceiver.prefs(a).edit().putString("morning", m.toString()).apply(); } catch (Exception ignore) {} } }).start();
+        }
+
         /** SIM Assistant 알람·일정 알림 목록 저장 + 시스템 알람 맞추기. json: {sound, items:[{at(ms),title,sub}]} — 앱이 꺼져 있어도 울린다 */
         @JavascriptInterface public boolean setAlarms(String json) {
             try { new JSONObject(json); AlarmReceiver.prefs(a).edit().putString("cfg", json).apply(); AlarmReceiver.scheduleAll(a); return true; } catch (Exception e) { return false; }

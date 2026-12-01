@@ -43,6 +43,8 @@ import java.util.concurrent.TimeUnit;
  */
 public final class BriefReceiver extends BroadcastReceiver {
     static final String ACTION = "kr.simtools.brief.ALARM";
+    static final String ACTION_MORNING = "kr.simtools.brief.MORNING";
+    private static final int RC_MORNING = 7100;
     static final String PREFS = "simbrief";
     private static final int RC_BASE = 7000, RC_MAX = 24;
     private static final String CH_SND = "brief_snd_v1", CH_QUIET = "brief_quiet_v1";
@@ -65,6 +67,7 @@ public final class BriefReceiver extends BroadcastReceiver {
                 try {
                     scheduleAll(ctx);                         // 다음 알람을 먼저 다시 맞춘다 (재부팅·앱 업데이트 후에도 이 경로)
                     if (ACTION.equals(act)) post(ctx, label == null ? "" : label);
+                    else if (ACTION_MORNING.equals(act)) postMorning(ctx);
                 } catch (Throwable ignore) {
                 } finally { pr.finish(); }
             }
@@ -76,6 +79,7 @@ public final class BriefReceiver extends BroadcastReceiver {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
         for (int i = 0; i < RC_MAX; i++) am.cancel(pi(c, i, ""));
+        scheduleMorning(c, am);
         JSONArray times = cfg(c).optJSONArray("times");
         if (times == null) return;
         boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
@@ -396,5 +400,138 @@ public final class BriefReceiver extends BroadcastReceiver {
     private static void chime(Context c, int usage) {
         int res = c.getResources().getIdentifier("brief_chime", "raw", c.getPackageName());
         if (res != 0) playMp(c, null, res, usage);
+    }
+
+    /* ───────── 모닝톡: 매일 아침 정해진 시각에 날씨·유의사항·오늘 일정을 구어체로 알려 주는 알림 ───────── */
+    static JSONObject morningCfg(Context c) {
+        try { return new JSONObject(prefs(c).getString("morning", "{}")); } catch (Exception e) { return new JSONObject(); }
+    }
+
+    private static PendingIntent piMorning(Context c) {
+        Intent i = new Intent(c, BriefReceiver.class).setAction(ACTION_MORNING);
+        return PendingIntent.getBroadcast(c, RC_MORNING, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static void scheduleMorning(Context c, AlarmManager am) {
+        try {
+            am.cancel(piMorning(c));
+            JSONObject m = morningCfg(c);
+            if (!m.optBoolean("on", false)) return;
+            String[] hm = m.optString("t", "07:30").split(":");
+            int h = Integer.parseInt(hm[0].trim()), mi = Integer.parseInt(hm[1].trim());
+            Calendar cal = Calendar.getInstance();
+            cal.set(Calendar.HOUR_OF_DAY, h); cal.set(Calendar.MINUTE, mi); cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0);
+            if (cal.getTimeInMillis() <= System.currentTimeMillis() + 1000) cal.add(Calendar.DAY_OF_YEAR, 1);
+            boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+            try {
+                if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), piMorning(c));
+                else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), piMorning(c));
+            } catch (SecurityException e) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), piMorning(c)); }
+        } catch (Exception ignore) {}
+    }
+
+    private static String pick(String... a) { return a[(int) (Math.random() * a.length)]; }
+
+    private static JSONObject fetchWeatherJson(double lat, double lon, String name) {
+        HttpURLConnection h = null;
+        try {
+            String u = "https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/brief-weather?lat=" + lat + "&lon=" + lon + "&name=" + java.net.URLEncoder.encode(name, "UTF-8");
+            h = (HttpURLConnection) new URL(u).openConnection();
+            h.setConnectTimeout(5000); h.setReadTimeout(8000);
+            if (h.getResponseCode() != 200) return null;
+            InputStream is = h.getInputStream();
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096]; int n;
+            while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+            JSONObject j = new JSONObject(bo.toString("UTF-8"));
+            return j.optBoolean("ok") ? j : null;
+        } catch (Exception e) { return null; }
+        finally { if (h != null) h.disconnect(); }
+    }
+
+    /** 모닝톡 문구 만들기 → {title, first, body} */
+    static String[] morningText(Context c, JSONObject m) {
+        String nm = m.optString("name", "").trim();
+        String place = m.optString("place", "").trim();
+        double lat = m.optDouble("lat", 37.5665), lon = m.optDouble("lon", 126.978);
+        boolean auto = m.optBoolean("auto", true);
+        if (auto) {
+            Location l = lastLocation(c);
+            if (l != null) { lat = l.getLatitude(); lon = l.getLongitude(); place = ""; }
+        }
+        JSONObject w = fetchWeatherJson(lat, lon, place);
+        String greet = pick("좋은 아침이에요!", "굿모닝! 잘 주무셨어요?", "일어나셨어요? 좋은 아침이에요!", "상쾌한 아침이네요!", "아침이 밝았어요!");
+        if (!nm.isEmpty()) greet = nm + "님, " + greet;
+        StringBuilder b = new StringBuilder(greet).append(' ').append(pick("오늘도 힘차게 시작해 봐요 ☀️", "오늘 하루도 파이팅이에요 💪", "기분 좋게 하루 열어 볼까요? 😊", "오늘도 좋은 일만 가득하길요 🍀")).append("\n\n");
+        String first = greet;
+        // 날씨 + 유의사항
+        if (w != null) {
+            try {
+                JSONObject d = w.getJSONArray("daily").getJSONObject(0);
+                String wf = d.optString("wf", ""), emoji = d.optString("emoji", "🌤️");
+                String where = (w.optString("name", "").isEmpty() ? (place.isEmpty() ? "지금 계신 곳" : place) : w.optString("name"));
+                if (auto && place.isEmpty()) where = "지금 계신 곳";
+                boolean hasR = !(d.isNull("min") || d.isNull("max"));
+                int mn = hasR ? (int) Math.round(d.getDouble("min")) : 0, mx = hasR ? (int) Math.round(d.getDouble("max")) : 0;
+                int pop = d.isNull("pop") ? -1 : d.optInt("pop", -1);
+                StringBuilder wl = new StringBuilder(emoji).append(' ').append(where).append(" 오늘 날씨는 ").append(wf);
+                if (hasR) wl.append(", ").append(mn).append("도에서 ").append(mx).append("도 사이예요.");
+                else wl.append("이고 지금 ").append(Math.round(w.getJSONObject("now").getDouble("temp"))).append("도예요.");
+                b.append(wl).append('\n'); first = wl.toString();
+                StringBuilder tips = new StringBuilder();
+                if (wf.contains("눈")) tips.append("눈 소식이 있어요, 길 미끄러우니 조심하세요 ⛄\n");
+                else if (pop >= 60 || wf.contains("비") || wf.contains("소나기")) tips.append(pick("비 소식 있어요! 우산 꼭 챙기세요 ☔\n", "오늘 비가 와요~ 우산 잊지 마세요 ☔\n"));
+                else if (pop >= 30) tips.append("혹시 모르니 우산 하나 챙겨 가시면 좋아요 🌂\n");
+                if (hasR && mn <= 0) tips.append(pick("꽤 춥네요, 따뜻하게 입고 나가세요 🧣\n", "영하권이에요! 목도리랑 장갑 챙기세요 🧤\n"));
+                else if (hasR && mn <= 8) tips.append("아침저녁 쌀쌀해요, 겉옷 챙기세요 🧥\n");
+                if (hasR && mx >= 30) tips.append(pick("많이 더워요, 물 자주 드세요 💧\n", "더위 조심하세요! 시원하게 입고 나가세요 😎\n"));
+                if (hasR && mx - mn >= 10) tips.append("일교차가 커요, 감기 조심하세요 🤧\n");
+                double p10 = w.optDouble("pm10", -1), p25 = w.optDouble("pm25", -1);
+                if ((p10 > 80) || (p25 > 35)) tips.append("미세먼지가 나빠요, 마스크 챙기세요 😷\n");
+                if (tips.length() == 0) tips.append(pick("오늘은 날씨가 무난해요, 나들이하기 좋겠어요 😊\n", "특별한 날씨 걱정은 없어요, 편하게 다녀오세요 👍\n"));
+                b.append(tips);
+            } catch (Exception e) { b.append("날씨는 지금 확인하지 못했어요. 창밖 한번 봐 주세요 😅\n"); }
+        } else b.append("날씨는 지금 확인하지 못했어요. 창밖 한번 봐 주세요 😅\n");
+        // 오늘 일정
+        StringBuilder sc = new StringBuilder(); int cnt = 0;
+        String td = today();
+        JSONArray ss = m.optJSONArray("sched");
+        SimpleDateFormat f = new SimpleDateFormat("HH:mm", Locale.KOREA);
+        for (int i = 0; ss != null && i < ss.length(); i++) {
+            JSONObject o = ss.optJSONObject(i); if (o == null || !td.equals(o.optString("d"))) continue;
+            cnt++; if (cnt <= 4) sc.append("· ").append(o.optString("t").isEmpty() ? "종일" : o.optString("t")).append(' ').append(o.optString("title")).append('\n');
+        }
+        if (m.optBoolean("calDevice", true) && hasCalendar(c)) {
+            Calendar s0 = Calendar.getInstance(); s0.set(Calendar.HOUR_OF_DAY, 0); s0.set(Calendar.MINUTE, 0); s0.set(Calendar.SECOND, 0); s0.set(Calendar.MILLISECOND, 0);
+            JSONArray ev = calendar(c, s0.getTimeInMillis(), s0.getTimeInMillis() + 86400000L);
+            for (int i = 0; i < ev.length(); i++) {
+                JSONObject o = ev.optJSONObject(i); if (o == null) continue;
+                cnt++; if (cnt <= 4) sc.append("· ").append(o.optBoolean("allDay") ? "종일" : f.format(new Date(o.optLong("start")))).append(' ').append(o.optString("title")).append('\n');
+            }
+        }
+        b.append('\n');
+        if (cnt > 0) { b.append("📅 오늘 일정은 ").append(cnt).append("건이에요.\n").append(sc); if (cnt > 4) b.append("…외 ").append(cnt - 4).append("건\n"); }
+        else b.append(pick("📅 오늘은 잡힌 일정이 없어요. 여유로운 하루 보내세요 😊\n", "📅 오늘은 일정이 비어 있어요. 하고 싶은 걸 해 보세요 🙌\n"));
+        b.append('\n').append(pick("그럼 오늘도 쏘쿨하게! 😎", "오늘도 응원할게요, 화이팅! 💙", "좋은 하루 보내세요~ 🌈"));
+        return new String[]{pick("☀️ 쏘쿨 모닝톡", "☀️ 굿모닝 모닝톡", "🌤️ 오늘의 모닝톡"), first, b.toString().trim()};
+    }
+
+    static void postMorning(Context c) {
+        JSONObject m = morningCfg(c);
+        if (!m.optBoolean("on", false) && !m.optBoolean("test", false)) return;
+        String[] t = morningText(c, m);
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel("morning_v1") == null) {
+            NotificationChannel ch = new NotificationChannel("morning_v1", "모닝톡", NotificationManager.IMPORTANCE_HIGH);
+            nm.createNotificationChannel(ch);
+        }
+        Intent open = new Intent(c, MainActivity.class).setData(android.net.Uri.parse("simtools://tool/assistant"));
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent tap = PendingIntent.getActivity(c, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "morning_v1") : new android.app.Notification.Builder(c);
+        nb.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(t[0]).setContentText(t[1])
+                .setStyle(new android.app.Notification.BigTextStyle().bigText(t[2])).setContentIntent(tap).setAutoCancel(true);
+        if (Build.VERSION.SDK_INT < 26) nb.setPriority(android.app.Notification.PRIORITY_HIGH);
+        try { nm.notify(7002, nb.build()); } catch (Exception ignore) {}
     }
 }

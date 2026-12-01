@@ -275,10 +275,10 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 <script src="ui-guard.js" defer></script>
 <script src="appmenu.js" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=405;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=406;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='So<span>Cool</span>';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=405" defer></script>
+<script src="sync.js?bg=1&v=406" defer></script>
 </head>
 <body>
 <div class="bar">
@@ -904,10 +904,52 @@ let ttsOn = ls.get('SIMAS_TTS', '1') === '1', lastVoice = false, listening = fal
 function setTtsBtn() {}   // 상단 🔊 버튼은 ⋯ 메뉴의 '음성 답변' 스위치로 옮겼다
 (window.simAppMenuExtra = window.simAppMenuExtra || []).push(
   { icon: '🎙', label: '음성대화', run: () => setOpen('voice') },
+  { icon: '☀️', label: '모닝톡', run: () => mtOpen() },
   { icon: '⏰', label: '알람설정', run: () => setOpen('alarm') },
   { icon: '💬', label: '메신저설정', run: () => setOpen('msgr') },
   { icon: '🎨', label: '기본설정', run: () => setOpen('base') });
 if (window.__solo) window.simAppMenuExtra.push({ icon: '🚪', label: '로그아웃', run: () => { try { window.simAuth && window.simAuth.logout(); } catch (e) {} } });   // 단독 앱: 메뉴 맨 아래 로그아웃
+/* ───── 모닝톡: 매일 아침 정해진 시각에 날씨·유의사항·오늘 일정을 구어체 알림으로 (앱 알림은 APK가 맡는다) ───── */
+const MT = { k: 'SIMAS_MORNING' };
+const mtGet = () => { try { return Object.assign({ on: false, t: '07:30' }, JSON.parse(ls.get(MT.k, '{}')) || {}); } catch (e) { return { on: false, t: '07:30' }; } };
+const mtNative = () => !!(window.SimBrief && window.SimBrief.setMorning);
+async function mtSync() {
+  if (!mtNative()) return false;
+  const c = mtGet(), ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const lo = new Date(); lo.setHours(0, 0, 0, 0); const hi = lo.getTime() + 4 * 864e5, seen = new Set(), sched = [];
+  let evs = (MEM.events || []).slice(); try { evs = evs.concat(await roAll('simcalendar', 'events')); } catch (e) {}
+  for (const e of evs) {
+    const st = new Date(e.start); if (isNaN(st) || st.getTime() < lo.getTime() || st.getTime() >= hi) continue;
+    const k = (e.title || '') + '|' + st.getTime(); if (seen.has(k)) continue; seen.add(k);
+    sched.push({ d: ymd(st), t: e.allDay ? '' : String(st.getHours()).padStart(2, '0') + ':' + String(st.getMinutes()).padStart(2, '0'), title: String(e.title || '일정').slice(0, 40) });
+  }
+  sched.sort((a, b) => (a.d + a.t).localeCompare(b.d + b.t));
+  const bc = briefCfg(), w = Object.assign({ name: '서울', lat: 37.5665, lon: 126.978 }, bc.weather || {});
+  const nm = (PM && PM.prof && PM.prof.name) || (window.simAuth && simAuth.name && simAuth.name()) || '';
+  try { return !!SimBrief.setMorning(JSON.stringify({ on: !!c.on, t: c.t, name: nm, auto: w.mode === 'auto' || !bc.weather, lat: +w.lat, lon: +w.lon, place: w.name || '', sched: sched.slice(0, 40) })); } catch (e) { return false; }
+}
+function mtOpen() {
+  const c = mtGet(), nat = mtNative();
+  let ov = document.getElementById('mtOv'); if (ov) ov.remove();
+  ov = document.createElement('div'); ov.id = 'mtOv';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px';
+  ov.innerHTML = '<div style="background:var(--card,#1a2033);color:var(--tx,#e8ecf5);border-radius:18px;padding:18px;max-width:380px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.5)">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">☀️ 모닝톡</b><button id="mtX" style="background:none;border:0;color:inherit;font-size:22px">✕</button></div>' +
+    '<div style="margin:8px 0 14px;font-size:13px;opacity:.75;line-height:1.5">매일 아침 정한 시간에 지금 계신 곳 날씨와 유의사항, 오늘 일정을 알림으로 알려드려요.</div>' +
+    '<label style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid rgba(255,255,255,.1)"><span>모닝톡 받기</span><input type="checkbox" id="mtOn" style="width:22px;height:22px"' + (c.on ? ' checked' : '') + '></label>' +
+    '<label style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid rgba(255,255,255,.1)"><span>알림 시간</span><input type="time" id="mtT" value="' + esc(c.t) + '" style="font-size:18px;padding:6px 8px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:transparent;color:inherit"></label>' +
+    (nat ? '' : '<div style="font-size:12px;color:#f5a623;margin:6px 0">이 기기의 앱은 모닝톡 알림을 아직 지원하지 않아요. 앱을 최신 버전으로 업데이트해 주세요.</div>') +
+    '<div style="display:flex;gap:8px;margin-top:12px"><button id="mtTest" style="flex:1;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:transparent;color:inherit">지금 테스트</button><button id="mtOk" style="flex:1;padding:12px;border-radius:12px;border:0;background:#2aa7e0;color:#fff;font-weight:700">저장</button></div>' +
+    '<div style="font-size:11px;opacity:.6;margin-top:10px;line-height:1.5">알림이 안 오면 폰 설정에서 이 앱의 알림·정확한 알람 허용과 배터리 \'제한 없음\'을 확인해 주세요. 위치 권한을 주면 지금 계신 곳 날씨로 알려드려요.</div></div>';
+  document.body.appendChild(ov);
+  const q = id => ov.querySelector('#' + id), close = () => ov.remove();
+  q('mtX').onclick = close; ov.addEventListener('click', e => { if (e.target === ov) close(); });
+  const save = async () => { const v = { on: q('mtOn').checked, t: q('mtT').value || '07:30' }; ls.set(MT.k, JSON.stringify(v)); const ok = await mtSync(); return ok; };
+  q('mtOk').onclick = async () => { const ok = await save(); toast(!mtNative() ? '저장했어요 (앱을 업데이트하면 알림이 와요)' : ok ? (q('mtOn').checked ? '모닝톡을 ' + q('mtT').value + '에 보내드릴게요' : '모닝톡을 껐어요') : '저장에 실패했어요'); close(); };
+  q('mtTest').onclick = async () => { if (!mtNative()) return toast('앱을 최신 버전으로 업데이트해 주세요'); await save(); try { SimBrief.testMorning(); toast('잠시 뒤 알림이 와요'); } catch (e) { toast('테스트에 실패했어요'); } };
+}
+setTimeout(() => { try { mtSync(); } catch (e) {} }, 6000); setInterval(() => { try { mtSync(); } catch (e) {} }, 30 * 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => { try { mtSync(); } catch (e) {} }, 2500); });
 let koVoice = null;
 function pickVoice() { try { koVoice = (speechSynthesis.getVoices() || []).find(v => /^ko/i.test(v.lang)) || null; } catch (e) {} }
 if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }

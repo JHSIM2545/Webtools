@@ -275,10 +275,10 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 <script src="ui-guard.js" defer></script>
 <script src="appmenu.js" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=396;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=397;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='So<span>Cool</span>';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=396" defer></script>
+<script src="sync.js?bg=1&v=397" defer></script>
 </head>
 <body>
 <div class="bar">
@@ -3634,6 +3634,27 @@ async function phoneFallback(name) {   // 연락처에 없을 때: SIM Map 장�
   return lkShow('전화번호가 등록된 곳 ' + items.length + '곳', items, '');
 }
 
+/* "카톡매니저 열어줘" 같은 말로 SIM Tools 의 다른 화면(도구)을 연다 — 분명히 '열어/켜/실행' 같은 말과 도구 이름이 함께 있을 때만 */
+const OPEN_TOOLS = [
+  [/(카[카]?오?톡?\s*매니저|카톡\s*매니저|sim\s*(?:message|massage)|심\s*(?:메시지|메세지|메신저)|메시지\s*(?:툴|도구|앱|화면|매니저)|문자\s*(?:작성|툴|도구|앱|화면|매니저))/i, 'message.html', 'SIM Message'],
+  [/(sim\s*phone|심\s*폰|연락처\s*(?:앱|화면|관리|툴)|전화\s*(?:앱\s*)?관리)/i, 'phone.html', 'SIM Phone'],
+  [/(sim\s*calendar|심\s*캘린더|캘린더|달력)\s*(?:앱|화면|툴)?/i, 'calendar.html', 'SIM Calendar'],
+  [/(sim\s*brief|심\s*브리프|브리핑\s*(?:앱|화면|툴|설정)?)/i, 'brief.html', 'SIM Brief'],
+  [/(sim\s*map|심\s*맵|지도\s*(?:앱|화면|툴))/i, 'map.html', 'SIM Map'],
+  [/(sim\s*note|심\s*노트|노트\s*(?:앱|화면|툴)|필기\s*(?:앱|화면|툴))/i, 'note.html', 'SIM Note'],
+  [/(sim\s*calculator|계산기)/i, 'calc.html', 'SIM Calculator']
+];
+function openToolCmd(text) {
+  const t = String(text || ''); if (t.length > 40 || !/(열어|열기|열어줘|켜|켜줘|실행|띄워|가줘|이동|보여줘)/.test(t)) return false;
+  for (const [re, url, name] of OPEN_TOOLS) {
+    if (!re.test(t)) continue;
+    if (url === 'calendar.html' && /일정|스케줄/.test(t) && !/(앱|화면|툴|캘린더|달력)\s*(열|켜|실행|띄)/.test(t)) return false;
+    bot(name + ' 화면을 열게요.', { btns: [{ label: name + ' 열기', href: url, primary: true }] });
+    setTimeout(() => { try { location.href = url; } catch (e) {} }, 700);
+    return true;
+  }
+  return false;
+}
 async function handleText(raw, viaAI) {
   const text = String(raw || '').trim(); if (!text) return;
   if (!viaAI) addMsg('me', esc(text)); if (!viaAI && !LIVE.on) { hEnsure(); hLog('me', text); if (RES) RES.turns.push({ r: 'me', t: text, at: Date.now() }); pmNote('me', text); } if (ONB && !viaAI) return onbAnswer(text); const n = NLU.normalize(text);
@@ -3653,6 +3674,7 @@ async function handleText(raw, viaAI) {
   if (!viaAI && window.simAuth && window.simAuth.isOwner()) { const ai = await salesAI(text); if (ai && ai.none) { /* AI: 일보 질문 아님 → 아래 일반 처리 */ } else { const si = ai || salesIntent(text); if (si) return salesAsk(si); } }   // 영업일보 조회   // 기억 저장·조회·삭제 (기기 안에서만 처리)
   if (!viaAI && looksLikeMessage(text) && await importMessage(text)) return;   // 문자 붙여넣기 → 일정 자동 등록
   if (!viaAI && webChat(text)) return;
+  if (!viaAI && openToolCmd(text)) return;
   if (!viaAI && ksiIntent(text)) return kkSalesFind(text);
   if (!viaAI) { const ac = agendaCmd(text) || impCmd(text) || kkSchedCmd(text) || kkSalesCmd(text); if (ac) return bot(ac); }
   if (!viaAI && vaultCmd(text)) return;

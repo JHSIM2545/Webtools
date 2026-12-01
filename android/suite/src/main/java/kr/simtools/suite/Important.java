@@ -75,7 +75,8 @@ final class Important {
             if (!o.optBoolean("on", true) || text == null || text.isEmpty()) return;
             String t = norm(text), why = "";
             JSONArray w = o.optJSONArray("words");
-            if (w != null) for (int i = 0; i < w.length() && why.isEmpty(); i++) { String k = norm(w.optString(i)); if (!k.isEmpty() && t.contains(k)) why = w.optString(i); }
+            // 메일(예: Knox Portal 공지)은 키워드로는 알리지 않고, 중요한 사람으로 지정했을 때만 알린다
+            if (w != null && !"mail".equals(kind)) for (int i = 0; i < w.length() && why.isEmpty(); i++) { String k = norm(w.optString(i)); if (!k.isEmpty() && t.contains(k)) why = w.optString(i); }
             JSONArray pe = o.optJSONArray("people");
             if (why.isEmpty() && pe != null) for (int i = 0; i < pe.length() && why.isEmpty(); i++) { String k = norm(pe.optString(i)); if (!k.isEmpty() && (norm(sender).contains(k) || norm(room).contains(k))) why = pe.optString(i); }
             if (why.isEmpty()) return;

@@ -45,16 +45,18 @@ jobs:
           gradle -p android :suite:assembleAssistantDebug --no-daemon --stacktrace
           -PverCode=${{ github.run_number }} -PbuildTime=$(date +%s)000 -PverName=$(cat VERSION).${{ github.run_number }}
       - name: 파일 이름 정리
-        run: cp "$(find android/suite/build/outputs/apk -name '*.apk' | head -n1)" SIM-Assistant.apk
+        run: |
+          cp "$(find android/suite/build/outputs/apk -name '*.apk' | head -n1)" SoCool.apk
+          cp SoCool.apk SIM-Assistant.apk   # 예전 설치본의 앱 안 업데이트가 이 이름으로 찾으므로 한동안 같이 둔다
       - uses: actions/upload-artifact@v4
         with:
-          name: SIM-Assistant-apk
-          path: SIM-Assistant.apk
+          name: SoCool-apk
+          path: SoCool.apk
       - name: 릴리스로 올리기
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
           gh release view assistant-latest >/dev/null 2>&1 || gh release create assistant-latest --title "SoCool (단독 앱)" --notes "SoCool(SIM Assistant) 단독 APK" --latest=false
-          gh release upload assistant-latest SIM-Assistant.apk --clobber
+          gh release upload assistant-latest SoCool.apk SIM-Assistant.apk --clobber
           gh release edit assistant-latest --notes "build=${{ github.run_number }}"

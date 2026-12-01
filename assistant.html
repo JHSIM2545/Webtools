@@ -275,12 +275,14 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 <script src="ui-guard.js" defer></script>
 <script src="appmenu.js" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=409;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=410;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=409" defer></script>
+<script src="sync.js?bg=1&v=410" defer></script>
 </head>
 <body>
+<div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
+<script>try{var __s=window.SimApp&&JSON.parse(window.SimApp.info());if(__s&&__s.pkg==='kr.simtools.assistant'&&!sessionStorage.getItem('SIMAS_SPL')){var __e=document.getElementById('spl');__e.style.display='flex';setTimeout(function(){try{var e=document.getElementById('spl');if(e){e.style.opacity='0';setTimeout(function(){e.remove()},450)}}catch(x){}},8000);}else{var __e2=document.getElementById('spl');if(__e2)__e2.remove();}}catch(e){var q=document.getElementById('spl');if(q)q.remove();}</script>
 <div class="bar">
   <a class="back" href="index.html" title="SIM Tools">‹</a>
   <button id="btnDrw" title="메뉴" aria-label="메뉴">☰</button>
@@ -1926,7 +1928,7 @@ async function geminiCall(phone, text, mode, extra) {
 /* ───── AI 처리 중 표시 + 효과음("뚜둑뚜두 뚜둑뚜두") ───── */
 const Busy = (() => {
   let n = 0, timer = null, guard = null, nextAt = 0, cyc = null;
-  const on = () => ls.get('SIMAS_BUSYSND', '1') === '1';
+  const on = () => !window.__quietBusy && ls.get('SIMAS_BUSYSND', '1') === '1';
   function click(t, f, v) {   // 나무 두드리는 듯한 짧은 소리 하나
     const c = cyc || actx; if (!c) return;
     const o = c.createOscillator(), g = c.createGain();
@@ -4101,6 +4103,17 @@ function recipeOne(rec) {
   return bot(rec.title + ' 레시피를 화면에 띄웠어요.', { html: recCard(rec), say: full, btns: [{ label: '🔊 읽어주기', primary: true, fn: () => { lastVoice = true; speak(full); } }, { label: '⏹ 멈춤', fn: stopSpeak }] });
 }
 
+/* ───── 스플래시: 앱을 처음 열 때 로고를 잠깐 보여 주는 동안, 첫 인사를 뒤에서 준비해 두었다가 스플래시가 사라지면 한꺼번에 보여 준다 ───── */
+const SPL = { on: !!document.getElementById('spl') && document.getElementById('spl').style.display !== 'none', t0: Date.now(), q: [], done: false };
+function gbot(t, o) { if (SPL.on) SPL.q.push([t, o]); else bot(t, o); }
+function splEnd() {
+  if (!SPL.on) return; SPL.on = false;
+  const el = document.getElementById('spl'); try { sessionStorage.setItem('SIMAS_SPL', '1'); } catch (e) {}
+  window.__quietBusy = false;
+  if (el) { el.style.opacity = '0'; setTimeout(() => { try { el.remove(); } catch (e) {} }, 450); }
+  SPL.q.splice(0).forEach(x => { try { bot(x[0], x[1]); } catch (e) {} });
+}
+function splAfter(p) { const wait = Math.max(0, 1500 - (Date.now() - SPL.t0)); Promise.resolve(p).catch(() => {}).then(() => setTimeout(splEnd, wait)); setTimeout(splEnd, 6500); }
 async function pmWelcomeBasic(follow) {   // (AI 인사가 안 될 때의 대비) 접속 인사: 매번 같은 말이 아니도록 일정·날씨·뉴스·관심사·지난 대화 중 하나를 돌려 가며 꺼낸다
   const h = new Date().getHours(), nm = PM.prof.name ? PM.prof.name + '님, ' : '';
   const hi = h < 5 ? '늦은 시간이네요' : h < 11 ? '좋은 아침이에요' : h < 14 ? '점심 시간이네요' : h < 18 ? '좋은 오후예요' : '좋은 저녁이에요';
@@ -4138,8 +4151,8 @@ async function pmWelcomeBasic(follow) {   // (AI 인사가 안 될 때의 대비
   } catch (e) { say = ''; used = 'plain'; }
   st.last = used; try { ls.set('SIMAS_HI', JSON.stringify(st)); } catch (e) {}
   if (!say) { const tails = ['', ' 오늘은 무엇을 도와드릴까요?', ' 필요한 게 있으면 말씀하세요.']; if (!PM.prof.name) return; say = tails[Math.floor(Math.random() * tails.length)].trim(); }
-  if (follow) { if (say) bot(say); return; }   // 첫 인사는 이미 띄웠으니 이어지는 말만
-  bot(nm + hi + '.' + (say ? ' ' + say : ''));
+  if (follow) { if (say) gbot(say); return; }   // 첫 인사는 이미 띄웠으니 이어지는 말만
+  gbot(nm + hi + '.' + (say ? ' ' + say : ''));
 }
 const GREET_URL = 'https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-greet', MKT_URL = 'https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/brief-market';
 const tmo = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
@@ -4147,7 +4160,7 @@ async function pmWelcome() {   // 접속 인사: 날씨·증시·가족 근황·
   if (!gKey() || !aiUsable()) return pmWelcomeBasic();
   const h = new Date().getHours(), nm = PM.prof.name ? PM.prof.name + '님, ' : '';
   const hi = h < 5 ? '늦은 시간이네요' : h < 11 ? '좋은 아침이에요' : h < 14 ? '점심 시간이네요' : h < 18 ? '좋은 오후예요' : '좋은 저녁이에요';
-  const quick = !!PM.prof.name; if (quick) bot(nm + hi + '.');   // 인사 첫마디는 즉시(AI 문장은 준비되는 대로 이어서)
+  const quick = !!PM.prof.name; if (quick) gbot(nm + hi + '.');   // 인사 첫마디는 즉시(AI 문장은 준비되는 대로 이어서)
   const td = todayStr(), now = Date.now(), DAY = 864e5, d0 = new Date();
   let st = {}; try { st = JSON.parse(ls.get('SIMAS_HI', '{}')) || {}; } catch (e) {}
   const f = { now: d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0') + ' ' + ['일', '월', '화', '수', '목', '금', '토'][d0.getDay()] + '요일 ' + h + '시' };
@@ -4173,7 +4186,7 @@ async function pmWelcome() {   // 접속 인사: 날씨·증시·가족 근황·
     if (!r.ok || !j.ok || !j.text) throw new Error('greet');
     st.last = j.topic; st.hist = (st.hist || []).concat([j.text]).slice(-4); if (j.topic === '일정') st.sd = td;
     ls.set('SIMAS_HI', JSON.stringify(st));
-    bot(quick ? j.text : nm + hi + '. ' + j.text);
+    gbot(quick ? j.text : nm + hi + '. ' + j.text);
   } catch (e) { return pmWelcomeBasic(quick); }
 }
 /* ───── 로그인 보관함: 아이디·비밀번호는 폰 안(Keystore 암호화)에만 저장하고, 사용자가 네이티브 입력창에 직접 넣는다. AI·서버·웹 화면은 값을 보지 못하고, 앱이 같은 사이트의 로그인 칸에 직접 채운다 ───── */
@@ -5025,7 +5038,7 @@ uiApply();
   if (!SR) sys('이 브라우저는 음성 인식을 지원하지 않아요. 키보드의 🎤(받아쓰기)를 쓰거나 Chrome·Safari에서 열어 주세요.');
   else if (ios && standalone) sys('iPhone 홈 화면 앱에서는 음성 인식이 막힐 수 있어요. 안 되면 키보드의 🎤(받아쓰기)를 쓰거나 Safari에서 열어 주세요.');
   if (memOnly) sys('이 브라우저는 저장소를 쓸 수 없어 임시로만 동작해요. 닫으면 사라져요.');
-  try { pmWelcome().catch(() => {}); } catch (e) {} setTimeout(fsNag, 7000); setTimeout(() => { try { kkDigest(); } catch (e) {} }, 9000); setTimeout(() => { try { onbStart(); } catch (e) {} }, 2000);
+  try { if (SPL.on) { window.__quietBusy = true; splAfter(pmWelcome()); } else pmWelcome().catch(() => {}); } catch (e) { splEnd(); } setTimeout(fsNag, 7000); setTimeout(() => { try { kkDigest(); } catch (e) {} }, 9000); setTimeout(() => { try { onbStart(); } catch (e) {} }, 2000);
 })();
 })();
 </script>

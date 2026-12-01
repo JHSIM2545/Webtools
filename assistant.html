@@ -275,10 +275,10 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 <script src="ui-guard.js" defer></script>
 <script src="appmenu.js" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=404;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=405;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='So<span>Cool</span>';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=404" defer></script>
+<script src="sync.js?bg=1&v=405" defer></script>
 </head>
 <body>
 <div class="bar">
@@ -2541,9 +2541,9 @@ async function kkDigest() {
     let ds = []; try { ds = JSON.parse(ls.get(KD.ds, '[]')) || []; } catch (e) {}
     const disc = ((j && j.discounts) || []).filter(x => { const k = String(ksHash(x.what)); if (ds.includes(k)) return false; ds.push(k); return true; });
     ls.set(KD.ds, JSON.stringify(ds.slice(-60)));
-    const head = '💬 새 카톡 ' + use.length + '건(' + roomN + '개 방)';
-    const sum = j && j.summary ? j.summary : (j ? '' : '새 카톡이 ' + use.length + '건 있어요. (요약은 지금 만들지 못했어요)');
-    if (sum || disc.length) bot(head + ' — ' + sum + (disc.length ? ' 주요 할인 정보도 있네요: ' + disc.map(x => x.what).join(' / ') : ''), { html: '<b>' + esc(head) + '</b>' + (sum ? '<span class="sub" style="display:block;margin-top:4px">' + esc(sum) + '</span>' : '') + (disc.length ? '<span class="sub" style="display:block;margin-top:6px">🏷 주요 할인 정보도 있네요</span>' + disc.map(x => '<span class="sub" style="display:block">• ' + esc(x.what) + (x.room ? ' <small>(' + esc(x.room) + ')</small>' : '') + '</span>').join('') : ''), quiet: false });
+    const head = '💬 새 카톡 ' + use.length + '건(' + roomN + '개 방)';   // (새 카톡 요약 보고는 더 이상 하지 않음 — 할인 정보·생일·일보 반영만)
+    const sum = '';
+    if (sum || disc.length) bot(head + (disc.length ? ' — 주요 할인 정보도 있네요: ' + disc.map(x => x.what).join(' / ') : ''), { html: '<b>' + esc(head) + '</b>' + (sum ? '<span class="sub" style="display:block;margin-top:4px">' + esc(sum) + '</span>' : '') + (disc.length ? '<span class="sub" style="display:block;margin-top:6px">🏷 주요 할인 정보도 있네요</span>' + disc.map(x => '<span class="sub" style="display:block">• ' + esc(x.what) + (x.room ? ' <small>(' + esc(x.room) + ')</small>' : '') + '</span>').join('') : ''), quiet: false });
     /* 생일 */
     let bd = {}; try { bd = JSON.parse(ls.get(KD.bd, '{}')) || {}; } catch (e) {} const td = todayStr(); if (!bd[td]) bd = { [td]: [] };
     for (const b of ((j && j.birthdays) || [])) {

@@ -97,6 +97,7 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(check, 800); });
   })();
   const OLDAPK = !NA && !!(window.SimSession || window.SimShare);   // 안드로이드 앱인데 ⋯ 메뉴 창구(SimApp)가 아직 없는 옛 APK
+  const browserDl = () => { try { const u = new URL(SOLO ? 'get-socool.html' : 'get-app.html', location.href).href; if (window.SimSession && window.SimSession.openBrowser) window.SimSession.openBrowser(u); else window.open(u, '_blank'); } catch (e) {} };   // 앱 안 내려받기가 막힐 때: 브라우저로 받기
   const nativeInfo = () => { try { return NA ? JSON.parse(NA.info()) : null; } catch (e) { return null; } };
   const appName = () => { const h = document.querySelector('header h1, .bar h1'); return h ? h.textContent.replace(/\s+/g, ' ').trim() : document.title; };
 
@@ -127,11 +128,12 @@
     ];
     bd.innerHTML = rows.map(r => '<div class="simvm-row"><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>').join('') +
       '<div class="simvm-st' + (OLDAPK ? ' up' : '') + '" id="svSt">' + (OLDAPK ? '이 앱은 구버전이라 빌드 번호·앱 업데이트를 여기서 볼 수 없어요.\nSIM Tools 런처 → 앱 추가에서 이 앱을 업데이트(재설치)하면 모든 기능이 열려요.' : '"업데이트 확인"을 눌러 새 버전이 있는지 확인하세요.') + '</div>' +
-      '<div class="simvm-act"><button id="svChk" class="pri">🔄 업데이트 확인</button><button id="svApp" class="pri" hidden>⬇ 앱 업데이트</button><button id="svWeb" class="pri" hidden>♻ 화면 새로 받기</button></div>';
+      '<div class="simvm-act"><button id="svChk" class="pri">🔄 업데이트 확인</button><button id="svApp" class="pri" hidden>⬇ 앱 업데이트</button><button id="svBr" class="pri" hidden>🌐 브라우저로 받기</button><button id="svWeb" class="pri" hidden>♻ 화면 새로 받기</button></div>';
     const $ = id => bd.querySelector('#' + id), st = (t, k) => { const e = $('svSt'); if (e) { e.className = 'simvm-st' + (k ? ' ' + k : ''); e.textContent = t; } };
     $('svWeb').onclick = () => { st('화면을 새로 받는 중…'); webApply(); };
     $('svApp').onclick = () => { if (NA) NA.installUpdate(); };
-    window.__simAppUpdSt = s => s.indexOf('prog:') === 0 ? (p => st('내려받는 중 ' + p[1] + '%' + (p[2] ? ' — ' + p[2] : ''), 'up'))(s.split(':')) : s === 'wait' ? st('내려받았어요. 이 화면으로 돌아오면 설치 화면이 열려요.', 'up') : s.indexOf('failc') === 0 ? st('내려받기 실패 (코드 ' + s.slice(5) + '). 인터넷·저장공간을 확인하고 다시 시도해 주세요.', 'err') : st(s === 'start' ? '새 버전을 내려받는 중… (알림창에서 진행 상황을 볼 수 있어요)' : s === 'browser' ? '브라우저에서 내려받은 뒤, 받은 파일을 열어 설치해 주세요.' : s === 'done' ? '내려받았어요. 설치 화면에서 "설치"를 눌러 주세요.' : s === 'perm' ? '설정에서 "이 출처 허용"을 켠 뒤 돌아와 다시 눌러 주세요.' : '내려받기·설치에 실패했어요. 인터넷을 확인하고 다시 시도해 주세요.', s === 'fail' || s === 'perm' ? 'err' : 'up');
+    $('svBr').onclick = browserDl;
+    window.__simAppUpdSt = s => s.indexOf('prog:') === 0 ? (p => st('내려받는 중 ' + p[1] + '%' + (p[2] ? ' — ' + p[2] : ''), 'up'))(s.split(':')) : s === 'wait' ? st('내려받았어요. 이 화면으로 돌아오면 설치 화면이 열려요.', 'up') : s.indexOf('failc') === 0 ? (st('내려받기 실패 (코드 ' + s.slice(5) + '). 인터넷·저장공간을 확인하고 다시 시도하거나, 아래 "브라우저로 받기"로 받아 설치해 주세요.', 'err'), $('svBr').hidden = false) : st(s === 'start' ? '새 버전을 내려받는 중… (알림창에서 진행 상황을 볼 수 있어요)' : s === 'browser' ? '브라우저에서 내려받은 뒤, 받은 파일을 열어 설치해 주세요.' : s === 'done' ? '내려받았어요. 설치 화면에서 "설치"를 눌러 주세요.' : s === 'perm' ? '설정에서 "이 출처 허용"을 켠 뒤 돌아와 다시 눌러 주세요.' : '내려받기·설치에 실패했어요. 인터넷을 확인하고 다시 시도해 주세요.', s === 'fail' || s === 'perm' ? 'err' : 'up');
     $('svChk').onclick = async () => {
       const b = $('svChk'); b.disabled = true; st('확인하는 중…');
       const nat = NA ? new Promise(res => { const t = setTimeout(() => res({ ok: false, err: '응답 없음' }), 15000); window.__simAppUpd = r => { clearTimeout(t); res(r || { ok: false }); }; NA.checkUpdate(); }) : Promise.resolve(null);
@@ -171,10 +173,10 @@
         const [lb, lt] = last.split('|'); if (lb === String(r.latest) && Date.now() - (+lt || 0) < 12 * 3600e3) return;   // 같은 새 버전은 12시간에 한 번만 알린다
         try { localStorage.setItem(ASK, r.latest + '|' + Date.now()); } catch (e) {}
         const bd = modal('새 버전이 있어요');
-        bd.innerHTML = '<div class="simvm-st up">SoCool 새 버전(빌드 #' + esc(r.latest) + ', 현재 #' + esc(r.current) + ')이 나왔어요.\n"지금 업데이트"를 누르면 설치 파일을 받아요.</div><div class="simvm-act"><button id="nvGo" class="pri">⬇ 지금 업데이트</button><button id="nvLater">나중에</button></div>';
+        bd.innerHTML = '<div class="simvm-st up">SoCool 새 버전(빌드 #' + esc(r.latest) + ', 현재 #' + esc(r.current) + ')이 나왔어요.\n"지금 업데이트"를 누르면 설치 파일을 받아요.</div><div class="simvm-act"><button id="nvGo" class="pri">⬇ 지금 업데이트</button><button id="nvBr" class="pri">🌐 브라우저로 받기</button><button id="nvLater">나중에</button></div>';
         const st = x => { const e = bd.querySelector('.simvm-st'); if (e) e.textContent = x; };
-        bd.querySelector('#nvLater').onclick = closeModal;
-        bd.querySelector('#nvGo').onclick = () => { bd.querySelector('#nvGo').disabled = true; st('내려받는 중…'); window.__simAppUpdSt = x => st(String(x).indexOf('prog:') === 0 ? '내려받는 중 ' + String(x).split(':')[1] + '%' : x === 'wait' ? '내려받았어요. 설치 화면이 열려요.' : '설치 화면을 여는 중…'); try { NA.installUpdate(); } catch (e) { st('업데이트를 시작하지 못했어요. ⋯ → 버전·업데이트에서 다시 해 주세요.'); } };
+        bd.querySelector('#nvLater').onclick = closeModal; bd.querySelector('#nvBr').onclick = browserDl;
+        bd.querySelector('#nvGo').onclick = () => { bd.querySelector('#nvGo').disabled = true; st('내려받는 중…'); window.__simAppUpdSt = x => st(String(x).indexOf('prog:') === 0 ? '내려받는 중 ' + String(x).split(':')[1] + '%' : x === 'wait' ? '내려받았어요. 설치 화면이 열려요.' : String(x).indexOf('fail') === 0 ? '내려받기에 실패했어요. "브라우저로 받기"를 눌러 주세요.' : '설치 화면을 여는 중…'); try { NA.installUpdate(); } catch (e) { st('업데이트를 시작하지 못했어요. ⋯ → 버전·업데이트에서 다시 해 주세요.'); } };
       };
       NA.checkUpdate();
     } catch (e) {}

@@ -275,10 +275,10 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 <script src="ui-guard.js" defer></script>
 <script src="appmenu.js" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=403;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=404;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='So<span>Cool</span>';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=403" defer></script>
+<script src="sync.js?bg=1&v=404" defer></script>
 </head>
 <body>
 <div class="bar">
@@ -1000,6 +1000,11 @@ function addMsg(kind, html, btns, tok) {
 /* 어시스턴트 말풍선: plain=읽어줄 문장, html=화면에 보일 내용(없으면 plain) */
 function bot(plain, o) {
   o = o || {};
+  /* AI 가 일정 추출용 JSON({"events":[…]})을 그대로 내보낸 경우: 날것의 JSON 대신 읽기 좋게 풀어 보여 준다 */
+  if (typeof plain === 'string' && !o.html && /^\s*\{\s*"events"\s*:/.test(plain)) {
+    try { const r = parseEv(plain); plain = r.events.length ? '📅 일정 후보: ' + r.events.map(e => e.date + ' ' + e.title + (e.time ? ' ' + e.time : '')).join(' / ') + ' — 등록하려면 "일정 등록해줘"라고 말씀해 주세요.' : ''; } catch (e) { plain = ''; }
+    if (!plain) return;
+  }
   if (!LIVE.on && plain) { try { hEnsure(); hLog('bot', plain); if (RES) RES.turns.push({ r: 'bot', t: plain, at: Date.now() }); pmNote('bot', plain); } catch (e) {} }
   addMsg('bot', o.html || esc(plain), o.btns, o.tok);
   if (o.quiet) return;   // 백그라운드에서 끝난 결과는 소리 없이 대화에만 넣는다

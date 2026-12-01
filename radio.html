@@ -202,6 +202,7 @@ audio{display:none}
 <header>
   <a class="back" href="index.html" aria-label="런처로">‹</a>
   <h1><img class="appicon" src="radio-icon-192.png" alt="">SIM <span>Radio</span></h1>
+  <script>try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){document.title='SoCool Radio';var __h=document.querySelector('header h1');if(__h){var __ic=__h.querySelector('img');__h.innerHTML='';if(__ic)__h.appendChild(__ic);__h.insertAdjacentHTML('beforeend','<b style="color:#fff">So</b><b style="color:#38bdf8">Cool</b> <span>Radio</span>');}var __b=document.querySelector('header a.back, a.back');if(__b)__b.setAttribute('href','assistant.html');}}catch(e){}</script>
   <div class="spacer"></div>
 </header>
 
@@ -626,6 +627,16 @@ audio{display:none}
   layoutDisp();
 
   drawScale(); paintVol(); paintFreq(); fit(); setTimeout(fit, 80); setTimeout(fit, 400);
+  /* ?play=<방송 id 또는 이름> 으로 열면 전원을 켜고 그 채널을 바로 튼다 (예: ?play=mfm) */
+  try {
+    const q = new URLSearchParams(location.search).get('play');
+    if (q) {
+      const k = q.toLowerCase().replace(/\s+/g, '');
+      const st = ST.find(x => x.id === k) || ST.find(x => x.n.toLowerCase().replace(/\s+/g, '') === k) || ST.find(x => x.n.toLowerCase().replace(/\s+/g, '').indexOf(k) >= 0);
+      if (st) setTimeout(() => { if (!power) setPower(true); tuneTo(st.f, false); onFreq(true); }, 300);
+      else if (q === '1' || q === 'on') setTimeout(() => { if (!power) setPower(true); }, 300);
+    }
+  } catch (e) {}
 })();
 </script>
 </body>

@@ -275,10 +275,10 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 <script src="ui-guard.js" defer></script>
 <script src="appmenu.js" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=399;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=402;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='So<span>Cool</span>';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=399" defer></script>
+<script src="sync.js?bg=1&v=402" defer></script>
 </head>
 <body>
 <div class="bar">
@@ -3644,6 +3644,44 @@ const OPEN_TOOLS = [
   [/(sim\s*note|심\s*노트|노트\s*(?:앱|화면|툴)|필기\s*(?:앱|화면|툴))/i, 'note.html', 'SIM Note'],
   [/(sim\s*calculator|계산기)/i, 'calc.html', 'SIM Calculator']
 ];
+/* "라디오 듣자" → SoCool Radio 화면 / "MBC FM4U 라디오 듣자" → 화면을 열면서 그 채널을 바로 튼다 */
+const RADIO_CH = [
+  [/fm\s*4\s*u|에프엠\s*포유|엠비씨\s*(?:fm|에프엠)|mbc\s*(?:fm\b|에프엠)(?!\s*4)?/i, 'mfm', 'MBC FM4U'],
+  [/mbc\s*표준|엠비씨\s*표준|표준\s*fm/i, 'sfm', 'MBC 표준FM'],
+  [/쿨\s*fm|kbs\s*쿨|케이비에스\s*쿨/i, 'kbs2fm', 'KBS 쿨FM'],
+  [/클래식\s*fm|kbs\s*클래식/i, 'kbs1fm', 'KBS 클래식FM'],
+  [/행복\s*fm|kbs\s*행복|kbs\s*2\s*라디오/i, 'kbs2r', 'KBS 행복FM'],
+  [/kbs\s*3\s*라디오|kbs\s*3\s*r/i, 'kbs3r', 'KBS 3라디오'],
+  [/kbs\s*1\s*라디오|kbs\s*라디오|케이비에스\s*라디오/i, 'kbs1r', 'KBS 1라디오'],
+  [/러브\s*fm|sbs\s*러브/i, 'lovefm', 'SBS 러브FM'],
+  [/파워\s*fm|sbs\s*파워/i, 'powerfm', 'SBS 파워FM'],
+  [/cbs\s*음악|씨비에스\s*음악/i, 'cbsfm', 'CBS 음악FM'],
+  [/cbs\s*표준|씨비에스\s*표준/i, 'cbsam', 'CBS 표준FM'],
+  [/ytn\s*라디오|와이티엔\s*라디오|ytn/i, 'ytn', 'YTN 라디오'],
+  [/tbs\s*efm|티비에스\s*이/i, 'tbsefm', 'tbs eFM'],
+  [/tbs|교통\s*방송|티비에스/i, 'tbsfm', 'TBS FM'],
+  [/국방\s*(?:fm|방송)?/i, 'kfn', '국방FM'],
+  [/국악\s*방송/i, 'gugak', '국악방송'],
+  [/bbs|불교\s*방송/i, 'bbs', 'BBS 불교방송'],
+  [/cpbc|평화\s*방송/i, 'cpbc', 'CPBC 평화방송'],
+  [/ebs\s*(?:fm|라디오)/i, 'ebsfm', 'EBS FM']
+];
+function radioCmd(text) {
+  const t = String(text || '');
+  if (t.length > 40 || !/(듣|틀|켜|들려|재생|라디오\s*(?:열|가|실행|띄))/.test(t)) return false;
+  let hit = null;
+  for (const c of RADIO_CH) if (c[0].test(t)) { hit = c; break; }
+  if (!hit && !/라디오/.test(t)) return false;
+  if (hit && !/라디오|fm|에프엠|방송|듣|틀|켜|들려/i.test(t)) return false;
+  if (hit) {
+    bot('SoCool Radio를 열고 ' + hit[2] + '을(를) 틀게요.', { btns: [{ label: hit[2] + ' 듣기', href: 'radio.html?play=' + hit[1], primary: true }] });
+    setTimeout(() => { try { location.href = 'radio.html?play=' + hit[1]; } catch (e) {} }, 700);
+  } else {
+    bot('SoCool Radio 화면을 열게요.', { btns: [{ label: 'SoCool Radio 열기', href: 'radio.html', primary: true }] });
+    setTimeout(() => { try { location.href = 'radio.html'; } catch (e) {} }, 700);
+  }
+  return true;
+}
 function openToolCmd(text) {
   const t = String(text || '');
   /* 받는 사람·내용 없이 "메세지 보내줘 / 나 메시지 보내고 싶어" 처럼만 말하면 → 메시지 쓰는 화면(SIM Message)을 연다 */
@@ -3681,6 +3719,7 @@ async function handleText(raw, viaAI) {
   if (!viaAI && window.simAuth && window.simAuth.isOwner()) { const ai = await salesAI(text); if (ai && ai.none) { /* AI: 일보 질문 아님 → 아래 일반 처리 */ } else { const si = ai || salesIntent(text); if (si) return salesAsk(si); } }   // 영업일보 조회   // 기억 저장·조회·삭제 (기기 안에서만 처리)
   if (!viaAI && looksLikeMessage(text) && await importMessage(text)) return;   // 문자 붙여넣기 → 일정 자동 등록
   if (!viaAI && webChat(text)) return;
+  if (!viaAI && radioCmd(text)) return;
   if (!viaAI && openToolCmd(text)) return;
   if (!viaAI && ksiIntent(text)) return kkSalesFind(text);
   if (!viaAI) { const ac = agendaCmd(text) || impCmd(text) || kkSchedCmd(text) || kkSalesCmd(text); if (ac) return bot(ac); }

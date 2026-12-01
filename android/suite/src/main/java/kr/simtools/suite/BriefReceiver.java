@@ -449,15 +449,49 @@ public final class BriefReceiver extends BroadcastReceiver {
         finally { if (h != null) h.disconnect(); }
     }
 
+    private static String eunNeun(String w) {
+        if (w == null || w.isEmpty()) return "는";
+        char ch = w.charAt(w.length() - 1);
+        if (ch >= 0xAC00 && ch <= 0xD7A3) return ((ch - 0xAC00) % 28) != 0 ? "은" : "는";
+        return "는";
+    }
+
+    /** 좌표 → 동네 이름(예: 방학동). 실패하면 빈 문자열 */
+    private static String dongName(double lat, double lon) {
+        HttpURLConnection h = null;
+        try {
+            h = (HttpURLConnection) new URL("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=ko&lat=" + lat + "&lon=" + lon).openConnection();
+            h.setRequestProperty("User-Agent", "SoCool/1.0 (morning-talk)");
+            h.setConnectTimeout(4000); h.setReadTimeout(5000);
+            if (h.getResponseCode() != 200) return "";
+            InputStream is = h.getInputStream();
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096]; int n;
+            while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+            JSONObject a = new JSONObject(bo.toString("UTF-8")).optJSONObject("address");
+            if (a == null) return "";
+            String[] keys = {"suburb", "quarter", "neighbourhood", "village", "town", "city_district", "borough", "city"};
+            for (String k : keys) { String v = a.optString(k, "").trim(); if (!v.isEmpty()) return v; }
+            return "";
+        } catch (Exception e) { return ""; }
+        finally { if (h != null) h.disconnect(); }
+    }
+
     /** 모닝톡 문구 만들기 → {title, first, body} */
     static String[] morningText(Context c, JSONObject m) {
         String nm = m.optString("name", "").trim();
         String place = m.optString("place", "").trim();
         double lat = m.optDouble("lat", 37.5665), lon = m.optDouble("lon", 126.978);
         boolean auto = m.optBoolean("auto", true);
+        String dong = "";
         if (auto) {
             Location l = lastLocation(c);
-            if (l != null) { lat = l.getLatitude(); lon = l.getLongitude(); place = ""; }
+            if (l != null) {
+                lat = l.getLatitude(); lon = l.getLongitude(); place = "";
+                String dn = dongName(lat, lon);
+                if (!dn.isEmpty()) { dong = dn; prefs(c).edit().putString("lastDong", dn).apply(); }
+                else dong = prefs(c).getString("lastDong", "");
+            }
         }
         JSONObject w = fetchWeatherJson(lat, lon, place);
         String greet = pick("좋은 아침이에요!", "굿모닝! 잘 주무셨어요?", "일어나셨어요? 좋은 아침이에요!", "상쾌한 아침이네요!", "아침이 밝았어요!");
@@ -469,12 +503,14 @@ public final class BriefReceiver extends BroadcastReceiver {
             try {
                 JSONObject d = w.getJSONArray("daily").getJSONObject(0);
                 String wf = d.optString("wf", ""), emoji = d.optString("emoji", "🌤️");
-                String where = (w.optString("name", "").isEmpty() ? (place.isEmpty() ? "지금 계신 곳" : place) : w.optString("name"));
-                if (auto && place.isEmpty()) where = "지금 계신 곳";
+                String where;
+                if (!dong.isEmpty()) where = "지금 계신 " + dong + eunNeun(dong);
+                else if (!place.isEmpty()) where = place + eunNeun(place);
+                else where = "지금 계신 곳은";
                 boolean hasR = !(d.isNull("min") || d.isNull("max"));
                 int mn = hasR ? (int) Math.round(d.getDouble("min")) : 0, mx = hasR ? (int) Math.round(d.getDouble("max")) : 0;
                 int pop = d.isNull("pop") ? -1 : d.optInt("pop", -1);
-                StringBuilder wl = new StringBuilder(emoji).append(' ').append(where).append(" 오늘 날씨는 ").append(wf);
+                StringBuilder wl = new StringBuilder(emoji).append(' ').append(where).append(" 오늘 ").append(wf);
                 if (hasR) wl.append(", ").append(mn).append("도에서 ").append(mx).append("도 사이예요.");
                 else wl.append("이고 지금 ").append(Math.round(w.getJSONObject("now").getDouble("temp"))).append("도예요.");
                 b.append(wl).append('\n'); first = wl.toString();

@@ -547,12 +547,12 @@
     let c = document.getElementById('soloChip');
     if (!c) {
       c = document.createElement('button'); c.id = 'soloChip'; c.type = 'button';
-      c.style.cssText = 'margin-left:auto;display:inline-flex;align-items:center;gap:7px;max-width:128px;padding:4px 10px 4px 5px;border-radius:999px;border:1px solid var(--line,#2a2f3d);background:var(--panel2,#1b2030);color:inherit;font:inherit;font-size:13px;cursor:pointer;flex:none;overflow:hidden';
+      c.style.cssText = 'margin-left:auto;display:inline-flex;align-items:center;gap:6px;max-width:118px;height:34px;box-sizing:border-box;line-height:1;padding:0 10px 0 5px;border-radius:999px;border:1px solid var(--line,#2a2f3d);background:var(--panel2,#1b2030);color:inherit;font:inherit;font-size:12.5px;cursor:pointer;flex:none;overflow:hidden';
       c.onclick = () => acctMenu();
       const more = bar.querySelector(':scope > .simvm-btn'); bar.insertBefore(c, more || null);
       const h1 = bar.querySelector('h1'); if (h1) h1.style.flex = '1';
     }
-    c.innerHTML = '<span style="display:inline-flex;width:30px;height:30px;flex:none">' + avatar(cUser, 30) + '</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(who(cUser)) + '</span>';
+    c.innerHTML = '<span style="display:inline-flex;width:24px;height:24px;flex:none;align-items:center;justify-content:center">' + avatar(cUser, 22) + '</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(who(cUser)) + '</span>';
     if (c.nextSibling === null && bar.querySelector(':scope > .simvm-btn') && bar.lastElementChild !== bar.querySelector(':scope > .simvm-btn')) { /* 순서 유지 */ }
   }
   async function bgBoot() {

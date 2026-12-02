@@ -229,14 +229,14 @@ public class WebAgentService extends Service {
                 if ("ok".equals(vr)) { step--; note(label, "저장된 로그인 정보로 로그인하는 중"); hist.add("저장된 로그인 정보로 로그인했어요"); trail.add("로그인: 보관함 정보로 진행"); sleep(4000); try { rememberSite(getApplicationContext(), url); } catch (Throwable ignore) {} continue; }
             }
             if (!snap.optBoolean("pw")) loginTries = 0;
-            if (snap.optBoolean("pw") && !snap.optBoolean("cap") && loginTries < 2) {   // 표준 로그인 창: 사이트 화면과 상관없이 앱이 같은 입력창을 보여 주고, 아이디·비밀번호는 앱이 직접 채운다(AI·서버는 관여하지 않음)
+            if (snap.optBoolean("pw") && !snap.optBoolean("cap") && loginTries < 3) {   // 표준 로그인 창: 사이트 화면과 상관없이 앱이 같은 입력창을 보여 주고, 아이디·비밀번호는 앱이 직접 채운다(AI·서버는 관여하지 않음)
                 loginTries++; step--; loginCard = true; loginSubmitted = false; loginErr = loginTries > 1 ? "로그인되지 않은 것 같아요. 아이디·비밀번호를 확인하고 다시 시도해 주세요" : "";
                 note(label, "로그인이 필요해요 · 앱 로그인 창에 입력해 주세요");
                 boolean cont = askUser(label, "로그인이 필요해요. 열린 로그인 창에 아이디와 비밀번호를 입력해 주세요");
                 loginCard = false;
                 if (!cont) { finish(id, meta, label, false, cancelled ? "작업을 중단했어요" : "응답이 없어 멈췄어요", url, step, trail); return; }
                 if (loginSubmitted) { loginSubmitted = false; sleep(4500); try { rememberSite(getApplicationContext(), url); } catch (Throwable ignore) {} hist.add("로그인 정보를 앱 로그인 창으로 입력했어요(AI는 값을 보지 못해요)"); trail.add("로그인: 앱 로그인 창"); continue; }
-                loginTries = 2;   // 사용자가 ‘웹 화면에서 직접’을 골랐다 → 아래 기존 방식으로
+                loginTries = 3;   // 사용자가 보안문자·추가 인증 때문에 ‘웹 화면’을 골랐다 → 아래 기존 방식으로
             }
             if (snap.optBoolean("pw") && !url.equals(lastAsk)) {   // 로그인 화면: 아이디·비밀번호는 사용자가 직접
                 lastAsk = url; step--;

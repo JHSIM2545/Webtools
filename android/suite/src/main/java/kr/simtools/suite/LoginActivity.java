@@ -42,7 +42,7 @@ public class LoginActivity extends Activity {
 
         LinearLayout card = new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL); card.setBackground(bg(Color.WHITE, 24)); card.setPadding(dp(20), dp(20), dp(20), dp(16));
         TextView title = new TextView(this); title.setText(t.trim() + " 로그인"); title.setTextColor(Color.parseColor("#111111")); title.setTextSize(20); title.setTypeface(null, android.graphics.Typeface.BOLD); card.addView(title);
-        TextView sub = new TextView(this); sub.setText("🔒 " + site); sub.setTextColor(Color.parseColor("#777777")); sub.setTextSize(12); sub.setPadding(0, dp(2), 0, dp(10)); card.addView(sub);
+        TextView sub = new TextView(this); sub.setText("🔒 " + site + " · SoCool 로그인"); sub.setTextColor(Color.parseColor("#777777")); sub.setTextSize(12); sub.setPadding(0, dp(2), 0, dp(10)); card.addView(sub);
         err = new TextView(this); err.setTextColor(Color.parseColor("#D32F2F")); err.setTextSize(13); err.setPadding(0, 0, 0, dp(8)); err.setVisibility(View.GONE);
         if (!WebAgentService.loginErr.isEmpty()) { err.setText(WebAgentService.loginErr); err.setVisibility(View.VISIBLE); }
         card.addView(err);
@@ -70,7 +70,7 @@ public class LoginActivity extends Activity {
         LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); np.topMargin = dp(12); card.addView(note, np);
 
         LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setPadding(0, dp(6), 0, 0);
-        Button web = text("웹 화면에서 직접 로그인"), no = text("취소");
+        Button web = text("보안문자·추가 인증 (웹 화면)"), no = text("취소");
         web.setOnClickListener(v -> { sent = true; WebAgentService.resume(true); finish(); });   // 제출 없이 계속 → 서비스가 웹 화면 넘기기로 진행(2차 인증·보안문자용)
         no.setOnClickListener(v -> { sent = true; WebAgentService.resume(false); finish(); });
         row.addView(web, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)); row.addView(no, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));

@@ -273,12 +273,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:50;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=422" defer></script>
+<script src="appmenu.js?v=423" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=422;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=423;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=422" defer></script>
+<script src="sync.js?bg=1&v=423" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -4584,7 +4584,8 @@ async function shopCall(body, ms) {
   catch (e) { return { err: e && e.name === 'AbortError' ? '응답이 늦어요' : '연결 실패' }; } finally { clearTimeout(to); }
 }
 function shopIntent(raw) {
-  const t = String(raw || ''); const site = /다나와/.test(t) ? 'danawa' : /쿠팡/.test(t) ? 'coupang' : '';
+  const t = String(raw || ''); if (typeof webGoal === 'function' && webGoal(t)) return null;   // 접속·로그인·내 계정 일이면 상품 검색이 아니라 브라우저 작업
+  const site = /다나와/.test(t) ? 'danawa' : /쿠팡/.test(t) ? 'coupang' : '';
   if (!site && !/최저가/.test(t)) return null;
   if (!/(검색|찾아|알아|알려|비교|얼마|가격|사양|스펙|최저가|보여)/.test(t)) return null;
   const q = t.replace(/쿠팡|다나와|에서|에서의|최저가|검색해?\s*줘|검색해줘|검색|찾아\s*줘|찾아줘|찾아|알아봐\s*줘|알아봐줘|알아봐|알려\s*줘|알려줘|알려|비교해?\s*줘|비교해줘|비교|가격이?|가격|얼마야|얼마|사양|스펙|보여\s*줘|보여줘|보여|좀|해줘|해\s*봐|줘/g, ' ').replace(/\s+/g, ' ').trim();
@@ -4728,6 +4729,7 @@ const webGoal = t => {
   t = String(t || '').trim(); const m = WEB_RE.exec(t); if (m) return m[1].trim();
   if (WEB_RE2.test(t) && t.length >= 8) return t;
   if (t.length >= 8 && WEB_SITE.test(t) && WEB_AT.test(t) && WEB_VERB.test(t) && !(WEB_SHOP.test(t) && !WEB_MINE.test(t))) return t;   // 가격 비교 같은 일반 상품 조회는 기존 상품 조사로
+  if (t.length >= 6 && WEB_SITE.test(t) && /(배송지|배송\s*주소|기본\s*(배송\s*)?주소|회원\s*정보|계정\s*(정보|설정)|알림\s*설정|주소록)/.test(t) && /(바꿔|변경|수정|등록|설정|추가|삭제|취소|신청|확인|찾아|알려)/.test(t)) return t;   // "쿠팡 기본 배송지를 우리집으로 바꿔줘" 같은 내 계정 설정 변경
   if (t.length >= 6 && WEB_SITE.test(t) && /(배송|택배|주문\s*(내역|조회|목록|확인|상태)|구매\s*내역|결제\s*내역|마이\s*쿠팡|내\s*주문|언제\s*(와|오))/.test(t) && !/(가격|최저가|추천)/.test(t)) return t;   // "쿠팡 배송 어디쯤이야" 처럼 '에서·확인' 같은 말이 없어도 내 주문·배송 조회는 브라우저 작업으로
   return '';
 };
@@ -4748,7 +4750,17 @@ function webCtx() {
     return ((mem ? '[기억] ' + mem + '\n' : '') + lines.join('\n')).slice(-1700);
   } catch (e) { return ''; }
 }
+function webGoalPlus(g) {   // "우리집 주소로" 같은 말을 저장해 둔 주소로 풀어 목표에 덧붙인다(AI가 되묻지 않게)
+  try {
+    const pl = n => { const x = (KB.places || []).find(p => new RegExp('^(우리\\s*)?' + n + '$').test(String(p.name || '').trim())); return x ? (x.addr || x.q || '') : ''; };
+    let add = '';
+    if (/(우리\s*집|내\s*집|집\s*주소|자택)/.test(g)) { const a = PM.prof.homeAddr || PM.prof.home || pl('집'); if (a) add = ' (우리집 주소: ' + a + ')'; }
+    else if (/(사무실|회사\s*주소|직장)/.test(g)) { const a = PM.prof.workAddr || pl('사무실') || pl('회사'); if (a) add = ' (사무실 주소: ' + a + ')'; }
+    return add && !g.includes(add) ? (g + add).slice(0, 290) : g;
+  } catch (e) { return g; }
+}
 function webTry(goal) {
+  goal = webGoalPlus(goal);
   if (!(window.SimBrief && window.SimBrief.webStart)) return { ok: false, error: '브라우저를 직접 조작하는 기능은 새 앱(APK) 업데이트 후에 쓸 수 있어요' };
   const id = 'w' + Date.now(); let ok = false;
   try { ok = SimBrief.webStart(id, gKey(), goal, JSON.stringify({ kind: 'web', goal, ctx: webCtx() }), '브라우저 작업 · "' + goal.slice(0, 16) + (goal.length > 16 ? '…' : '') + '"'); } catch (e) {}

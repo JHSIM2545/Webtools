@@ -569,7 +569,7 @@
       /* 앱 사용 기록(관리자 대시보드용): 로그인한 사람이 앱을 열거나 화면을 열 때 한 번씩 알린다(서버가 1분에 한 번만 받는다) */
       const ping = (ev) => { try {
         const page = (location.pathname.split('/').pop() || 'index').replace(/\.html$/, '') || 'index', m = /Android[^;]*;\s*([^)]+)\)/.exec(navigator.userAgent || '');
-        fetch('https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+        fetch('https://rgamgjdnhunzzwzsbnbs.supabase.co/functions/v1/socool-admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
           body: JSON.stringify({ token: data.session.access_token, op: 'ping', system: SOLO ? 'SoCool' : 'SIM Tools', page, event: ev || 'open', device: m ? m[1].slice(0, 40) : (navigator.platform || '') }) }).catch(() => {});
       } catch (e) {} };
       try { ping('open'); let lp = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lp > 10 * 60e3) { lp = Date.now(); c.auth.getSession().then(r => { if (r.data.session) { data.session = r.data.session; ping('resume'); } }).catch(() => {}); } }); } catch (e) {}

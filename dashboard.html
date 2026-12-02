@@ -53,7 +53,7 @@ h2{font-size:15px;margin:22px 4px 8px;color:var(--ac);letter-spacing:-.2px}
 <script>
 const $ = id => document.getElementById(id), M = $('m');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const FN = 'https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-admin';
+const FN = 'https://rgamgjdnhunzzwzsbnbs.supabase.co/functions/v1/socool-admin', FN_AI = 'https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-admin';
 const num = n => Number(n || 0).toLocaleString('ko-KR');
 const mb = b => b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + ' MB';
 function ago(t) {
@@ -67,7 +67,7 @@ const when = t => { if (!t) return '-'; const d = new Date(t); return isNaN(d) ?
 const bars = (rows, unit) => { const mx = Math.max(1, ...rows.map(r => r.v)); return rows.length ? rows.map(r => '<div style="margin:7px 0"><div class="row"><span class="grow" style="font-size:13px">' + esc(r.name) + '</span><span class="sub">' + num(r.v) + (unit || '') + '</span></div><div class="bar"><i style="width:' + Math.max(2, Math.round(r.v / mx * 100)) + '%"></i></div></div>').join('') : '<div class="sub" style="padding:6px 0">기록이 아직 없어요</div>'; };
 
 function chart(daily) {
-  const W = 640, H = 150, P = 22, n = daily.length, S = [['logins', '#7fe3a0', '로그인'], ['opens', '#38bdf8', '앱 사용'], ['ai', '#ffb35c', 'AI 호출']];
+  const W = 640, H = 150, P = 22, n = daily.length, S = [['active', '#7fe3a0', '활동 사용자'], ['opens', '#38bdf8', '앱 사용']];
   const mx = Math.max(1, ...daily.flatMap(d => S.map(s => d[s[0]]))), X = i => P + (n < 2 ? 0 : i * (W - P * 2) / (n - 1)), Y = v => H - 18 - v / mx * (H - 34);
   let g = '<line x1="' + P + '" x2="' + (W - P) + '" y1="' + (H - 18) + '" y2="' + (H - 18) + '" stroke="#262c3b"/>';
   S.forEach(s => { g += '<polyline fill="none" stroke="' + s[1] + '" stroke-width="2" points="' + daily.map((d, i) => X(i).toFixed(1) + ',' + Y(d[s[0]]).toFixed(1)).join(' ') + '"/>'; });
@@ -82,28 +82,29 @@ function limitBar(used, lim, label) {
 }
 const lim = { db: +(localStorage.getItem('DASH_LIM_DB') || 524288000), st: +(localStorage.getItem('DASH_LIM_ST') || 1073741824) };
 
-function render(j) {
-  const t = j.totals, ai = j.ai, st = j.storage || {}, f = j.features;
-  let h = '<div class="grid">' + [['사용자', t.users], ['오늘 활동', t.active_today], ['7일 활동', t.active_7d], ['7일 로그인', t.logins_7d], ['7일 앱 사용', t.opens_7d], ['7일 AI 호출', t.ai_7d]].map(x => '<div class="tile"><b>' + num(x[1]) + '</b><small>' + x[0] + '</small></div>').join('') + '</div>';
+const PROV = { google: 'Google', email: '이메일', kakao: '카카오', apple: 'Apple' };
+function render(j, ai) {
+  const t = j.totals, st = j.storage || {};
+  let h = '<div class="note" style="margin:0 4px 10px">SoCool 가입자 전용 · 영업일보 사용자와 별개 데이터예요</div><div class="grid">' + [['가입자', t.users], ['7일 신규', t.joined_7d], ['오늘 활동', t.active_today], ['7일 활동', t.active_7d], ['7일 로그인', t.logins_7d], ['7일 앱 사용', t.opens_7d]].map(x => '<div class="tile"><b>' + num(x[1]) + '</b><small>' + x[0] + '</small></div>').join('') + '</div>';
   h += '<h2>일별 추이 (' + j.days + '일)</h2>' + chart(j.daily);
-  h += '<h2>앱 사용자 목록 (' + j.users.length + '명)</h2>' + j.users.map(u =>
-    '<div class="card u"><div class="row"><div class="grow"><span class="nm">' + esc(u.name || u.email) + '</span><span class="tag">' + esc(u.kind) + '</span>' + (u.job ? '<span class="tag">' + esc(u.job) + '</span>' : '') + (u.role && u.role !== '-' ? '<span class="tag">' + esc(u.role) + '</span>' : '') +
-    '<div class="sub">' + esc(u.email || u.phone) + (u.device ? ' · ' + esc(u.device) : '') + '</div></div><div class="sub" style="text-align:right">마지막 활동<br><b style="color:var(--tx)">' + ago(u.last_active) + '</b></div></div>' +
-    '<div class="stats"><div><b>' + num(u.logins) + '</b><small>로그인</small></div><div><b>' + num(u.app_opens) + '</b><small>앱 사용</small></div><div><b>' + num(u.ai_calls) + '</b><small>AI 호출</small></div><div><b>' + num(u.score) + '</b><small>활동량</small></div></div>' +
+  h += '<h2>SoCool 가입자 (' + j.users.length + '명)</h2>' + j.users.map(u =>
+    '<div class="card u"><div class="row"><div class="grow"><span class="nm">' + esc(u.name) + '</span><span class="tag">' + esc(PROV[u.provider] || u.provider) + '</span>' +
+    '<div class="sub">' + esc(u.email) + (u.device ? ' · ' + esc(u.device) : '') + '</div></div><div class="sub" style="text-align:right">마지막 활동<br><b style="color:var(--tx)">' + ago(u.last_active) + '</b></div></div>' +
+    '<div class="stats" style="grid-template-columns:repeat(3,1fr)"><div><b>' + num(u.opens) + '</b><small>앱 사용</small></div><div><b>' + num(u.active_days) + '</b><small>활동 일수</small></div><div><b>' + ago(u.created) + '</b><small>가입</small></div></div>' +
     '<div class="kv" style="margin-top:6px"><span>마지막 로그인</span><span>' + when(u.last_login) + '</span></div>' +
-    ((u.systems.length || u.pages.length || u.fns.length) ? '<div class="chips">' + [].concat(u.systems.map(x => '로그인 ' + x.name + ' ' + x.n), u.pages.map(x => x.name + ' ' + x.n), u.fns.map(x => 'AI ' + x.name + ' ' + x.n)).map(x => '<span>' + esc(x) + '</span>').join('') + '</div>' : '') + '</div>').join('');
-  h += '<h2>주 사용 기능</h2><div class="card"><div class="sub">앱 화면별 사용</div>' + bars(f.app_pages.map(x => ({ name: x.name, v: x.n })), '회') +
-    '<div class="sub" style="margin-top:10px">로그인한 시스템</div>' + bars(f.login_systems.map(x => ({ name: x.name, v: x.n })), '회') + '</div>';
-  h += '<h2>AI 사용량</h2><div class="card"><div class="grid" style="grid-template-columns:repeat(3,1fr)">' + [['오늘', ai.today], ['7일', ai.d7], ['30일', ai.d30]].map(x => '<div class="tile"><b>' + num(x[1].calls) + '</b><small>' + x[0] + ' 호출 · 가중치 ' + num(x[1].weight) + '</small></div>').join('') + '</div>' +
-    '<div style="margin-top:10px"><div class="kv"><span>오늘 가중치 / 일 한도</span><span><b>' + num(ai.today.weight) + '</b> / ' + j.limit + '</span></div><div class="bar ' + (ai.today.weight / j.limit >= .9 ? 'bad' : ai.today.weight / j.limit >= .7 ? 'warn' : '') + '"><i style="width:' + Math.max(1.5, Math.min(100, ai.today.weight / j.limit * 100)) + '%"></i></div></div></div>';
-  h += '<div class="card"><div class="sub">기능별 (가중치 합)</div>' + bars(f.ai_functions.map(x => ({ name: x.name, v: x.weight })), '') + '<div class="sub" style="margin-top:10px">등록 번호별</div>' + bars((ai.by_number || []).map(x => ({ name: x.name, v: x.weight })), '') + '</div>';
-  h += '<h2>저장공간</h2><div class="card">' + (st.db_bytes != null ? limitBar(st.db_bytes, lim.db, '데이터베이스') : '<div class="sub">정보를 가져오지 못했어요</div>') +
+    (u.pages.length ? '<div class="chips">' + u.pages.map(x => '<span>' + esc(x.name + ' ' + x.n) + '</span>').join('') + '</div>' : '') + '</div>').join('');
+  h += '<h2>주 사용 기능</h2><div class="card">' + bars(j.features.pages.map(x => ({ name: x.name, v: x.n })), '회') + '</div>';
+  h += '<h2>AI 사용량</h2>';
+  if (ai) {
+    h += '<div class="card"><div class="grid" style="grid-template-columns:repeat(3,1fr)">' + [['오늘', ai.today], ['7일', ai.d7], ['' + ai.days + '일', ai.dN]].map(x => '<div class="tile"><b>' + num(x[1].calls) + '</b><small>' + x[0] + ' 호출 · 가중치 ' + num(x[1].weight) + '</small></div>').join('') + '</div>' +
+      '<div style="margin-top:10px"><div class="kv"><span>오늘 가중치 / 일 한도</span><span><b>' + num(ai.today.weight) + '</b> / ' + ai.limit + '</span></div><div class="bar ' + (ai.today.weight / ai.limit >= .9 ? 'bad' : ai.today.weight / ai.limit >= .7 ? 'warn' : '') + '"><i style="width:' + Math.max(1.5, Math.min(100, ai.today.weight / ai.limit * 100)) + '%"></i></div></div></div>' +
+      '<div class="card"><div class="sub">기능별 (가중치 합)</div>' + bars(ai.functions.map(x => ({ name: x.name, v: x.weight })), '') + '</div>';
+  } else h += '<div class="card"><div class="sub">AI 사용량을 가져오지 못했어요</div></div>';
+  h += '<h2>저장공간 (SoCool 서버)</h2><div class="card">' + (st.db_bytes != null ? limitBar(st.db_bytes, lim.db, '데이터베이스') : '<div class="sub">정보를 가져오지 못했어요</div>') +
     ((st.buckets || []).map(b => '<div style="margin-top:10px">' + limitBar(+b.bytes, lim.st, '파일 저장소 · ' + esc(b.bucket_id) + ' (' + num(b.files) + '개)') + '</div>').join('')) +
     '<div class="sub" style="margin-top:10px">큰 테이블</div>' + ((st.tables || []).map(x => '<div class="kv"><span>' + esc(x.name) + '</span><span>' + mb(+x.bytes) + '</span></div>').join('')) +
     '<div class="note" style="margin:10px 0 0">한도는 기준값이에요(무료 플랜 가정: DB 500MB, 파일 1GB). 실제 플랜 한도는 Supabase 화면에서 확인하세요. <a href="#" id="chLim" style="color:var(--ac)">한도 바꾸기</a></div></div>';
-  h += '<h2>영업 업무 활동 (TA 활동 로그, ' + j.days + '일)</h2><div class="card">' + bars((j.work.by_consultant || []).map(x => ({ name: x.name, v: x.n })), '건') +
-    '<div class="sub" style="margin-top:10px">최근 활동</div>' + (j.work.recent || []).map(r => '<div class="rec"><b>' + esc(r.who) + '</b> · ' + esc(r.action) + (r.company ? ' · ' + esc(r.company) : '') + ' <span class="sub">' + when(r.at) + '</span></div>').join('') + '</div>';
-  h += '<div class="note">' + (j.notes || []).map(x => '· ' + esc(x)).join('<br>') + '<br>· 기준 시각 ' + when(j.generated) + '</div>';
+  h += '<div class="note">· 앱 사용(실행·화면 열기) 기록은 이 기능을 켠 시점부터 쌓여요<br>· AI 사용량은 등록 전화번호 기준이라 가입자별로 나뉘지 않아요(앱 전체 합계)<br>· 기준 시각 ' + when(j.generated) + '</div>';
   M.innerHTML = h;
   const c = $('chLim'); if (c) c.onclick = e => { e.preventDefault(); const a = prompt('데이터베이스 한도(MB)', Math.round(lim.db / 1048576)); if (a && +a > 0) localStorage.setItem('DASH_LIM_DB', String(+a * 1048576)); const b = prompt('파일 저장소 한도(MB)', Math.round(lim.st / 1048576)); if (b && +b > 0) localStorage.setItem('DASH_LIM_ST', String(+b * 1048576)); location.reload(); };
 }
@@ -114,11 +115,14 @@ async function load() {
   if (!(window.simAuth && window.simAuth.isOwner && window.simAuth.isOwner())) { M.innerHTML = '<div class="msg">🔒 심정환 계정으로 로그인했을 때만 볼 수 있어요.</div>'; return; }
   try {
     const token = await window.simAuth.token();
-    const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, op: 'overview', days: +$('days').value }) });
+    const post = (u, o) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ token }, o)) });
+    const d = +$('days').value;
+    const [r, r2] = await Promise.all([post(FN, { op: 'overview', days: d }), post(FN_AI, { op: 'ai', days: d }).catch(() => null)]);
     const j = await r.json().catch(() => ({}));
     if (r.status === 403) { M.innerHTML = '<div class="msg">🔒 접근 권한이 없어요.</div>'; return; }
     if (!r.ok || !j.ok) throw new Error(j.error || r.status);
-    render(j);
+    let ai = null; try { const a = r2 && r2.ok ? await r2.json() : null; if (a && a.ok) ai = a; } catch (e) {}
+    render(j, ai);
   } catch (e) { M.innerHTML = '<div class="msg">불러오지 못했어요 (' + esc(e.message || e) + ')<br><br><button id="rt" style="padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--tx)">다시 시도</button></div>'; const b = $('rt'); if (b) b.onclick = load; }
 }
 $('rf').onclick = load; $('days').onchange = load;

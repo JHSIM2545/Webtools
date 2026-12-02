@@ -593,6 +593,18 @@ public class MainActivity extends Activity {
         if (req == REQ_FILE && fileCb != null) {
             fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
             fileCb = null;
+        } else if (req == REQ_FILE && "scan".equals(key) && res == RESULT_OK && data != null) {
+            // 사진 창이 떠 있는 동안 폰이 앱을 종료했다가 다시 띄워서 결과를 받을 화면 콜백이 사라진 경우:
+            // 고른 사진을 앱 캐시에 복사해 두고, 화면(scan.html)이 SimShare.takeFiles 로 가져가게 한다
+            Uri[] us = WebChromeClient.FileChooserParams.parseResult(res, data);
+            if (us != null && us.length > 0) {
+                ArrayList<Uri> l = new ArrayList<>();
+                for (Uri u : us) if (u != null) l.add(u);
+                Intent f = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                f.setType("image/*");
+                f.putParcelableArrayListExtra(Intent.EXTRA_STREAM, l);
+                handleShareFiles(f, false);
+            }
         }
     }
 

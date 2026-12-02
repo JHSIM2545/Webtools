@@ -1170,9 +1170,26 @@ async function runExport(kind) {
 }
 $('dPrint').onclick = () => runExport('print'); $('dNote').onclick = () => runExport('note'); $('dDevice').onclick = () => runExport('device'); $('dFolder').onclick = () => runExport('folder'); $('dShare').onclick = () => runExport('share');
 
+/* APK: 사진 창이 떠 있는 동안 폰이 앱을 다시 띄운 경우, 앱이 받아 둔 사진(SimShare)을 가져와 이어서 처리한다 */
+async function consumeNativePick() {
+  if (!window.SimShare || !SimShare.takeFiles) return;
+  let raw = ''; try { raw = SimShare.takeFiles(); } catch (e) { return; }
+  if (!raw) return;
+  window.__recovering = true;
+  let list = []; try { list = JSON.parse(raw); } catch (e) { return; }
+  const files = [];
+  for (const d of list) {
+    try { const r = await fetch('https://simshare.invalid/__share/' + encodeURIComponent(d.id), { cache: 'no-store' }); if (!r.ok) throw new Error('http ' + r.status); const b = await r.blob(); files.push(new File([b], d.name || d.id, { type: d.type || b.type || 'image/jpeg' })); }
+    catch (e) { toast('받아 둔 사진을 읽지 못했어요 (' + ((e && e.message) || e) + ')', 8000); }
+    try { SimShare.release(d.id); } catch (e) {}
+  }
+  if (files.length) { dbg('앱이 받아 둔 사진 ' + files.length + '장'); handleFiles(files); }
+}
+window.__simShareFiles = consumeNativePick;
 paintQuick(); updCounts(); show('cam');
+{ let n = 0; const iv = setInterval(() => { consumeNativePick(); if (++n > 12) clearInterval(iv); }, 600); consumeNativePick(); }   // 앱이 사진을 복사하는 데 걸리는 시간 동안 몇 번 확인
 (() => { const d = lget('simscan.dbg'); if (!d) return; const L = d.split('\n').map(x => x.split('|')), last = L[L.length - 1];
-  if (last && last[1] && !/^(편집 화면|완료)/.test(last[1]) && Date.now() - (+last[0]) < 900000) setTimeout(() => toast('앱이 사진을 처리하다 멈췄어요.<br><small>멈춘 단계: <b>' + esc(last[1]) + '</b><br>' + esc(L.map(x => x[1]).join(' → ')) + (lget('SIM_RELOAD_WHY') ? '<br>다시 불러온 이유: ' + esc(lget('SIM_RELOAD_WHY')) : '') + '</small>', 25000), 800);
+  if (last && last[1] && !/^(편집 화면|완료)/.test(last[1]) && Date.now() - (+last[0]) < 900000) setTimeout(() => window.__recovering || toast('앱이 사진을 처리하다 멈췄어요.<br><small>멈춘 단계: <b>' + esc(last[1]) + '</b><br>' + esc(L.map(x => x[1]).join(' → ')) + (lget('SIM_RELOAD_WHY') ? '<br>다시 불러온 이유: ' + esc(lget('SIM_RELOAD_WHY')) : '') + '</small>', 25000), 4500);
   try { localStorage.removeItem('simscan.dbg'); } catch (e) {} })();
 window.__scan = { pages, detectFromCanvas, detectQuad, quadFromHull, hull, orderQuad, targetSize, warp, enhance, buildPdf, renderResult, aspectZhang, S };   // 점검용
 })();

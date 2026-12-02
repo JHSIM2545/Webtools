@@ -315,7 +315,7 @@
         await nativeInit(c);
         document.addEventListener('visibilitychange', async () => {   // 앱으로 돌아올 때 런처의 최신 세션으로 맞춘다
           if (document.hidden) return; const r = await nativeInit(c);
-          if (!IS_L && (r === 'out' || r === 'in')) location.reload();   // 도구 화면: 로그인/로그아웃 상태가 바뀌었으니 다시 불러온다
+          if (!IS_L && (r === 'out' || r === 'in')) { if (window.simHold) return; try { localStorage.setItem('SIM_RELOAD_WHY', 'vis:' + r + '@' + Date.now()); } catch (e) {} location.reload(); }   // 도구 화면: 로그인/로그아웃 상태가 바뀌었으니 다시 불러온다
         });
       }
       sb = c; return c;

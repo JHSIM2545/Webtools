@@ -273,12 +273,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:50;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=418" defer></script>
+<script src="appmenu.js?v=419" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=418;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=419;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=418" defer></script>
+<script src="sync.js?bg=1&v=419" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -2288,10 +2288,10 @@ const LTOOLS = {
     return { ok: true, answer: koSpeech(j.speech), copied, note: '전체 보고서는 화면에 띄우고 클립보드에 복사했어요. 말로는 answer의 수주·해약·유지감소·유지증가 네 가지만 읽어 주고, 나머지 항목은 읽지 마세요. 마지막에 "전체 내용은 화면에 띄우고 복사해 뒀어요"라고 알려 주세요.' };
   },
   async save_profile(a) {
-    const map = { 이름: 'name', 성함: 'name', 생일: 'birth', 생년월일: 'birth', 나이: 'age', 성별: 'gender', 직업: 'job', 직위: 'title', 직책: 'title', 회사: 'company', 사는곳: 'home', 거주지: 'home' };
+    const map = { 이름: 'name', 성함: 'name', 생일: 'birth', 생년월일: 'birth', 나이: 'age', 성별: 'gender', 직업: 'job', 직위: 'title', 직책: 'title', 회사: 'company', 소속: 'company', 회사명: 'company', 사는곳: 'home', 거주지: 'home', 집주소: 'homeAddr', 주소: 'homeAddr', 사무실주소: 'workAddr', 회사주소: 'workAddr', 직장주소: 'workAddr', 취미: 'hobby', 관심사: 'hobby', 취미관심사: 'hobby' };
     const f = String(a.field || '').replace(/\s/g, ''), k = map[f] || f, v = String(a.value || '').trim();
     if (!PM_LAB.some(l => l[0] === k) || !v) return { ok: false, error: '저장할 항목이나 내용을 알 수 없어요' };
-    PM.prof[k] = v.slice(0, 40); pmSave(); return { ok: true, saved: f + ': ' + v };
+    PM.prof[k] = v.slice(0, 80); pmSave(); return { ok: true, saved: f + ': ' + v };
   },
   async remember(a) {
     const v = String(a.value || '').trim(); if (!v) return { ok: false, error: '기억할 내용이 비었어요' };
@@ -3903,7 +3903,7 @@ const PM = (() => {
   return d;
 })();
 const pmSave = () => ls.set(PM_KEY, JSON.stringify(PM));
-const PM_LAB = [['name', '이름'], ['age', '나이'], ['birth', '생일'], ['gender', '성별'], ['job', '직업'], ['title', '직위'], ['company', '회사'], ['home', '사는 곳']];
+const PM_LAB = [['name', '이름'], ['age', '나이'], ['birth', '생일'], ['gender', '성별'], ['job', '직업'], ['title', '직위'], ['company', '회사·소속'], ['home', '사는 곳'], ['homeAddr', '집 주소'], ['workAddr', '사무실 주소'], ['hobby', '취미·관심사']];
 const PM_KIND = { schedule: '일정', answer: '질문·답', self: '본인', family: '가족', friend: '지인', worry: '걱정', event: '이벤트' };
 const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const hEnsure = () => { if (!LIVE.hid) LIVE.hid = 's' + Date.now(); };
@@ -3915,7 +3915,7 @@ function pmCtx() {   // AI 에게 넘길 기억 요약(글·음성 공통)
   if (sit.length) L.push('최근 상황: ' + sit.map(s => (s.date ? s.date + ' ' : '') + s.text).join(' / '));
   const sm = PM.summ.slice(-2); if (sm.length) L.push('지난 대화 요약: ' + sm.map(x => x.text).join(' / '));
   const f = (KB.facts || []).slice(-30); if (f.length) L.push('사용자가 기억해 두라고 한 것: ' + f.map(x => (x.key ? x.key + ' = ' : '') + x.value).join(' / '));
-  const miss = PM.onb.done || PM.onb.later ? [] : onbMissing().map(s => s.k === 'birth' ? '생일·나이' : PM_LAB.find(l => l[0] === s.k)[1]);
+  const miss = PM.onb.done || PM.onb.later ? [] : onbMissing().filter(s => ONB_BASIC.includes(s.k)).map(s => s.k === 'birth' ? '생일·나이' : PM_LAB.find(l => l[0] === s.k)[1]);
   if (miss.length && (PM.onb.hn || 0) < 3) { if (!pmCtx.h) { pmCtx.h = 1; PM.onb.hn = (PM.onb.hn || 0) + 1; pmSave(); } L.push('아직 모르는 기본 정보: ' + miss.join(', ') + ' (대화 중 자연스럽게 한 번만 물어보고, 답하면 save_profile 도구로 저장한다)'); }
   return L.length ? '[사용자 기억 정보 — 대화에 자연스럽게 활용하되 묻지 않으면 굳이 되풀이하지 않는다. 비밀번호 같은 기록은 사용자가 물을 때만 알려 준다]\n' + L.join('\n') : '';
 }
@@ -3973,10 +3973,11 @@ function pmMerge(j) {
 document.addEventListener('visibilitychange', () => { if (document.hidden) pmExtractSoon(600); });
 window.addEventListener('pagehide', () => { pmExtractSoon(0); });
 /* 처음 만났을 때 기본 정보 묻기 */
-const ONB_STEPS = [{ k: 'name', q: '먼저, 어떻게 불러드릴까요? 성함을 알려 주세요.' }, { k: 'birth', q: '생년월일을 골라 주세요. (월·일을 모르면 해만 골라도 돼요)' }, { k: 'gender', q: '성별을 선택해 주세요.' }, { k: 'job', q: '하시는 일(직업)을 선택하거나 직접 말씀해 주세요.' }, { k: 'title', q: '직위나 직책을 선택하거나 직접 말씀해 주세요. 없으면 건너뛰기를 눌러 주세요.' }];
+const ONB_STEPS = [{ k: 'name', q: '먼저, 어떻게 불러드릴까요? 성함을 알려 주세요.' }, { k: 'birth', q: '생년월일을 골라 주세요. (월·일을 모르면 해만 골라도 돼요)' }, { k: 'gender', q: '성별을 선택해 주세요.' }, { k: 'company', q: '회사명이나 소속(부서·지사 등)을 알려 주세요. 없으면 건너뛰기를 눌러 주세요.' }, { k: 'job', q: '하시는 일(직업)을 선택하거나 직접 말씀해 주세요.' }, { k: 'title', q: '직위나 직책을 선택하거나 직접 말씀해 주세요. 없으면 건너뛰기를 눌러 주세요.' }, { k: 'homeAddr', q: '집 주소(동네까지만 적어도 돼요)를 알려 주세요. 입력하기 싫으면 건너뛰기를 눌러 주세요.' }, { k: 'workAddr', q: '사무실(근무지) 주소를 알려 주세요. 입력하기 싫으면 건너뛰기를 눌러 주세요.' }, { k: 'hobby', q: '취미나 관심사를 선택하거나 직접 말씀해 주세요. 여러 개도 괜찮아요.' }];
+const ONB_BASIC = ['name', 'birth', 'gender', 'job', 'title'];
 let ONB = null;
 const onbMissing = () => ONB_STEPS.filter(s => s.k === 'birth' ? !(PM.prof.birth || PM.prof.age) : !PM.prof[s.k]);
-const ONB_JOBS = ['직장인', '영업·마케팅', '자영업', '전문직', '공무원·교사', '학생', '주부', '은퇴'], ONB_TITLES = ['사원', '대리', '과장', '차장', '부장', '임원', '대표'];
+const ONB_JOBS = ['직장인', '영업·마케팅', '자영업', '전문직', '공무원·교사', '학생', '주부', '은퇴'], ONB_TITLES = ['사원', '대리', '과장', '차장', '부장', '임원', '대표'], ONB_HOBBY = ['운동·헬스', '골프', '등산·캠핑', '여행', '독서', '영화·드라마', '음악', '게임', '요리', '낚시'];
 function onbAsk() {
   const s = ONB.steps[ONB.i], ok = () => ONB && ONB.steps[ONB.i] === s, say = t => () => { if (ok()) handleText(t); };
   const skip = [{ label: '건너뛰기', fn: say('건너뛰기') }, { label: '나중에', fn: () => handleText('나중에') }];
@@ -3984,6 +3985,7 @@ function onbAsk() {
   if (s.k === 'name') { const nm = OWNER_NAME(); btns = [{ label: '✔ ' + nm + '님이에요', primary: true, fn: say(nm) }].concat(skip); }
   else if (s.k === 'gender') btns = [{ label: '남성', primary: true, fn: say('남성') }, { label: '여성', primary: true, fn: say('여성') }].concat(skip);
   else if (s.k === 'job') btns = ONB_JOBS.map(j => ({ label: j, fn: say(j) })).concat(skip);
+  else if (s.k === 'hobby') btns = ONB_HOBBY.map(j => ({ label: j, fn: say(j) })).concat(skip);
   else if (s.k === 'title') btns = ONB_TITLES.map(j => ({ label: j, fn: say(j) })).concat(skip);
   else if (s.k === 'birth') {
     const id = 'bp' + Date.now(), yr = new Date().getFullYear(), st = 'padding:9px 6px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:inherit;font-size:15px;flex:1;min-width:0', opt = (n, from, to, rev) => { let o = '<option value="">' + n + '</option>'; if (rev) for (let i = from; i >= to; i--) o += '<option>' + i + '</option>'; else for (let i = from; i <= to; i++) o += '<option>' + i + '</option>'; return o; };
@@ -3994,9 +3996,11 @@ function onbAsk() {
 }
 function onbStart(force) {
   if (ONB || LIVE.on) return;
-  if (!force && (PM.onb.done || (PM.onb.later && Date.now() - PM.onb.later < 3 * 864e5))) return;
-  const steps = force ? ONB_STEPS.slice() : onbMissing(); if (!steps.length) { PM.onb.done = 1; pmSave(); return; }
-  ONB = { steps, i: 0 }; bot('사용자님을 더 잘 도와드리려고 몇 가지만 여쭤볼게요. 언제든 "건너뛰기"나 "나중에"라고 하셔도 돼요.');
+  let more = false;   // 예전에 기본 질문을 마친 사람에게는 새로 늘어난 질문(회사·주소·취미)만 한 번 더 묻는다
+  if (!force && PM.onb.done && !PM.onb.v2) { PM.onb.v2 = 1; pmSave(); more = ONB_STEPS.some(x => !ONB_BASIC.includes(x.k) && !PM.prof[x.k]); if (!more) return; }
+  if (!force && !more && (PM.onb.done || (PM.onb.later && Date.now() - PM.onb.later < 3 * 864e5))) return;
+  const steps = force ? ONB_STEPS.slice() : more ? ONB_STEPS.filter(x => !ONB_BASIC.includes(x.k) && !PM.prof[x.k]) : onbMissing(); if (!steps.length) { PM.onb.done = 1; pmSave(); return; }
+  PM.onb.v2 = 1; pmSave(); ONB = { steps, i: 0 }; bot('사용자님을 더 잘 도와드리려고 몇 가지만 여쭤볼게요. 언제든 "건너뛰기"나 "나중에"라고 하셔도 돼요.');
   setTimeout(() => { if (ONB) onbAsk(); }, 400);
 }
 function parseBirth(t) {
@@ -4023,7 +4027,7 @@ function onbAnswer(text) {
   if (!/^(건너뛰기|패스|스킵|넘어가|없어|없음|몰라|말하고\s*싶지)/.test(t)) {
     if (s.k === 'birth') { let b = parseBirth(t); if (!b.birth && !b.age) { ONB.f = (ONB.f || 0) + 1; if (ONB.f < 2) { bot('날짜를 알아듣지 못했어요. 아래에서 골라 주시거나 예: 1975년 3월 12일 (또는 "50살")처럼 적어 주세요.'); return onbAsk(); } b = { birth: t.slice(0, 20) }; } ONB.f = 0; Object.assign(PM.prof, b); }
     else if (s.k === 'gender') PM.prof.gender = /여/.test(t) ? '여성' : /남/.test(t) ? '남성' : v.slice(0, 10);
-    else if (v) PM.prof[s.k] = v.slice(0, 40);
+    else if (v) PM.prof[s.k] = v.slice(0, 80);
     pmSave();
   }
   ONB.i++;

@@ -62,7 +62,7 @@ final class BriefExtra {
                 a.startActivity(i); return "ok";
             } catch (android.content.ActivityNotFoundException e) { return "nokakao"; } catch (Exception e) { return "fail"; }
         }
-        /** 로그인 보관함(Vault): 목록은 사이트·가린 아이디만, 저장은 네이티브 입력창에서 직접 받는다 */
+        /** KeyBox(Vault): 목록은 사이트·가린 아이디만, 저장은 네이티브 입력창에서 직접 받는다 */
         @JavascriptInterface public String vaultList() { return Vault.list(a).toString(); }
         @JavascriptInterface public void vaultAdd(String site) { Vault.addDialog(a, site, null); }
         @JavascriptInterface public void vaultDelete(String site) { Vault.delete(a, site); }

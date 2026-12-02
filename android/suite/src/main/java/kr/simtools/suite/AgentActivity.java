@@ -37,7 +37,7 @@ public class AgentActivity extends Activity {
             ap.setOnClickListener(v -> Vault.unlock(this, () -> { WebAgentService.approved = true; WebAgentService.resume(true); finish(); }, null));
         }
         final String vs = Vault.match(this, w.getUrl());
-        if (vs != null) {   // 이 사이트의 로그인이 보관함에 있으면 잠금만 풀고 앱이 직접 채운다
+        if (vs != null) {   // 이 사이트의 로그인이 KeyBox에 있으면 잠금만 풀고 앱이 직접 채운다
             Button vb = new Button(this); vb.setText("🔐 저장된 정보로 로그인"); bar.addView(vb);
             vb.setOnClickListener(v -> vaultFill());
         }
@@ -56,7 +56,7 @@ public class AgentActivity extends Activity {
             if (c != null) { w.evaluateJavascript(Vault.fillScript(c.optString("site"), c.optString("u"), c.optString("p")), null); }
         } catch (Vault.Locked e) {
             Vault.unlock(this, () -> vaultFill(), null);
-        } catch (Throwable e) { android.widget.Toast.makeText(this, "보관함을 열지 못했어요", android.widget.Toast.LENGTH_SHORT).show(); }
+        } catch (Throwable e) { android.widget.Toast.makeText(this, "KeyBox를 열지 못했어요", android.widget.Toast.LENGTH_SHORT).show(); }
     }
 
     @Override

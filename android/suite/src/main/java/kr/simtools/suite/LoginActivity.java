@@ -57,7 +57,7 @@ public class LoginActivity extends Activity {
         eye.setOnClickListener(v -> { boolean show = (pw.getInputType() & InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD) == 0; pw.setInputType(InputType.TYPE_CLASS_TEXT | (show ? InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD : InputType.TYPE_TEXT_VARIATION_PASSWORD)); pw.setSelection(pw.length()); eye.setText(show ? "숨김" : "보기"); });
         pr.addView(eye); card.addView(pr, lp(8));
 
-        save = new CheckBox(this); save.setText("이 폰의 로그인 보관함에 저장(다음부터 자동 로그인)"); save.setTextSize(13); save.setTextColor(Color.parseColor("#333333")); card.addView(save, lp(6));
+        save = new CheckBox(this); save.setText("이 폰의 KeyBox에 저장(다음부터 자동 로그인)"); save.setTextSize(13); save.setTextColor(Color.parseColor("#333333")); card.addView(save, lp(6));
 
         Button go = new Button(this); go.setText("로그인"); go.setTextColor(Color.WHITE); go.setTextSize(16); go.setAllCaps(false); go.setBackground(bg(Color.parseColor("#111111"), 28));
         go.setOnClickListener(v -> submit(w, site)); card.addView(go, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
@@ -112,7 +112,7 @@ public class LoginActivity extends Activity {
             org.json.JSONObject c = Vault.cred(this, w.getUrl()); if (c == null) { toast("저장된 정보가 없어요"); return; }
             w.evaluateJavascript(Vault.fillScript(c.optString("site"), c.optString("u"), c.optString("p")), v -> { if (v != null && v.contains("ok")) { sent = true; WebAgentService.loginSubmitted = true; WebAgentService.resume(true); finish(); } else toast("저장된 정보로 채우지 못했어요"); });
         } catch (Vault.Locked e) { Vault.unlock(this, () -> vaultFill(w), null);
-        } catch (Throwable e) { toast("보관함을 열지 못했어요"); }
+        } catch (Throwable e) { toast("KeyBox를 열지 못했어요"); }
     }
 
     @Override public void onBackPressed() { sent = true; WebAgentService.resume(false); finish(); }

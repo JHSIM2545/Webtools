@@ -33,7 +33,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
- * 로그인 보관함. 아이디·비밀번호를 안드로이드 Keystore 키(AES-GCM)로 암호화해 이 폰 안에만 저장한다.
+ * KeyBox. 아이디·비밀번호를 안드로이드 Keystore 키(AES-GCM)로 암호화해 이 폰 안에만 저장한다.
  *  - 키는 화면 잠금·생체 인증을 한 뒤 WIN초 동안만 쓸 수 있다(시간이 지나면 다시 인증).
  *  - 값은 네이티브 입력창에서만 받고, 웹 화면(JS)·AI·서버로는 보내지 않는다. 로그인 칸에 직접 넣을 때만 복호화한다.
  *  - 저장한 사이트(등록 도메인)와 같은 https 사이트에서만 채운다(피싱·주입 방어).
@@ -143,8 +143,8 @@ final class Vault {
     /* ───── 잠금 해제(화면 잠금·생체) ───── */
     static void unlock(final Activity a, final Runnable ok, final Runnable fail) {
         try {
-            if (Build.VERSION.SDK_INT < 29) { toast(a, "이 안드로이드 버전에서는 보관함 잠금 해제를 지원하지 않아요(안드로이드 10 이상)"); if (fail != null) fail.run(); return; }
-            BiometricPrompt.Builder b = new BiometricPrompt.Builder(a).setTitle("로그인 보관함 잠금 해제").setSubtitle("해제하면 " + (WIN / 60) + "분 동안 저장된 로그인을 쓸 수 있어요");
+            if (Build.VERSION.SDK_INT < 29) { toast(a, "이 안드로이드 버전에서는 KeyBox 잠금 해제를 지원하지 않아요(안드로이드 10 이상)"); if (fail != null) fail.run(); return; }
+            BiometricPrompt.Builder b = new BiometricPrompt.Builder(a).setTitle("KeyBox 잠금 해제").setSubtitle("해제하면 " + (WIN / 60) + "분 동안 저장된 로그인을 쓸 수 있어요");
             if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
             else b.setDeviceCredentialAllowed(true);
             b.build().authenticate(new CancellationSignal(), a.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
@@ -158,7 +158,7 @@ final class Vault {
     /** 저장 창: 사이트 주소·아이디·비밀번호를 네이티브 입력창에서 직접 받는다(웹 화면·AI·서버를 거치지 않음, 화면 캡처 방지) */
     static void addDialog(final Activity a, final String preSite, final Runnable done) {
         a.runOnUiThread(new Runnable() { @Override public void run() {
-            if (!secure(a)) { toast(a, "먼저 폰에 화면 잠금(PIN·패턴·지문)을 설정해 주세요. 보관함은 화면 잠금으로 보호돼요"); return; }
+            if (!secure(a)) { toast(a, "먼저 폰에 화면 잠금(PIN·패턴·지문)을 설정해 주세요. KeyBox는 화면 잠금으로 보호돼요"); return; }
             int pad = (int) (18 * a.getResources().getDisplayMetrics().density);
             LinearLayout box = new LinearLayout(a); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(pad, pad / 2, pad, 0);
             final EditText s = new EditText(a), u = new EditText(a), p = new EditText(a);
@@ -185,9 +185,9 @@ final class Vault {
     private static void persist(final Activity a, final String site, final String user, final String pass, final Runnable done, boolean retried) {
         String r = save(a, site, user, pass);
         if (r.equals("locked") && !retried) { unlock(a, new Runnable() { @Override public void run() { persist(a, site, user, pass, done, true); } }, null); return; }
-        if (r.equals("ok")) { toast(a, "🔐 " + site(site) + " 로그인 정보를 보관함에 저장했어요"); if (done != null) done.run(); }
+        if (r.equals("ok")) { toast(a, "🔐 " + site(site) + " 로그인 정보를 KeyBox에 저장했어요"); if (done != null) done.run(); }
         else if (r.equals("nosecure")) toast(a, "화면 잠금이 설정되어 있지 않아 저장하지 못했어요");
-        else if (r.equals("reset")) toast(a, "보안 설정이 바뀌어 보관함이 초기화됐어요. 다시 저장해 주세요");
+        else if (r.equals("reset")) toast(a, "보안 설정이 바뀌어 KeyBox가 초기화됐어요. 다시 저장해 주세요");
         else toast(a, "저장하지 못했어요. 다시 시도해 주세요");
     }
 }

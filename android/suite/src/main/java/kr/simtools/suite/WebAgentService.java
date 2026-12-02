@@ -224,7 +224,7 @@ public class WebAgentService extends Service {
             try { snap = sj == null ? null : new JSONObject(sj); } catch (Exception e) { snap = null; }
             if (snap == null) { finish(id, meta, label, false, "화면을 읽지 못했어요", url, step, trail); return; }
             url = snap.optString("url", url);
-            if (snap.optBoolean("pw") && vaultTried.add(url)) {   // 보관함에 저장한 로그인이 있으면 AI를 거치지 않고 앱이 직접 채운다(AI는 값을 보지 못한다)
+            if (snap.optBoolean("pw") && vaultTried.add(url)) {   // KeyBox에 저장한 로그인이 있으면 AI를 거치지 않고 앱이 직접 채운다(AI는 값을 보지 못한다)
                 String vr = vaultLogin(url);
                 if ("ok".equals(vr)) { step--; note(label, "저장된 로그인 정보로 로그인하는 중"); hist.add("저장된 로그인 정보로 로그인했어요"); trail.add("로그인: 보관함 정보로 진행"); sleep(4000); try { rememberSite(getApplicationContext(), url); } catch (Throwable ignore) {} continue; }
             }
@@ -380,7 +380,7 @@ public class WebAgentService extends Service {
     private final java.util.HashMap<String, Integer> seen = new java.util.HashMap<String, Integer>();
     private static final java.util.regex.Pattern RESP = java.util.regex.Pattern.compile("(알려|말씀|입력|골라|선택|정해)\\s*(해\\s*)?(주세요|주시겠|줄래|달라)|\\?\\s*$|어디|어느|무엇|뭐");
     private final java.util.Set<String> vaultTried = new java.util.HashSet<String>();
-    /** 보관함 로그인: ok(채움) / locked(잠금 해제 필요) / none(저장 없음·사용 불가) */
+    /** KeyBox 로그인: ok(채움) / locked(잠금 해제 필요) / none(저장 없음·사용 불가) */
     private String vaultLogin(String url) {
         try {
             org.json.JSONObject c = Vault.cred(getApplicationContext(), url); if (c == null) return "none";

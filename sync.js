@@ -538,7 +538,7 @@
     if (window.SimSession && window.SimSession.openBrowser && !window.SimLauncher) { soloIntro(g); return; }   // 단독 앱(SoCool): 자체 로그인 인트로 화면
     ['keydown', 'keyup', 'keypress'].forEach(e => document.addEventListener(e, ev => { if (document.getElementById('simGate')) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true));
   }
-  window.simAuth = { logout: () => logoutFlow(), account: () => acctMenu(), user: () => cUser, email: () => (cUser && cUser.email) || '', isOwner: () => !!(cUser && String(cUser.email || '').toLowerCase() === OWNER) };
+  window.simAuth = { logout: () => logoutFlow(), account: () => acctMenu(), user: () => cUser, email: () => (cUser && cUser.email) || '', isOwner: () => !!(cUser && String(cUser.email || '').toLowerCase() === OWNER), token: async () => { try { const c = await client(), { data } = await c.auth.getSession(); return (data && data.session && data.session.access_token) || ''; } catch (e) { return ''; } } };
 
   /* 단독 앱(SoCool): 상단 오른쪽에 로그인한 계정(사진+이름)을 보이고, 누르면 내 계정(동기화·로그아웃) */
   function soloChip() {
@@ -566,6 +566,13 @@
         return;
       }
       cUser = data.session.user; gate(false); try { localStorage.removeItem('SIM_LOGGED_OUT'); } catch (e) {} soloChip(); setTimeout(soloChip, 1500);
+      /* 앱 사용 기록(관리자 대시보드용): 로그인한 사람이 앱을 열거나 화면을 열 때 한 번씩 알린다(서버가 1분에 한 번만 받는다) */
+      const ping = (ev) => { try {
+        const page = (location.pathname.split('/').pop() || 'index').replace(/\.html$/, '') || 'index', m = /Android[^;]*;\s*([^)]+)\)/.exec(navigator.userAgent || '');
+        fetch('https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+          body: JSON.stringify({ token: data.session.access_token, op: 'ping', system: SOLO ? 'SoCool' : 'SIM Tools', page, event: ev || 'open', device: m ? m[1].slice(0, 40) : (navigator.platform || '') }) }).catch(() => {});
+      } catch (e) {} };
+      try { ping('open'); let lp = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lp > 10 * 60e3) { lp = Date.now(); c.auth.getSession().then(r => { if (r.data.session) { data.session = r.data.session; ping('resume'); } }).catch(() => {}); } }); } catch (e) {}
       const st = await cloudSync();
       if (st && (st.put || st.del) && !sessionStorage.getItem('SIM_BG_RELOAD')) { sessionStorage.setItem('SIM_BG_RELOAD', '1'); location.reload(); return; }
       sessionStorage.removeItem('SIM_BG_RELOAD');

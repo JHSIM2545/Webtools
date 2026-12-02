@@ -229,6 +229,8 @@
 
   /* ── ⋯ 버튼과 작은 메뉴 ── */
   let pop = null;
+  /* 관리자 대시보드: 소유자(심정환) 계정으로 로그인했을 때만 ⋯ 메뉴에 보인다 */
+  (window.simAppMenuExtra = window.simAppMenuExtra || []).push({ icon: '📊', label: '대시보드', show: () => !!(window.simAuth && window.simAuth.isOwner && window.simAuth.isOwner()), run: () => { location.href = 'dashboard.html'; } });
   const closePop = () => { if (pop) { pop.remove(); pop = null; } };
   function openPop(btn) {
     closePop(); css();
@@ -238,8 +240,8 @@
     // 화면(페이지)이 자기 항목을 더하려면(불러오는 순서와 무관):
     //   누르면 실행:  (window.simAppMenuExtra = window.simAppMenuExtra || []).push({ icon:'📡', label:'이름', run(){...} })
     //   스위치형:     (window.simAppMenuExtra = window.simAppMenuExtra || []).push({ icon:'🔊', label:'이름', get(){return true}, set(v){...} })
-    const all = Array.isArray(window.simAppMenuExtra) ? window.simAppMenuExtra.filter(x => x && x.label) : [];
-    const sws = all.filter(x => typeof x.get === 'function' && typeof x.set === 'function'), ex = all.filter(x => typeof x.run === 'function');
+    const all = Array.isArray(window.simAppMenuExtra) ? window.simAppMenuExtra.filter(x => x && x.label && !(typeof x.show === 'function' && !x.show())) : [];
+    const sws = all.filter(x => typeof x.get === 'function' && typeof x.set === 'function'), ex = all.filter(x => typeof x.run === 'function').sort((a, b) => (a.label === '로그아웃') - (b.label === '로그아웃'));
     pop.innerHTML = sws.map((x, i) => '<button role="menuitemcheckbox" data-s="' + i + '" aria-checked="' + !!x.get() + '"><span>' + esc(x.icon || '•') + '</span><span style="flex:1">' + esc(x.label) + '</span><i class="simvm-sw' + (x.get() ? ' on' : '') + '"></i></button>').join('') +
       (sws.length ? '<div style="height:1px;background:var(--line,#333a4d);margin:4px 6px"></div>' : '') +
       ((LAUNCHER || SOLO) ? '<button role="menuitem" data-k="ver"><span>ⓘ</span><span>' + (SOLO ? '버전·업데이트' : '버전 정보') + '</span></button><button role="menuitem" data-k="perm"><span>🔐</span><span>권한 정보</span></button>' : '') +
@@ -265,7 +267,7 @@
 
   function mountBar(back) {
     const bar = back.closest('header, .bar'); if (!bar || bar.querySelector(':scope > .simvm-btn')) return;
-    if (!LAUNCHER && !(Array.isArray(window.simAppMenuExtra) && window.simAppMenuExtra.some(x => x && x.label))) return;   // 도구 화면은 자기 항목(방송찾기 등)이 있을 때만 ⋯ 버튼을 둔다
+    if (!LAUNCHER && !(Array.isArray(window.simAppMenuExtra) && window.simAppMenuExtra.some(x => x && x.label && typeof x.show !== 'function'))) return;   // 도구 화면은 자기 항목(방송찾기 등)이 있을 때만 ⋯ 버튼을 둔다
     if (bar.querySelector('[aria-label="더보기"], [data-h="more"]')) return;   // 이미 ⋯ 더보기 메뉴가 있는 화면(SIM Phone·SIM Folder)은 그 메뉴 안에 항목을 넣는다
     css();
     const b = document.createElement('button'); b.type = 'button'; b.className = 'simvm-btn'; b.title = '더보기'; b.setAttribute('aria-label', '더보기'); b.setAttribute('aria-haspopup', 'menu');

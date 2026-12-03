@@ -185,7 +185,7 @@ html.emb #calMenu .tabs button.on{background:rgba(76,201,240,.18)}
 <body>
 <div class="bar">
   <a class="back" id="calBack" href="index.html" title="SIM Tools">‹</a>
-  <h1>SIM <span>Calendar</span></h1><script>(function(){try{var u=new URLSearchParams(location.search);if(u.get('embed')==='1'||window.top!==window.self){var b=document.getElementById('calBack');if(b)b.style.display='none';document.documentElement.classList.add('emb');}}catch(e){}})();</script>
+  <h1>SIM <span>Calendar</span></h1><script>(function(){try{var u=new URLSearchParams(location.search);if(u.get('embed')==='1'||window.top!==window.self){var b=document.getElementById('calBack');if(b)b.style.display='none';document.documentElement.classList.add('emb');document.addEventListener('click',function(ev){var a=ev.target.closest&&ev.target.closest('a[href="assistant.html"]');if(a&&window.top!==window.self){ev.preventDefault();try{window.parent.setTab('chat');}catch(e){}}},true);}}catch(e){}})();</script>
   <button class="txtbtn" id="btnToday" title="오늘로 이동">오늘</button>
   <div class="mwrap">
     <button class="iconbtn" id="btnMore" aria-label="메뉴" aria-haspopup="true">⋯</button>

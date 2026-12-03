@@ -23,6 +23,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 textarea{resize:vertical}
 .spc{flex:1}
 .bar{display:flex;align-items:center;gap:8px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));background:var(--panel);border-bottom:1px solid var(--line)}
+/* SoCool 일정 탭(embed): 제목 숨김 + SoCool 컬러 */
+html.emb{--accent:#4cc9f0;--accent2:#0ea5e9}
+html.emb .bar h1{visibility:hidden}
+html.emb button.primary,html.emb .fab{color:#031a2b}
+html.emb .cell.today .dn,html.emb .wk-head .hd.today b{color:#031a2b!important}
+html.emb #calMenu .tabs button.on{background:rgba(76,201,240,.18)}
 .bar h1{font-size:18px;font-weight:700;flex:1}.bar h1 span{color:var(--accent)}
 .back{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);color:var(--text);text-decoration:none;font-size:20px}
 .iconbtn{width:38px;height:38px;padding:0;font-size:18px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px}
@@ -179,7 +185,7 @@ textarea{resize:vertical}
 <body>
 <div class="bar">
   <a class="back" id="calBack" href="index.html" title="SIM Tools">‹</a>
-  <h1>SIM <span>Calendar</span></h1><script>(function(){try{var u=new URLSearchParams(location.search);if(u.get('embed')==='1'||window.top!==window.self){var b=document.getElementById('calBack');if(b)b.style.display='none';}}catch(e){}})();</script>
+  <h1>SIM <span>Calendar</span></h1><script>(function(){try{var u=new URLSearchParams(location.search);if(u.get('embed')==='1'||window.top!==window.self){var b=document.getElementById('calBack');if(b)b.style.display='none';document.documentElement.classList.add('emb');}}catch(e){}})();</script>
   <button class="txtbtn" id="btnToday" title="오늘로 이동">오늘</button>
   <div class="mwrap">
     <button class="iconbtn" id="btnMore" aria-label="메뉴" aria-haspopup="true">⋯</button>

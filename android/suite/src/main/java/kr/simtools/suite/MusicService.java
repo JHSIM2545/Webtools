@@ -1,0 +1,175 @@
+package kr.simtools.suite;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.MutableContextWrapper;
+import android.content.pm.ServiceInfo;
+import android.graphics.drawable.Icon;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.view.View;
+import android.webkit.CookieManager;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+/**
+ * 백그라운드 음악: 화면 없는 브라우저(WebView)로 YouTube Music 에서 검색하고, 고른 곡을 그 브라우저에서 튼다.
+ *  - 검색: music.youtube.com 페이지 안에서 검색 요청을 보내 곡 목록(제목·가수·곡 ID)을 JSON 으로 받는다
+ *  - 재생: music.youtube.com/watch?v=ID 를 열고 재생. 서비스(알림)가 앱을 붙잡아 화면을 꺼도 계속 난다
+ * 사용자의 YouTube Music 로그인·결제(Premium)는 건드리지 않는다. 로그인 안 한 상태면 광고가 나올 수 있다.
+ */
+public class MusicService extends Service {
+    private static final String CH = "music_play";
+    private static final int ID = 1302;
+    static final String ACT_STOP = "kr.simtools.shell.MUSIC_STOP";
+    static final String ACT_TOGGLE = "kr.simtools.shell.MUSIC_TOGGLE";
+
+    private static WebView WEB;
+    private static Handler main;
+    private static volatile String result = "";       // 검색 결과 JSON / "" = 진행 중 / "ERR:..."
+    private static volatile boolean playing = false;
+    private static volatile String nowTitle = "", nowSub = "";
+    private static volatile String pendingJs = null;   // 페이지가 다 열리면 실행할 스크립트
+    private static volatile String pendingUrl = null;
+
+    private static Handler mh() { if (main == null) main = new Handler(Looper.getMainLooper()); return main; }
+
+    private static void ensure(final Context app) {
+        if (WEB != null) return;
+        WebView w = new WebView(new MutableContextWrapper(app));
+        WebSettings s = w.getSettings();
+        s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
+        s.setSupportMultipleWindows(false);
+        CookieManager cm = CookieManager.getInstance(); cm.setAcceptCookie(true); cm.setAcceptThirdPartyCookies(w, true);
+        w.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String u) {
+                final String js = pendingJs; pendingJs = null;
+                if (js != null) v.evaluateJavascript(js, null);
+            }
+        });
+        w.setWebChromeClient(new WebChromeClient());
+        w.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
+        w.layout(0, 0, 1080, 1920);
+        WEB = w;
+    }
+
+    /** 검색 시작(결과는 result() 로 받는다) */
+    static void search(final Context c, final String q) {
+        final Context app = c.getApplicationContext();
+        result = "";
+        mh().post(new Runnable() { @Override public void run() {
+            try {
+                ensure(app);
+                final String enc = android.net.Uri.encode(q);
+                // 페이지가 열리면 그 안에서 YouTube Music 의 검색 요청을 직접 보내 결과를 받는다(화면 구조에 덜 의존)
+                pendingJs = "(function(){window.__simRes='';var Q=" + org.json.JSONObject.quote(q) + ";"
+                    + "var t0=Date.now();function go(){try{var c=(window.ytcfg&&(ytcfg.data_||{}))||{};var key=c.INNERTUBE_API_KEY,ctx=c.INNERTUBE_CONTEXT;"
+                    + "if(!key||!ctx){if(Date.now()-t0<12000)return setTimeout(go,500);window.__simRes='ERR:nocfg';return;}"
+                    + "fetch('/youtubei/v1/search?prettyPrint=false&key='+key,{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify({context:ctx,query:Q})})"
+                    + ".then(function(r){return r.json();}).then(function(j){var out=[],seen={};(function w(o){if(!o||typeof o!=='object')return;"
+                    + "var r=o.musicResponsiveListItemRenderer;if(r){try{var id=(r.playlistItemData&&r.playlistItemData.videoId)||(r.overlay&&JSON.stringify(r.overlay).match(/\"videoId\":\"([\\w-]{11})\"/)||[])[1];"
+                    + "var cols=r.flexColumns||[];function tx(i){var x=cols[i]&&cols[i].musicResponsiveListItemFlexColumnRenderer.text;return x&&x.runs?x.runs.map(function(a){return a.text}).join(''):'';}"
+                    + "if(id&&!seen[id]){seen[id]=1;out.push({id:id,title:tx(0),sub:tx(1)});}}catch(e){}}"
+                    + "for(var k in o)w(o[k]);})(j);window.__simRes=JSON.stringify(out.slice(0,12));}).catch(function(e){window.__simRes='ERR:'+e;});}catch(e){window.__simRes='ERR:'+e;}}go();})();";
+                WEB.loadUrl("https://music.youtube.com/search?q=" + enc);
+            } catch (Throwable e) { result = "ERR:" + e.getMessage(); return; }
+            poll(0);
+        } });
+    }
+
+    private static void poll(final int n) {
+        mh().postDelayed(new Runnable() { @Override public void run() {
+            final WebView w = WEB; if (w == null) { result = "ERR:web"; return; }
+            w.evaluateJavascript("(function(){return window.__simRes||''})()", new android.webkit.ValueCallback<String>() {
+                @Override public void onReceiveValue(String v) {
+                    String s = v == null ? "" : v;
+                    if (s.length() >= 2 && s.startsWith("\"")) { try { s = (String) new org.json.JSONTokener(s).nextValue(); } catch (Exception e) { s = ""; } }
+                    if (s.length() > 0) { result = s; return; }
+                    if (n > 40) { result = "ERR:timeout"; return; }
+                    poll(n + 1);
+                }
+            });
+        } }, 500);
+    }
+
+    static String result() { return result; }
+    static boolean isPlaying() { return playing; }
+
+    /** 고른 곡 재생 */
+    static void play(final Context c, final String id, final String title, final String sub) {
+        final Context app = c.getApplicationContext();
+        nowTitle = title; nowSub = sub; playing = true;
+        try {
+            Intent i = new Intent(app, MusicService.class).putExtra("title", title).putExtra("sub", sub);
+            app.startForegroundService(i);
+        } catch (Throwable e) { /* 알림을 못 띄워도 재생은 시도 */ }
+        mh().post(new Runnable() { @Override public void run() {
+            try {
+                ensure(app);
+                pendingJs = "(function(){var n=0;function p(){var v=document.querySelector('video');if(v){try{v.muted=false;v.volume=1;var r=v.play();}catch(e){}}"
+                    + "var b=document.querySelector('.ytp-ad-skip-button,.ytp-skip-ad-button,.ytp-ad-skip-button-modern');if(b)b.click();if(++n<60)setTimeout(p,1000);}p();})();";
+                WEB.loadUrl("https://music.youtube.com/watch?v=" + android.net.Uri.encode(id));
+            } catch (Throwable e) { /* 무시 */ }
+        } });
+    }
+
+    static void toggle() {
+        mh().post(new Runnable() { @Override public void run() {
+            WebView w = WEB; if (w == null) return;
+            w.evaluateJavascript("(function(){var v=document.querySelector('video');if(!v)return 'x';if(v.paused){v.play();return 'play';}v.pause();return 'pause';})()", new android.webkit.ValueCallback<String>() {
+                @Override public void onReceiveValue(String s) { playing = s != null && s.contains("play"); }
+            });
+        } });
+    }
+
+    static void stopAll(final Context c) {
+        playing = false;
+        mh().post(new Runnable() { @Override public void run() {
+            WebView w = WEB;
+            if (w != null) { try { w.loadUrl("about:blank"); } catch (Throwable e) { /* 무시 */ } }
+        } });
+        try { c.getApplicationContext().stopService(new Intent(c.getApplicationContext(), MusicService.class)); } catch (Throwable e) { /* 무시 */ }
+    }
+
+    /* ───── 서비스(알림) ───── */
+    private PendingIntent act(String action, int code) {
+        return PendingIntent.getService(this, code, new Intent(this, MusicService.class).setAction(action), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private void show() {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm.getNotificationChannel(CH) == null) { NotificationChannel c = new NotificationChannel(CH, "음악 재생", NotificationManager.IMPORTANCE_LOW); nm.createNotificationChannel(c); }
+            Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
+            PendingIntent oi = PendingIntent.getActivity(this, 0, open == null ? new Intent() : open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            Notification n = new Notification.Builder(this, CH)
+                .setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(nowTitle.isEmpty() ? "음악" : nowTitle).setContentText(nowSub)
+                .setContentIntent(oi).setOnlyAlertOnce(true).setShowWhen(false).setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setDeleteIntent(act(ACT_STOP, 3))
+                .addAction(new Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_media_pause), "재생/일시정지", act(ACT_TOGGLE, 1)).build())
+                .addAction(new Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel), "정지", act(ACT_STOP, 3)).build())
+                .setStyle(new Notification.MediaStyle().setShowActionsInCompactView(0, 1)).build();
+            if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK); else startForeground(ID, n);
+        } catch (Exception e) { /* 알림을 못 띄워도 재생은 계속 */ }
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        String a = intent == null ? null : intent.getAction();
+        if (ACT_STOP.equals(a)) { stopAll(this); stopForeground(true); stopSelf(); return START_NOT_STICKY; }
+        if (ACT_TOGGLE.equals(a)) { toggle(); show(); return START_NOT_STICKY; }
+        if (intent != null) { if (intent.hasExtra("title")) nowTitle = intent.getStringExtra("title"); if (intent.hasExtra("sub")) nowSub = intent.getStringExtra("sub"); }
+        show();
+        return START_NOT_STICKY;
+    }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+}

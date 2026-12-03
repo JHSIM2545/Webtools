@@ -82,6 +82,7 @@
         <activity android:name=".AskActivity" android:exported="false" android:launchMode="singleTop" android:excludeFromRecents="true" android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
         <activity android:name=".LoginActivity" android:exported="false" android:launchMode="singleTop" android:excludeFromRecents="true" android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
         <service android:name=".RadioService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <service android:name=".MusicService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
 
         <!-- SIM Assistant 카톡 도우미: 사용자가 '알림 접근'을 허용한 경우에만 카카오톡 알림을 읽는다 -->
         <service

@@ -274,12 +274,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:50;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=430" defer></script>
+<script src="appmenu.js?v=431" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=430;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=431;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=430" defer></script>
+<script src="sync.js?bg=1&v=431" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -2695,7 +2695,7 @@ function liveMsg(m) {
     if (LIVE.bub.bot) { LIVE.bub.bot = null; } liveBubble('me', sc.inputTranscription.text);
     /* 실시간 음성: 말이 끝나면(0.9초 정지) '라디오 틀어줘'·'카톡매니저 열어줘' 같은 화면 열기 명령은 여기서 직접 처리한다 */
     LIVE.uTx = (LIVE.uTx || '') + sc.inputTranscription.text; clearTimeout(LIVE.uTm);
-    LIVE.uTm = setTimeout(() => { const ut = String(LIVE.uTx || '').trim(); LIVE.uTx = ''; if (!ut || !LIVE.on) return; try { if (radioCmd(ut) || openToolCmd(ut)) { LIVE.drop = true; liveFlush(); LIVE.bub.bot = null; stopSpeak && stopSpeak(); } } catch (e) {} }, 900);
+    LIVE.uTm = setTimeout(() => { const ut = String(LIVE.uTx || '').trim(); LIVE.uTx = ''; if (!ut || !LIVE.on) return; try { if (musicCmd(ut) || radioCmd(ut) || openToolCmd(ut)) { LIVE.drop = true; liveFlush(); LIVE.bub.bot = null; stopSpeak && stopSpeak(); } } catch (e) {} }, 900);
     clearTimeout(LIVE.meT);   // 말이 끊기고 1.2초 동안 답 소리가 없으면 '찾는 중' — 답이 나올 때까지 뚜둑뚜두
     LIVE.meT = setTimeout(() => { if (LIVE.on && LIVE.ready && !LIVE.srcs.length && !LIVE.busyOn && !LIVE.muted) { LIVE.busyOn = true; Busy.start(); liveSet('AI가 찾아보고 있습니다', '🔎', false); } }, 1200);
   }
@@ -3728,6 +3728,61 @@ const RADIO_CH = [
   [/cpbc|평화\s*방송/i, 'cpbc', 'CPBC 평화방송'],
   [/ebs\s*(?:fm|라디오)/i, 'ebsfm', 'EBS FM']
 ];
+/* ───────── 백그라운드 음악 (YouTube Music) ─────────
+   "노래 틀어줘" → 종류·분위기를 물어보고 → 화면 없는 브라우저로 유튜브 뮤직을 검색 → 결과에서 고른 곡을 그 브라우저에서 재생(알림으로 정지) */
+const MUS = { g: '', last: null, at: 0, busy: false };
+const MUS_GENRE = ['K-POP', '발라드', '팝송', '힙합', 'R&B', '재즈', '클래식', '록', '트로트', 'OST'], MUS_MOOD = ['신나는', '잔잔한', '감성적인', '운동할 때', '집중·공부', '드라이브', '비 오는 날', '자기 전'];
+const musNative = () => !!(window.SimApp && typeof window.SimApp.musicSearch === 'function');
+function musicAsk(step) {
+  if (step === 1) {
+    bot('어떤 노래 틀어드릴까요? 먼저 종류를 골라 주세요. 가수나 곡 이름을 말씀하셔도 돼요.', { btns: MUS_GENRE.map(g => ({ label: g, fn: () => { MUS.g = g; musicAsk(2); } })).concat([{ label: '상관없어요', fn: () => { MUS.g = ''; musicAsk(2); } }]) });
+  } else {
+    bot('어떤 분위기가 좋으세요?', { btns: MUS_MOOD.map(m => ({ label: m, fn: () => musicSearch([MUS.g, m, '노래'].filter(Boolean).join(' ')) })).concat([{ label: '상관없어요', fn: () => musicSearch((MUS.g || '인기') + ' 노래') }]) });
+  }
+}
+function musicSearch(q) {
+  if (!musNative()) return bot('음악 재생은 SoCool 앱 최신 버전에서 쓸 수 있어요. 앱을 업데이트해 주세요.');
+  if (MUS.busy) return bot('아직 검색하고 있어요. 잠시만요.');
+  MUS.busy = true; bot('유튜브 뮤직에서 "' + q + '" 찾아볼게요.', { say: '유튜브 뮤직에서 찾아볼게요.' });
+  let r = ''; try { r = window.SimApp.musicSearch(q); } catch (e) { r = 'err:' + e; }
+  if (String(r).indexOf('err') === 0) { MUS.busy = false; return bot('검색을 시작하지 못했어요. (' + r + ')'); }
+  const t0 = Date.now();
+  const tick = () => {
+    let res = ''; try { res = String(window.SimApp.musicResult() || ''); } catch (e) { res = 'ERR:' + e; }
+    if (!res) { if (Date.now() - t0 > 30000) { MUS.busy = false; return bot('검색 시간이 너무 오래 걸려서 멈췄어요. 잠시 뒤 다시 말씀해 주세요.'); } return setTimeout(tick, 700); }
+    MUS.busy = false;
+    if (res.indexOf('ERR') === 0) return bot('유튜브 뮤직에서 결과를 가져오지 못했어요. (' + res.slice(0, 40) + ')');
+    let arr = []; try { arr = JSON.parse(res); } catch (e) {}
+    if (!arr.length) return bot('"' + q + '" 검색 결과가 없어요. 다른 말로 해 보시겠어요?', { btns: [{ label: '다시 고르기', fn: () => musicAsk(1) }] });
+    MUS.last = arr; MUS.at = Date.now(); MUS.q = q; musicList();
+  };
+  setTimeout(tick, 1500);
+}
+function musicList() {
+  const arr = MUS.last || []; if (!arr.length) return bot('고를 곡 목록이 없어요. "노래 틀어줘"라고 다시 말씀해 주세요.');
+  const top = arr.slice(0, 8);
+  bot('이런 곡들을 찾았어요. 틀 곡을 눌러 주세요. "1번 틀어줘"처럼 말씀하셔도 돼요.', { say: '찾았어요. ' + top.slice(0, 3).map((x, i) => (i + 1) + '번, ' + x.title).join(', ') + ' 등이에요. 몇 번 틀까요?',
+    btns: top.map((x, i) => ({ label: (i + 1) + '. ' + x.title + (x.sub ? ' · ' + x.sub.replace(/^(노래|동영상|Song|Video)\s*•\s*/, '').slice(0, 22) : ''), fn: () => musicPlay(x) })).concat([{ label: '🔁 다시 고르기', fn: () => musicAsk(1) }]) });
+}
+function musicPlay(x) {
+  let r = ''; try { r = window.SimApp.musicPlay(x.id, x.title, x.sub || ''); } catch (e) { r = 'err:' + e; }
+  if (String(r).indexOf('err') === 0) return bot('재생을 시작하지 못했어요. (' + r + ')');
+  bot('▶ ' + x.title + ' 틀게요.' + (r === 'nonotif' ? ' (알림 권한이 없어서 정지 버튼 알림은 안 떠요. 정지는 "노래 꺼줘"라고 말씀해 주세요.)' : ' 정지는 알림이나 "노래 꺼줘"로 하세요.'),
+    { say: x.title + ' 틀게요.', btns: [{ label: '⏯ 일시정지·재생', fn: () => { try { window.SimApp.musicToggle(); } catch (e) {} } }, { label: '📃 다른 곡 고르기', fn: musicList }, { label: '⏹ 정지', fn: () => { try { window.SimApp.musicStop(); } catch (e) {} bot('음악을 껐어요.'); } }] });
+}
+function musicCmd(text) {
+  const t = String(text || '').trim(); if (!t || t.length > 40) return false;
+  if (/(노래|음악|곡|뮤직)\s*(?:좀\s*)?(?:꺼|끄|멈춰|정지|그만|중지)|(?:꺼|멈춰|정지|그만)\s*줘?\s*$/.test(t) && /(노래|음악|곡|뮤직)/.test(t)) {
+    if (musNative()) { try { window.SimApp.musicStop(); } catch (e) {} bot('음악을 껐어요.'); return true; } return false;
+  }
+  const m = t.match(/^(\d{1,2})\s*번(?:\s*(?:곡|노래))?\s*(?:틀어|들려|재생|듣자|으로)?/);
+  if (m && MUS.last && Date.now() - MUS.at < 20 * 60 * 1000 && MUS.last[+m[1] - 1]) { musicPlay(MUS.last[+m[1] - 1]); return true; }
+  if (!/(노래|음악|뮤직|플레이리스트|곡|유튜브\s*뮤직)/.test(t) || !/(틀어|들려|들려줘|재생|켜|듣고\s*싶|듣자|들을래|추천|검색|찾아)/.test(t)) return false;
+  if (/(라디오|tv|티비|영상|동영상|유튜브(?!\s*뮤직))/i.test(t)) return false;
+  let q = t.replace(/유튜브\s*뮤직(?:에서|으로|에|을|를)?/g, ' ').replace(/(노래|음악|뮤직|플레이리스트|곡)/g, ' ').replace(/(틀어|들려|들려줘|재생|켜|듣고\s*싶|듣자|들을래|추천|검색|찾아|줘|좀|해|해줘|주세요|하나|한\s*곡|아무거나|뭐든|를|을|에서|으로|이야|야|어|요|^\s*나)/g, ' ').replace(/\s+/g, ' ').trim();
+  if (q.length >= 2) musicSearch(q + ' 노래'); else { MUS.g = ''; musicAsk(1); }
+  return true;
+}
 function radioCmd(text) {
   const t = String(text || '');
   if (t.length > 40 || !/(듣|틀|켜|들려|재생|라디오\s*(?:열|가|실행|띄))/.test(t)) return false;
@@ -3781,6 +3836,7 @@ async function handleText(raw, viaAI) {
   if (!viaAI && window.simAuth && window.simAuth.isOwner()) { const ai = await salesAI(text); if (ai && ai.none) { /* AI: 일보 질문 아님 → 아래 일반 처리 */ } else { const si = ai || salesIntent(text); if (si) return salesAsk(si); } }   // 영업일보 조회   // 기억 저장·조회·삭제 (기기 안에서만 처리)
   if (!viaAI && looksLikeMessage(text) && await importMessage(text)) return;   // 문자 붙여넣기 → 일정 자동 등록
   if (!viaAI && webChat(text)) return;
+  if (!viaAI && musicCmd(text)) return;
   if (!viaAI && radioCmd(text)) return;
   if (!viaAI && openToolCmd(text)) return;
   if (!viaAI && ksiIntent(text)) return kkSalesFind(text);

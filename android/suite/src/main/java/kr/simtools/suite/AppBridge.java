@@ -244,6 +244,21 @@ final class AppBridge {
         try { a.stopService(new Intent(a, RadioService.class)); } catch (Exception e) { /* 무시 */ }
     }
 
+    /** 백그라운드 음악(YouTube Music): 검색 시작 → musicResult() 로 받기 / 재생 / 일시정지 / 정지 */
+    @JavascriptInterface public String musicSearch(String q) {
+        try { MusicService.search(a, q); return "ok"; } catch (Throwable e) { return "err:" + e.getMessage(); }
+    }
+    @JavascriptInterface public String musicResult() { return MusicService.result(); }
+    @JavascriptInterface public String musicPlay(String id, String title, String sub) {
+        try {
+            if (Build.VERSION.SDK_INT >= 33 && !can("android.permission.POST_NOTIFICATIONS")) { MusicService.play(a, id, title, sub); return "nonotif"; }
+            MusicService.play(a, id, title, sub); return "ok";
+        } catch (Throwable e) { return "err:" + e.getMessage(); }
+    }
+    @JavascriptInterface public void musicToggle() { MusicService.toggle(); }
+    @JavascriptInterface public void musicStop() { MusicService.stopAll(a); }
+    @JavascriptInterface public boolean musicPlaying() { return MusicService.isPlaying(); }
+
     /** 요청창 결과 (MainActivity 가 넘겨 준다) */
     void onPermResult(String[] perms, int[] res) {
         String id = "";

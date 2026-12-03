@@ -104,7 +104,7 @@ public class WebAgentService extends Service {
             WebSettings s = w.getSettings();
             s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setUseWideViewPort(true); s.setLoadWithOverviewMode(true);
             s.setSupportMultipleWindows(false); s.setJavaScriptCanOpenWindowsAutomatically(false); s.setMediaPlaybackRequiresUserGesture(true);
-            s.setUserAgentString(UA);
+            /* 기기 WebView 기본 UA 사용(가짜 UA는 실제 버전·클라이언트 힌트와 어긋나 오히려 차단 신호가 됨) */
             CookieManager cm = CookieManager.getInstance(); cm.setAcceptCookie(true); cm.setAcceptThirdPartyCookies(w, true);
             w.setWebViewClient(new WebViewClient() {
                 @Override public void onPageFinished(WebView v, String u) { loads++; try { keepLogin(app, u); } catch (Throwable ignore) {} }

@@ -40,6 +40,7 @@ public class MusicService extends Service {
     private static volatile String nowTitle = "", nowSub = "";
     private static volatile String pendingJs = null;   // 페이지가 다 열리면 실행할 스크립트
     private static volatile String pendingUrl = null;
+    private static volatile String lastUrl = "";
 
     private static Handler mh() { if (main == null) main = new Handler(Looper.getMainLooper()); return main; }
 
@@ -52,8 +53,9 @@ public class MusicService extends Service {
         CookieManager cm = CookieManager.getInstance(); cm.setAcceptCookie(true); cm.setAcceptThirdPartyCookies(w, true);
         w.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView v, String u) {
-                final String js = pendingJs; pendingJs = null;
-                if (js != null) v.evaluateJavascript(js, null);
+                lastUrl = u == null ? "" : u;
+                final String js = pendingJs;   // 검색이 끝날 때까지 남겨 두고, 페이지가 바뀔 때마다(동의 화면 → 본 화면) 다시 넣는다
+                if (js != null) v.evaluateJavascript("if(!window.__simRun){window.__simRun=1;" + js + "}", null);
             }
         });
         w.setWebChromeClient(new WebChromeClient());
@@ -73,7 +75,7 @@ public class MusicService extends Service {
                 // 페이지가 열리면 그 안에서 YouTube Music 의 검색 요청을 직접 보내 결과를 받는다(화면 구조에 덜 의존)
                 pendingJs = "(function(){window.__simRes='';var Q=" + org.json.JSONObject.quote(q) + ";"
                     + "var t0=Date.now();function go(){try{var c=(window.ytcfg&&(ytcfg.data_||{}))||{};var key=c.INNERTUBE_API_KEY,ctx=c.INNERTUBE_CONTEXT;"
-                    + "if(!key||!ctx){if(Date.now()-t0<12000)return setTimeout(go,500);window.__simRes='ERR:nocfg';return;}"
+                    + "if(!key||!ctx){if(Date.now()-t0<6000)return setTimeout(go,500);key='AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30';ctx={client:{clientName:'WEB_REMIX',clientVersion:'1.20241127.01.00',hl:'ko',gl:'KR'}};}"
                     + "fetch('/youtubei/v1/search?prettyPrint=false&key='+key,{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify({context:ctx,query:Q})})"
                     + ".then(function(r){return r.json();}).then(function(j){var out=[],seen={};(function w(o){if(!o||typeof o!=='object')return;"
                     + "var r=o.musicResponsiveListItemRenderer;if(r){try{var id=(r.playlistItemData&&r.playlistItemData.videoId)||(r.overlay&&JSON.stringify(r.overlay).match(/\"videoId\":\"([\\w-]{11})\"/)||[])[1];"
@@ -94,7 +96,12 @@ public class MusicService extends Service {
                     String s = v == null ? "" : v;
                     if (s.length() >= 2 && s.startsWith("\"")) { try { s = (String) new org.json.JSONTokener(s).nextValue(); } catch (Exception e) { s = ""; } }
                     if (s.length() > 0) { result = s; return; }
-                    if (n > 40) { result = "ERR:timeout"; return; }
+                    if (n > 40) {
+                        w.evaluateJavascript("(function(){return location.href+' | '+document.title+' | '+(document.body?document.body.innerText.slice(0,60).replace(/\\s+/g,' '):'')})()", new android.webkit.ValueCallback<String>() {
+                            @Override public void onReceiveValue(String d) { result = "ERR:timeout " + (d == null ? "" : d) + " [" + lastUrl + "]"; }
+                        });
+                        return;
+                    }
                     poll(n + 1);
                 }
             });

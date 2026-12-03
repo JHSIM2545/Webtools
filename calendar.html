@@ -171,13 +171,15 @@ textarea{resize:vertical}
 #toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:90;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js" defer></script>
-<script src="sync.js?bg=1" defer></script>
+<script>/* SoCool 일정 탭 안에 들어간 화면(embed)에서는 계정·메뉴 스크립트를 다시 올리지 않는다(바깥 화면이 이미 갖고 있다) */
+(function () { var emb = false; try { emb = new URLSearchParams(location.search).get('embed') === '1' || window.top !== window.self; } catch (e) {}
+  if (!emb) document.write('<script src="appmenu.js" defer><\/script><script src="sync.js?bg=1" defer><\/script>'); })();
+</script>
 </head>
 <body>
 <div class="bar">
-  <a class="back" href="index.html" title="SIM Tools">‹</a>
-  <h1>SIM <span>Calendar</span></h1>
+  <a class="back" id="calBack" href="index.html" title="SIM Tools">‹</a>
+  <h1>SIM <span>Calendar</span></h1><script>(function(){try{var u=new URLSearchParams(location.search);if(u.get('embed')==='1'||window.top!==window.self){var b=document.getElementById('calBack');if(b)b.style.display='none';}}catch(e){}})();</script>
   <button class="txtbtn" id="btnToday" title="오늘로 이동">오늘</button>
   <div class="mwrap">
     <button class="iconbtn" id="btnMore" aria-label="메뉴" aria-haspopup="true">⋯</button>

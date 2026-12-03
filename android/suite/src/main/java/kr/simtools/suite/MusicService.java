@@ -79,12 +79,12 @@ public class MusicService extends Service {
                 pendingJs = "(function(){window.__simRes='';var Q=" + org.json.JSONObject.quote(q) + ";"
                     + "var t0=Date.now();function go(){try{var c=(window.ytcfg&&(ytcfg.data_||{}))||{};var key=c.INNERTUBE_API_KEY,ctx=c.INNERTUBE_CONTEXT;"
                     + "if(!key||!ctx){if(Date.now()-t0<6000)return setTimeout(go,500);key='AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30';ctx={client:{clientName:'WEB_REMIX',clientVersion:'1.20241127.01.00',hl:'ko',gl:'KR'}};}"
-                    + "fetch('/youtubei/v1/search?prettyPrint=false&key='+key,{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify({context:ctx,query:Q,params:'EgWKAQIIAWoMEA4QChADEAQQCRAF'})})"
+                    + "fetch('/youtubei/v1/search?prettyPrint=false&key='+key,{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify({context:ctx,query:Q})})"
                     + ".then(function(r){return r.json();}).then(function(j){var out=[],seen={};(function w(o){if(!o||typeof o!=='object')return;"
                     + "var r=o.musicResponsiveListItemRenderer;if(r){try{var id=(r.playlistItemData&&r.playlistItemData.videoId)||(r.overlay&&JSON.stringify(r.overlay).match(/\"videoId\":\"([\\w-]{11})\"/)||[])[1];"
                     + "var cols=r.flexColumns||[];function tx(i){var x=cols[i]&&cols[i].musicResponsiveListItemFlexColumnRenderer.text;return x&&x.runs?x.runs.map(function(a){return a.text}).join(''):'';}"
                     + "if(id&&!seen[id]){seen[id]=1;out.push({id:id,title:tx(0),sub:tx(1)});}}catch(e){}}"
-                    + "for(var k in o)w(o[k]);})(j);window.__simRes=JSON.stringify(out.slice(0,12));}).catch(function(e){window.__simRes='ERR:'+e;});}catch(e){window.__simRes='ERR:'+e;}}go();})();";
+                    + "for(var k in o)w(o[k]);})(j);var sg=out.filter(function(x){return /^\\s*(노래|Song)/.test(x.sub);});var rest=out.filter(function(x){return !/^\\s*(에피소드|Episode|팟캐스트|Podcast|동영상|Video|앨범|Album|아티스트|Artist|플레이리스트|Playlist)/.test(x.sub);});window.__simRes=JSON.stringify((sg.length?sg:rest).slice(0,12));}).catch(function(e){window.__simRes='ERR:'+e;});}catch(e){window.__simRes='ERR:'+e;}}go();})();";
                 WEB.loadUrl("https://music.youtube.com/search?q=" + enc);
             } catch (Throwable e) { result = "ERR:" + e.getMessage(); return; }
             poll(0);

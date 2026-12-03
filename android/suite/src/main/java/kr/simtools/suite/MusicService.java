@@ -33,7 +33,9 @@ public class MusicService extends Service {
     static final String ACT_STOP = "kr.simtools.shell.MUSIC_STOP";
     static final String ACT_TOGGLE = "kr.simtools.shell.MUSIC_TOGGLE";
 
+    private static final String DESK_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
     private static WebView WEB;
+    private static volatile String lastState = "";
     private static Handler main;
     private static volatile String result = "";       // 검색 결과 JSON / "" = 진행 중 / "ERR:..."
     private static volatile boolean playing = false;
@@ -49,7 +51,8 @@ public class MusicService extends Service {
         WebView w = new WebView(new MutableContextWrapper(app));
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
-        s.setSupportMultipleWindows(false);
+        s.setSupportMultipleWindows(false); s.setUseWideViewPort(true); s.setLoadWithOverviewMode(true);
+        s.setUserAgentString(DESK_UA);   // 모바일 웹은 재생을 앱으로 넘기는 경우가 있어 '데스크톱 사이트'로 연다
         CookieManager cm = CookieManager.getInstance(); cm.setAcceptCookie(true); cm.setAcceptThirdPartyCookies(w, true);
         w.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView v, String u) {
@@ -76,7 +79,7 @@ public class MusicService extends Service {
                 pendingJs = "(function(){window.__simRes='';var Q=" + org.json.JSONObject.quote(q) + ";"
                     + "var t0=Date.now();function go(){try{var c=(window.ytcfg&&(ytcfg.data_||{}))||{};var key=c.INNERTUBE_API_KEY,ctx=c.INNERTUBE_CONTEXT;"
                     + "if(!key||!ctx){if(Date.now()-t0<6000)return setTimeout(go,500);key='AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30';ctx={client:{clientName:'WEB_REMIX',clientVersion:'1.20241127.01.00',hl:'ko',gl:'KR'}};}"
-                    + "fetch('/youtubei/v1/search?prettyPrint=false&key='+key,{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify({context:ctx,query:Q})})"
+                    + "fetch('/youtubei/v1/search?prettyPrint=false&key='+key,{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify({context:ctx,query:Q,params:'EgWKAQIIAWoMEA4QChADEAQQCRAF'})})"
                     + ".then(function(r){return r.json();}).then(function(j){var out=[],seen={};(function w(o){if(!o||typeof o!=='object')return;"
                     + "var r=o.musicResponsiveListItemRenderer;if(r){try{var id=(r.playlistItemData&&r.playlistItemData.videoId)||(r.overlay&&JSON.stringify(r.overlay).match(/\"videoId\":\"([\\w-]{11})\"/)||[])[1];"
                     + "var cols=r.flexColumns||[];function tx(i){var x=cols[i]&&cols[i].musicResponsiveListItemFlexColumnRenderer.text;return x&&x.runs?x.runs.map(function(a){return a.text}).join(''):'';}"
@@ -122,11 +125,23 @@ public class MusicService extends Service {
         mh().post(new Runnable() { @Override public void run() {
             try {
                 ensure(app);
-                pendingJs = "(function(){var n=0;function p(){var v=document.querySelector('video');if(v){try{v.muted=false;v.volume=1;var r=v.play();}catch(e){}}"
-                    + "var b=document.querySelector('.ytp-ad-skip-button,.ytp-skip-ad-button,.ytp-ad-skip-button-modern');if(b)b.click();if(++n<60)setTimeout(p,1000);}p();})();";
+                pendingJs = "(function(){var n=0;function p(){var v=document.querySelector('video');if(v){try{v.muted=false;v.volume=1;if(v.paused){var r=v.play();if(r&&r.catch)r.catch(function(){});}}catch(e){}}"
+                    + "if(n==3||n==8){var pb=document.querySelector('#play-pause-button,.play-pause-button,ytmusic-player-bar tp-yt-paper-icon-button.play-pause-button');if(pb&&v&&v.paused)pb.click();}"
+                    + "var b=document.querySelector('.ytp-ad-skip-button,.ytp-skip-ad-button,.ytp-ad-skip-button-modern');if(b)b.click();if(++n<90)setTimeout(p,1000);}p();})();";
                 WEB.loadUrl("https://music.youtube.com/watch?v=" + android.net.Uri.encode(id));
             } catch (Throwable e) { /* 무시 */ }
         } });
+    }
+
+    /** 재생 상태 점검(결과는 다음 호출에서 받는다) */
+    static String state() {
+        mh().post(new Runnable() { @Override public void run() {
+            WebView w = WEB; if (w == null) { lastState = "{\"err\":\"web\"}"; return; }
+            w.evaluateJavascript("(function(){var v=document.querySelector('video');return JSON.stringify({u:location.href.slice(0,70),t:(document.title||'').slice(0,40),v:!!v,p:v?v.paused:null,rs:v?v.readyState:null,ct:v?Math.round(v.currentTime):null,m:v?v.muted:null,ad:!!document.querySelector('.ad-showing,.ytp-ad-player-overlay'),b:((document.body&&document.body.innerText)||'').slice(0,60).replace(/\\s+/g,' ')});})()", new android.webkit.ValueCallback<String>() {
+                @Override public void onReceiveValue(String d) { try { lastState = (String) new org.json.JSONTokener(d).nextValue(); } catch (Exception e) { lastState = d == null ? "" : d; } }
+            });
+        } });
+        return lastState;
     }
 
     static void toggle() {

@@ -255,6 +255,7 @@ final class AppBridge {
             MusicService.play(a, id, title, sub); return "ok";
         } catch (Throwable e) { return "err:" + e.getMessage(); }
     }
+    @JavascriptInterface public String musicState() { return MusicService.state(); }
     @JavascriptInterface public void musicToggle() { MusicService.toggle(); }
     @JavascriptInterface public void musicStop() { MusicService.stopAll(a); }
     @JavascriptInterface public boolean musicPlaying() { return MusicService.isPlaying(); }

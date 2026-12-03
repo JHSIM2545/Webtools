@@ -22,7 +22,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 /**
- * 백그라운드 음악: 화면 없는 브라우저(WebView)로 YouTube Music 에서 검색하고, 고른 곡을 그 브라우저에서 튼다.
+ * 백그라운드 음악: 화면 없는 브라우저(WebView)로 YouTube 에서 검색하고, 고른 곡을 그 브라우저에서 튼다.
  *  - 검색: music.youtube.com 페이지 안에서 검색 요청을 보내 곡 목록(제목·가수·곡 ID)을 JSON 으로 받는다
  *  - 재생: music.youtube.com/watch?v=ID 를 열고 재생. 서비스(알림)가 앱을 붙잡아 화면을 꺼도 계속 난다
  * 사용자의 YouTube Music 로그인·결제(Premium)는 건드리지 않는다. 로그인 안 한 상태면 광고가 나올 수 있다.
@@ -76,18 +76,21 @@ public class MusicService extends Service {
             try {
                 ensure(app);
                 final String enc = android.net.Uri.encode(q);
-                // 페이지가 열리면 그 안에서 YouTube Music 의 검색 요청을 직접 보내 결과를 받는다(화면 구조에 덜 의존)
+                // 페이지가 열리면 그 안에서 YouTube 의 검색 요청을 직접 보내 결과(제목·채널·길이·영상 ID)를 받는다
+                // (YouTube Music 웹은 앱 내장 브라우저에서 'Music Premium' 안내 화면으로 막혀서 일반 YouTube 로 바꿨다)
                 pendingJs = "(function(){window.__simRes='';var Q=" + org.json.JSONObject.quote(q) + ";"
                     + "var t0=Date.now();function go(){try{var c=(window.ytcfg&&(ytcfg.data_||{}))||{};var key=c.INNERTUBE_API_KEY,ctx=c.INNERTUBE_CONTEXT;"
-                    + "if(!key||!ctx){if(Date.now()-t0<6000)return setTimeout(go,500);key='AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30';ctx={client:{clientName:'WEB_REMIX',clientVersion:'1.20241127.01.00',hl:'ko',gl:'KR'}};}"
+                    + "if(!key||!ctx){if(Date.now()-t0<6000)return setTimeout(go,500);key='AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8';ctx={client:{clientName:'WEB',clientVersion:'2.20241127.00.00',hl:'ko',gl:'KR'}};}"
                     + "fetch('/youtubei/v1/search?prettyPrint=false&key='+key,{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify({context:ctx,query:Q})})"
-                    + ".then(function(r){return r.json();}).then(function(j){var out=[],seen={};(function w(o){if(!o||typeof o!=='object')return;"
-                    + "var r=o.musicResponsiveListItemRenderer;if(r){try{var id=(r.playlistItemData&&r.playlistItemData.videoId)||(JSON.stringify(r).match(/\"videoId\":\"([\\w-]{11})\"/)||[])[1];"
-                    + "var cols=r.flexColumns||[];function tx(i){var x=cols[i]&&cols[i].musicResponsiveListItemFlexColumnRenderer.text;return x&&x.runs?x.runs.map(function(a){return a.text}).join(''):'';}"
-                    + "if(id&&!seen[id]){seen[id]=1;out.push({id:id,title:tx(0),sub:tx(1)});}}catch(e){}}"
-                    + "for(var k in o)w(o[k]);})(j);var cnt=JSON.stringify(j).split('musicResponsiveListItemRenderer').length-1;if(!out.length){window.__simRes='ERR:empty n='+cnt+' keys='+Object.keys(j||{}).join(',')+' len='+JSON.stringify(j).length+' '+JSON.stringify(j).slice(0,120);return;}var sg=out.filter(function(x){return /^\\s*(노래|Song)/.test(x.sub);});var rest=out.filter(function(x){return !/^\\s*(에피소드|Episode|팟캐스트|Podcast|앨범|Album|아티스트|Artist|플레이리스트|Playlist)/.test(x.sub);});window.__simRes=JSON.stringify((sg.length?sg:(rest.length?rest:out)).slice(0,12));}).catch(function(e){window.__simRes='ERR:'+e;});}catch(e){window.__simRes='ERR:'+e;}}go();})();";
-                WEB.getSettings().setUserAgentString(DEF_UA);   // 검색은 기기 기본 UA (이 방식으로 결과가 나왔다)
-                WEB.loadUrl("https://music.youtube.com/search?q=" + enc);
+                    + ".then(function(r){return r.json();}).then(function(j){var out=[],seen={};function T(x){return x?(x.simpleText||(x.runs?x.runs.map(function(a){return a.text}).join(''):'')):'';}"
+                    + "(function w(o){if(!o||typeof o!=='object')return;var r=o.videoRenderer;if(r&&r.videoId&&!seen[r.videoId]){seen[r.videoId]=1;var len=T(r.lengthText);var sec=0;len.split(':').forEach(function(p){sec=sec*60+(+p||0);});"
+                    + "out.push({id:r.videoId,title:T(r.title),sub:T(r.ownerText)+(len?' · '+len:''),sec:sec});}"
+                    + "for(var k in o)w(o[k]);})(j);"
+                    + "if(!out.length){window.__simRes='ERR:empty keys='+Object.keys(j||{}).join(',')+' len='+JSON.stringify(j).length;return;}"
+                    + "var ok=out.filter(function(x){return x.sec>=60&&x.sec<=720;});window.__simRes=JSON.stringify((ok.length?ok:out).slice(0,12));"
+                    + "}).catch(function(e){window.__simRes='ERR:'+e;});}catch(e){window.__simRes='ERR:'+e;}}go();})();";
+                WEB.getSettings().setUserAgentString(DESK_UA);
+                WEB.loadUrl("https://www.youtube.com/results?search_query=" + enc);
             } catch (Throwable e) { result = "ERR:" + e.getMessage(); return; }
             poll(0);
         } });
@@ -131,7 +134,7 @@ public class MusicService extends Service {
                     + "if(n==3||n==8){var pb=document.querySelector('#play-pause-button,.play-pause-button,ytmusic-player-bar tp-yt-paper-icon-button.play-pause-button');if(pb&&v&&v.paused)pb.click();}"
                     + "var b=document.querySelector('.ytp-ad-skip-button,.ytp-skip-ad-button,.ytp-ad-skip-button-modern');if(b)b.click();if(++n<90)setTimeout(p,1000);}p();})();";
                 WEB.getSettings().setUserAgentString(DESK_UA);   // 재생은 '데스크톱 사이트'로 (모바일 웹은 재생을 앱으로 넘기는 경우가 있다)
-                WEB.loadUrl("https://music.youtube.com/watch?v=" + android.net.Uri.encode(id));
+                WEB.loadUrl("https://www.youtube.com/watch?v=" + android.net.Uri.encode(id));
             } catch (Throwable e) { /* 무시 */ }
         } });
     }

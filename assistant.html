@@ -274,12 +274,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:50;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=439" defer></script>
+<script src="appmenu.js?v=440" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=439;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=440;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=439" defer></script>
+<script src="sync.js?bg=1&v=440" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -4497,7 +4497,11 @@ function kkSaveTxt(rooms, label) {
   const safe = String(label || '메신저').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40), name = safe + '_' + stamp.getFullYear() + '-' + pad(stamp.getMonth() + 1) + '-' + pad(stamp.getDate()) + '.txt';
   let path = ''; try { const B = window.SimApp; if (B && B.saveTextIn) path = B.saveTextIn('SIM 메신저', name, 'text/plain', text) || ''; else if (B && B.saveText) path = B.saveText(name, 'text/plain', text) || ''; } catch (e) {}
   const n = parts.reduce((a, p) => a + p.x.n, 0);
-  if (path) return bot('💾 ' + parts.length + '개 방의 메시지 ' + n + '개를 텍스트 파일로 저장했어요.\n저장 위치: ' + path, { say: '텍스트 파일로 저장했어요.', btns: [{ label: '📤 공유', fn: () => { try { window.SimApp.shareSaved('text/plain', '메신저 대화'); } catch (e) { toast('공유할 수 없어요'); } } }] });
+  if (path) {
+    const i = path.lastIndexOf('/'), dir = i > 0 ? path.slice(0, i) : path, fn = i > 0 ? path.slice(i + 1) : name;
+    toast('저장되었습니다: ' + fn);
+    return bot('💾 저장되었습니다.\n폴더: ' + dir.replace(/^Download/, '다운로드') + '\n파일명: ' + fn + '\n(메시지 ' + n + '개)', { say: '저장되었습니다. 폴더는 ' + dir.replace(/^Download/, '다운로드') + ', 파일명은 ' + fn + ' 입니다.', btns: [{ label: '📤 공유', fn: () => { try { window.SimApp.shareSaved('text/plain', '메신저 대화'); } catch (e) { toast('공유할 수 없어요'); } } }] });
+  }
   downloadText(name, text, 'text/plain;charset=utf-8'); toast('텍스트 파일로 내려받았어요: ' + name);
 }
 const kkAllRooms = () => kkRooms().filter(r => r.on && kkMsgs(r.id).length);

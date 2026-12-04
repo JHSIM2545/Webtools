@@ -1,7 +1,10 @@
 package kr.simtools.suite;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
 import android.app.Notification;
+import android.graphics.Path;
+import android.graphics.Rect;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
@@ -97,9 +100,18 @@ public class TaxiAccess extends AccessibilityService {
                 return;
             }
             for (AccessibilityNodeInfo n : ns) { String t = txt(n); if ((t.contains("직접 입력") || t.contains("직접입력") || t.contains("요금 직접")) && !unsafe(t) && click(n)) return; }   // 창 열기
-            if (chev < 3) {   // '추천요금' 오른쪽 ⌄ 아이콘을 눌러 요금 직접 입력을 연다
+            if (chev < 4) {   // '추천요금' 오른쪽 ⌄ 아이콘을 눌러 요금 직접 입력을 연다
                 for (AccessibilityNodeInfo n : ns) {
                     if (!txt(n).trim().equals("추천요금")) continue;
+                    if (chev < 2) {   // ⌄ 아이콘이 접근성에 노출되지 않아, '추천요금' 줄의 오른쪽 끝을 화면 좌표로 직접 터치한다
+                        Rect r = new Rect(), rr = new Rect(); n.getBoundsInScreen(r); root.getBoundsInScreen(rr);
+                        if (rr.width() > 0 && r.height() > 0) {
+                            float x = rr.left + rr.width() * 0.937f, y = r.centerY();
+                            Path pa = new Path(); pa.moveTo(x, y);
+                            try { dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(pa, 0, 60)).build(), null, null); } catch (Throwable e) { /* 무시 */ }
+                            chev++; return;
+                        }
+                    }
                     AccessibilityNodeInfo p = n.getParent();
                     for (int up = 0; up < 3 && p != null; up++, p = p.getParent()) {
                         List<AccessibilityNodeInfo> sub = new ArrayList<>(); all(p, sub, 0);

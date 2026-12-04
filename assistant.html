@@ -274,12 +274,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:50;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=442" defer></script>
+<script src="appmenu.js?v=443" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=442;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=443;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=442" defer></script>
+<script src="sync.js?bg=1&v=443" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -4509,14 +4509,14 @@ const kkAllRooms = () => kkRooms().filter(r => r.on && kkMsgs(r.id).length);
 /* ───── 만보기 포인트(손목닥터9988·티머니GO 알림의 [포인트 받기]) ───── */
 function pointCmd(t) {
   t = String(t || ''); const B = window.SimApp; if (!/(포인트|만보기|걸음|손목닥터|9988)/.test(t)) return false;
-  const on = /자동.{0,10}(켜|사용|시작|해\s*줘|하자)|(켜|시작).{0,6}자동/.test(t), off = /자동.{0,10}(끄|꺼|해제|그만|중지|취소)|(끄|꺼).{0,6}자동/.test(t);
+  const done = /(포인트|확인).{0,6}(받았|했어|끝|완료)|(받았|했)(어|다|어요)/.test(t) && /(포인트|손목닥터|9988|만보기)/.test(t);
   const st = /(걸음|만보기).{0,8}(몇|상태|확인|얼마|알려)|포인트.{0,8}(상태|확인)/.test(t);
-  if (!on && !off && !st) return false;
+  if (!done && !st) return false;
   if (!B || !B.pointInfo) { bot('만보기 포인트 기능은 SoCool 앱 최신 버전에서 쓸 수 있어요. 앱을 업데이트해 주세요.'); return true; }
-  if (on || off) { try { B.pointAuto(!!on && !off); } catch (e) {} bot(on && !off ? '✅ 자동 포인트 받기를 켰어요. 8,000보를 넘으면 알림의 [포인트 받기]를 하루 한 번 대신 눌러요.\n(알림 접근이 허용돼 있어야 하고, 누른 뒤 앱 안의 확인 단계가 더 있으면 직접 해 주세요.)' : '자동 포인트 받기를 껐어요. 8,000보를 넘으면 알림으로만 알려 드릴게요.'); return true; }
+  if (done) { try { B.pointDone(); } catch (e) {} bot('✅ 오늘 포인트는 받은 걸로 하고, 알림을 그만 보낼게요.'); return true; }
   let i = {}; try { i = JSON.parse(B.pointInfo() || '{}'); } catch (e) {}
-  if (!(i.steps >= 0)) bot('아직 만보기 알림을 읽지 못했어요. 만보기 알림(걸음 수 + [포인트 받기])이 떠 있는지, SoCool 알림 접근이 켜져 있는지 확인해 주세요.');
-  else bot('👟 오늘 ' + i.steps.toLocaleString() + '걸음 (' + kkWhen(i.at) + ' 기준)\n' + (i.steps >= 8000 ? '8,000보를 넘었어요. ' + (i.claim === todayStr() ? '오늘 처리했어요(' + (i.res === 'ok' ? '자동으로 눌렀어요' : i.res === 'notified' ? '알림으로 알려 드렸어요' : '자동 누르기 실패') + ').' : '') : '8,000보까지 ' + (8000 - i.steps).toLocaleString() + '걸음 남았어요.') + '\n자동 받기: ' + (i.auto ? '켜짐' : '꺼짐'));
+  if (!(i.steps >= 0)) bot('아직 손목닥터9988의 걸음 수 알림을 읽지 못했어요. 걸음 수 알림이 떠 있는지, SoCool 알림 접근이 켜져 있는지 확인해 주세요.');
+  else bot('👟 오늘 ' + i.steps.toLocaleString() + '걸음 (' + kkWhen(i.at) + ' 기준)\n' + (i.steps >= 8000 ? '8,000보를 넘었어요. ' + (i.claim === todayStr() ? '오늘은 받았다고 표시했어요.' : '아직 포인트를 안 받았으면 손목닥터9988에서 확인해 주세요. 받으셨으면 "포인트 받았어"라고 말씀해 주세요.') : '8,000보까지 ' + (8000 - i.steps).toLocaleString() + '걸음 남았어요.'));
   return true;
 }
 function renderKakao() {

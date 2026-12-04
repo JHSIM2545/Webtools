@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.service.notification.StatusBarNotification;
@@ -65,42 +66,49 @@ final class PointStep {
         return sb.toString();
     }
 
-    /** 이 알림이 만보기 알림이면 처리하고 true */
+    private static String labelOf(Context c, String pkg) {
+        try { android.content.pm.PackageManager pm = c.getPackageManager(); return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0))); } catch (Throwable e) { return ""; }
+    }
+
+    /** 손목닥터9988 의 걸음 수 알림이면 처리하고 true */
     static boolean handle(Context c, StatusBarNotification sbn) {
         try {
-            Notification n = sbn.getNotification(); if (n == null || n.actions == null) return false;
-            Notification.Action claim = null;
-            for (Notification.Action a : n.actions) { if (a != null && a.title != null && a.title.toString().replace(" ", "").contains("포인트받기")) { claim = a; break; } }
-            if (claim == null) return false;
+            String pkg = sbn.getPackageName();
+            if (c.getPackageName().equals(pkg)) return false;
+            String known = sp(c).getString("pkg", "");
+            if (!pkg.equals(known) && !labelOf(c, pkg).replace(" ", "").contains("손목닥터")) return false;
+            Notification n = sbn.getNotification(); if (n == null) return false;
             Bundle x = n.extras;
             StringBuilder all = new StringBuilder();
             all.append(str(x, Notification.EXTRA_TITLE)).append(' ').append(str(x, Notification.EXTRA_TEXT)).append(' ').append(str(x, Notification.EXTRA_BIG_TEXT)).append(' ').append(str(x, Notification.EXTRA_SUB_TEXT)).append(' ');
             String vt = viewText(c, n); all.append(vt);
             Matcher m = STEPS.matcher(all.toString());
             int steps = -1; if (m.find()) { try { steps = Integer.parseInt(m.group(1).replace(",", "")); } catch (Exception e) { steps = -1; } }
-            String dbg = ("제목=" + str(x, Notification.EXTRA_TITLE) + " / 글=" + str(x, Notification.EXTRA_TEXT) + " / 뷰=" + (vt.length() > 80 ? vt.substring(0, 80) : vt) + " / 버튼=" + claim.title);
-            SharedPreferences.Editor ed = sp(c).edit().putString("pkg", sbn.getPackageName()).putLong("at", System.currentTimeMillis()).putString("dbg", dbg.length() > 300 ? dbg.substring(0, 300) : dbg);
+            String dbg = ("제목=" + str(x, Notification.EXTRA_TITLE) + " / 글=" + str(x, Notification.EXTRA_TEXT) + " / 뷰=" + (vt.length() > 80 ? vt.substring(0, 80) : vt));
+            SharedPreferences p = sp(c);
+            SharedPreferences.Editor ed = p.edit().putString("pkg", pkg).putLong("at", System.currentTimeMillis()).putString("dbg", dbg.length() > 300 ? dbg.substring(0, 300) : dbg);
             if (steps >= 0) ed.putInt("steps", steps);
             ed.apply();
             if (steps < GOAL) return true;
             String day = today();
-            SharedPreferences p = sp(c);
-            if (auto(c) && !day.equals(p.getString("claim", ""))) {   // (선택) 버튼을 대신 누르는 모드
-                String res;
-                try { claim.actionIntent.send(); res = "ok"; } catch (Throwable e) { res = "fail:" + e.getClass().getSimpleName(); }
-                p.edit().putString("claim", day).putString("res", res).apply();
-                notify(c, res.equals("ok") ? "포인트 받기를 눌렀어요" : "포인트 받기를 직접 눌러 주세요", steps + "걸음 달성" + (res.equals("ok") ? " · 확인은 앱에서 해 주세요" : " · 자동으로 누르지 못했어요"), claim.actionIntent, false);
-                return true;
-            }
-            // 기본: 8,000보를 넘었고 [포인트 받기] 버튼이 아직 남아 있으면(=아직 안 받음) 앱을 띄워 알린다. 버튼이 남아 있는 동안 30분마다 다시, 하루 최대 8번
+            if (day.equals(p.getString("claim", ""))) return true;   // 오늘은 '받았어요'로 끝냄
             if (!day.equals(p.getString("alertDay", ""))) p.edit().putString("alertDay", day).putInt("alertN", 0).putLong("alert", 0).apply();
             long now = System.currentTimeMillis();
-            if (p.getInt("alertN", 0) < 8 && now - p.getLong("alert", 0) >= 30 * 60 * 1000L) {
-                p.edit().putLong("alert", now).putInt("alertN", p.getInt("alertN", 0) + 1).putString("claim", day).putString("res", "notified").apply();
-                notify(c, steps + "걸음! 8,000보를 넘었어요", "[포인트 받기]를 눌러 확인해 주세요", claim.actionIntent, true);
+            // 8,000보를 넘은 순간 알리고, '받았어요'를 누르기 전까지 30분마다 다시 알린다(하루 최대 6번)
+            if (p.getInt("alertN", 0) < 6 && now - p.getLong("alert", 0) >= 30 * 60 * 1000L) {
+                p.edit().putLong("alert", now).putInt("alertN", p.getInt("alertN", 0) + 1).putString("res", "notified").apply();
+                Intent li = c.getPackageManager().getLaunchIntentForPackage(pkg);
+                PendingIntent open = li == null ? null : PendingIntent.getActivity(c, 7, li, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                notify(c, steps + "걸음! 8,000보를 넘었어요", "손목닥터9988에서 포인트 확인을 눌러 주세요", open, true);
             }
             return true;
         } catch (Throwable e) { return false; }
+    }
+
+    /** 오늘 포인트를 받았다고 표시(재알림 중지) */
+    static void done(Context c) {
+        sp(c).edit().putString("claim", today()).putString("res", "done").apply();
+        try { ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(NID); } catch (Throwable e) { /* 무시 */ }
     }
 
     private static void notify(Context c, String title, String text, PendingIntent pi, boolean full) {
@@ -110,6 +118,8 @@ final class PointStep {
             Notification.Builder b = new Notification.Builder(c, CH).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(text).setAutoCancel(true);
             if (pi != null) { b.setContentIntent(pi); if (full) b.setFullScreenIntent(pi, true); }   // 화면이 꺼져 있거나 잠겨 있으면 앱이 바로 뜬다(전체 화면 알림 허용 필요)
             b.setCategory(Notification.CATEGORY_REMINDER);
+            if (full) b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c, android.R.drawable.ic_menu_agenda), "받았어요 (알림 끄기)",
+                PendingIntent.getBroadcast(c, 8, new Intent(c, PointAck.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
             nm.notify(NID, b.build());
         } catch (Throwable e) { /* 알림을 못 띄워도 동작은 계속 */ }
     }

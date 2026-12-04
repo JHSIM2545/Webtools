@@ -26,7 +26,8 @@ public class TaxiAccess extends AccessibilityService {
     private static volatile String dest = null, fee = null;     // 작업 내용(없으면 대기)
     private static volatile long until = 0;
     private static volatile boolean feeDone = false;
-    private static int tries = 0, typed = 0;
+    private static int tries = 0, typed = 0, stuck = 0;
+    private static String lastAmt = "";
     private final Handler h = new Handler(Looper.getMainLooper());
     private boolean ticking = false;
 
@@ -39,8 +40,8 @@ public class TaxiAccess extends AccessibilityService {
 
     /** 작업 시작: 도착지(비어 있으면 건너뜀), 요금("착한"/"빠른"/null) */
     static void start(String d, String f) {
-        dest = d == null || d.trim().isEmpty() ? null : d.trim(); fee = f; feeDone = false; tries = 0; typed = 0;
-        until = System.currentTimeMillis() + 90_000L;
+        dest = d == null || d.trim().isEmpty() ? null : d.trim(); fee = f; feeDone = false; tries = 0; typed = 0; stuck = 0; lastAmt = "";
+        until = System.currentTimeMillis() + ((f != null && f.startsWith("최저")) ? 150_000L : 90_000L);
         TaxiAccess t = inst; if (t != null) t.kick();
     }
 
@@ -76,14 +77,33 @@ public class TaxiAccess extends AccessibilityService {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null || root.getPackageName() == null || !PKG.contentEquals(root.getPackageName())) return;
         List<AccessibilityNodeInfo> ns = new ArrayList<>(); all(root, ns, 0);
+        if (fee != null && fee.startsWith("최저") && !feeDone) {   // 최저요금: '요금 직접 입력' 창에서 − 를 끝까지 눌러 최저가로 맞춘 뒤 확인(호출 아님)
+            AccessibilityNodeInfo minus = null, ok = null, cancel = null; StringBuilder amt = new StringBuilder(), openers = new StringBuilder();
+            for (AccessibilityNodeInfo n : ns) {
+                String t = txt(n).trim(); String c = n.getContentDescription() == null ? "" : n.getContentDescription().toString().trim();
+                if (t.equals("확인")) ok = n; else if (t.equals("취소")) cancel = n;
+                if (minus == null && (t.equals("-") || t.equals("−") || t.equals("–") || c.equals("-") || c.equals("−") || c.contains("빼기") || c.contains("감소") || c.contains("내리") || c.toLowerCase().contains("minus") || t.contains("빼기"))) minus = n;
+                if (t.matches("\\d{1,3}(,\\d{3})+\\s*원?")) amt.append(t).append('|');
+            }
+            if (ok != null && cancel != null && minus != null) {   // 직접 입력 창이 열려 있음
+                String cur = amt.toString();
+                if (cur.equals(lastAmt)) stuck++; else stuck = 0;
+                lastAmt = cur;
+                if (stuck >= 2 || !minus.isEnabled()) { if (click(ok)) { feeDone = true; } return; }   // 더 안 내려가면 최저가
+                for (int i = 0; i < 12; i++) if (!minus.performAction(AccessibilityNodeInfo.ACTION_CLICK)) break;
+                return;
+            }
+            for (AccessibilityNodeInfo n : ns) { String t = txt(n); if ((t.contains("직접 입력") || t.contains("직접입력") || t.contains("요금 직접")) && !unsafe(t) && click(n)) return; }   // 창 열기
+        }
         boolean feeScreen = false;
         for (AccessibilityNodeInfo n : ns) { String t = txt(n); if (t.contains("추천요금") || t.contains("착한요금") || t.contains("빠른배정")) { feeScreen = true; break; } }
         if (feeScreen) {   // 요금 화면
-            if (fee != null && !feeDone) {
+            if (fee != null && !feeDone && !fee.startsWith("최저")) {
                 String key = fee.startsWith("빠른") ? "빠른배정" : "착한요금";
                 for (AccessibilityNodeInfo n : ns) { String t = txt(n); if (t.contains(key) && !unsafe(t) && click(n)) { feeDone = true; break; } }
                 if (!feeDone) return;
             }
+            if (fee != null && fee.startsWith("최저") && !feeDone) return;
             finish(true); return;
         }
         if (dest == null) { if (fee != null) return; finish(true); return; }

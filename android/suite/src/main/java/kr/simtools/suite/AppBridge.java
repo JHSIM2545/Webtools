@@ -263,6 +263,21 @@ final class AppBridge {
         } catch (Throwable e) { return "err:" + e.getMessage(); }
     }
 
+    /** 카카오T 대리: 도착지·요금 자동 선택(호출 확정은 하지 않는다) → "ok" / "needacc"(접근성 설정을 열었다) / "noapp" */
+    @JavascriptInterface public String taxiStart(final String dest, final String fee) {
+        try {
+            final Intent li = a.getPackageManager().getLaunchIntentForPackage(TaxiAccess.PKG);
+            if (li == null) return "noapp";
+            if (!TaxiAccess.enabled(a)) {
+                a.runOnUiThread(new Runnable() { @Override public void run() { try { a.startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Throwable e) { /* 무시 */ } } });
+                return "needacc";
+            }
+            TaxiAccess.start(dest, fee);
+            a.runOnUiThread(new Runnable() { @Override public void run() { try { a.startActivity(li); } catch (Throwable e) { /* 무시 */ } } });
+            return "ok";
+        } catch (Throwable e) { return "err:" + e.getMessage(); }
+    }
+
     /** 만보기 포인트: 자동 켜기/끄기, 상태(JSON) */
     @JavascriptInterface public void pointAuto(boolean on) { PointStep.setAuto(a, on); }
     @JavascriptInterface public void pointDone() { PointStep.done(a); }

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="taxi_access_desc">카카오T 대리 화면에서 도착지와 요금을 대신 선택합니다. 대리 호출하기는 누르지 않으며, 카카오T 앱 화면만 읽습니다.</string>
+</resources>

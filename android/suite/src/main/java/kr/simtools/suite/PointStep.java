@@ -1,0 +1,110 @@
+package kr.simtools.suite;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.service.notification.StatusBarNotification;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.RemoteViews;
+import android.widget.TextView;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * 만보기 알림("6,152 걸음" + [포인트 받기] 버튼)을 지켜보다가 8,000보를 넘으면
+ *  - 자동 모드가 꺼져 있으면: "8,000보 달성! 포인트 받기를 눌러 주세요" 알림을 띄우고(누르면 그 버튼과 같은 동작)
+ *  - 자동 모드가 켜져 있으면: 하루 한 번 그 알림의 [포인트 받기] 버튼을 사람 대신 누른다
+ * 걸음 수와 버튼은 앱이 이미 띄운 알림에서만 읽는다(다른 앱 화면은 건드리지 않는다).
+ */
+final class PointStep {
+    private PointStep() {}
+    private static final String PREF = "pointstep", CH = "point_step";
+    private static final int GOAL = 8000, NID = 1303;
+    private static final Pattern STEPS = Pattern.compile("([0-9][0-9,]{2,6})\\s*걸음");
+
+    static SharedPreferences sp(Context c) { return c.getSharedPreferences(PREF, Context.MODE_PRIVATE); }
+    static String today() { return new SimpleDateFormat("yyyy-MM-dd", Locale.KOREA).format(new Date()); }
+
+    static boolean auto(Context c) { return sp(c).getBoolean("auto", false); }
+    static void setAuto(Context c, boolean on) { sp(c).edit().putBoolean("auto", on).apply(); }
+
+    /** 상태(웹에서 보여 주기) */
+    static String info(Context c) {
+        SharedPreferences p = sp(c);
+        try {
+            return new org.json.JSONObject().put("auto", p.getBoolean("auto", false)).put("steps", p.getInt("steps", -1))
+                .put("at", p.getLong("at", 0)).put("pkg", p.getString("pkg", "")).put("claim", p.getString("claim", ""))
+                .put("res", p.getString("res", "")).put("dbg", p.getString("dbg", "")).toString();
+        } catch (Exception e) { return "{}"; }
+    }
+
+    private static String str(Bundle x, String k) { try { CharSequence s = x.getCharSequence(k); return s == null ? "" : s.toString(); } catch (Throwable e) { return ""; } }
+
+    private static void walk(View v, StringBuilder sb) {
+        if (v instanceof TextView) { CharSequence t = ((TextView) v).getText(); if (t != null && t.length() > 0) sb.append(t).append(' '); }
+        if (v instanceof ViewGroup) { ViewGroup g = (ViewGroup) v; for (int i = 0; i < g.getChildCount(); i++) walk(g.getChildAt(i), sb); }
+    }
+    @SuppressWarnings("deprecation")
+    private static String viewText(Context c, Notification n) {
+        StringBuilder sb = new StringBuilder();
+        RemoteViews[] rv = { n.contentView, n.bigContentView };
+        for (RemoteViews r : rv) {
+            if (r == null) continue;
+            try { View v = r.apply(c, new FrameLayout(c)); walk(v, sb); } catch (Throwable e) { /* 못 읽는 알림 모양이면 건너뜀 */ }
+        }
+        return sb.toString();
+    }
+
+    /** 이 알림이 만보기 알림이면 처리하고 true */
+    static boolean handle(Context c, StatusBarNotification sbn) {
+        try {
+            Notification n = sbn.getNotification(); if (n == null || n.actions == null) return false;
+            Notification.Action claim = null;
+            for (Notification.Action a : n.actions) { if (a != null && a.title != null && a.title.toString().replace(" ", "").contains("포인트받기")) { claim = a; break; } }
+            if (claim == null) return false;
+            Bundle x = n.extras;
+            StringBuilder all = new StringBuilder();
+            all.append(str(x, Notification.EXTRA_TITLE)).append(' ').append(str(x, Notification.EXTRA_TEXT)).append(' ').append(str(x, Notification.EXTRA_BIG_TEXT)).append(' ').append(str(x, Notification.EXTRA_SUB_TEXT)).append(' ');
+            String vt = viewText(c, n); all.append(vt);
+            Matcher m = STEPS.matcher(all.toString());
+            int steps = -1; if (m.find()) { try { steps = Integer.parseInt(m.group(1).replace(",", "")); } catch (Exception e) { steps = -1; } }
+            String dbg = ("제목=" + str(x, Notification.EXTRA_TITLE) + " / 글=" + str(x, Notification.EXTRA_TEXT) + " / 뷰=" + (vt.length() > 80 ? vt.substring(0, 80) : vt) + " / 버튼=" + claim.title);
+            SharedPreferences.Editor ed = sp(c).edit().putString("pkg", sbn.getPackageName()).putLong("at", System.currentTimeMillis()).putString("dbg", dbg.length() > 300 ? dbg.substring(0, 300) : dbg);
+            if (steps >= 0) ed.putInt("steps", steps);
+            ed.apply();
+            if (steps < GOAL) return true;
+            String day = today();
+            if (day.equals(sp(c).getString("claim", ""))) return true;   // 오늘은 이미 처리함
+            if (auto(c)) {
+                String res;
+                try { claim.actionIntent.send(); res = "ok"; } catch (Throwable e) { res = "fail:" + e.getClass().getSimpleName(); }
+                sp(c).edit().putString("claim", day).putString("res", res).apply();
+                notify(c, res.equals("ok") ? "포인트 받기를 눌렀어요" : "포인트 받기를 직접 눌러 주세요", steps + "걸음 달성" + (res.equals("ok") ? " · 확인은 앱에서 해 주세요" : " · 자동으로 누르지 못했어요"), claim.actionIntent);
+            } else {
+                sp(c).edit().putString("claim", day).putString("res", "notified").apply();
+                notify(c, steps + "걸음! 8,000보를 넘었어요", "눌러서 포인트 받기를 하세요", claim.actionIntent);
+            }
+            return true;
+        } catch (Throwable e) { return false; }
+    }
+
+    private static void notify(Context c, String title, String text, PendingIntent pi) {
+        try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm.getNotificationChannel(CH) == null) nm.createNotificationChannel(new NotificationChannel(CH, "만보기 포인트", NotificationManager.IMPORTANCE_HIGH));
+            Notification.Builder b = new Notification.Builder(c, CH).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(text).setAutoCancel(true);
+            if (pi != null) b.setContentIntent(pi);
+            nm.notify(NID, b.build());
+        } catch (Throwable e) { /* 알림을 못 띄워도 동작은 계속 */ }
+    }
+}

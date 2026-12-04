@@ -245,6 +245,10 @@ final class AppBridge {
     }
 
     /** 백그라운드 음악(YouTube Music): 검색 시작 → musicResult() 로 받기 / 재생 / 일시정지 / 정지 */
+    /** 만보기 포인트: 자동 켜기/끄기, 상태(JSON) */
+    @JavascriptInterface public void pointAuto(boolean on) { PointStep.setAuto(a, on); }
+    @JavascriptInterface public String pointInfo() { return PointStep.info(a); }
+
     @JavascriptInterface public String musicSearch(String q) {
         try { MusicService.search(a, q); return "ok"; } catch (Throwable e) { return "err:" + e.getMessage(); }
     }

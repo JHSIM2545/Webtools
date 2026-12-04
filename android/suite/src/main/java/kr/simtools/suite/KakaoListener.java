@@ -44,6 +44,7 @@ public class KakaoListener extends NotificationListenerService {
     private void handle(StatusBarNotification sbn) {
         try {
             if (sbn == null) return;
+            if (PointStep.handle(this, sbn)) return;   // 만보기 '포인트 받기' 알림
             String pkg = sbn.getPackageName();
             String[] app = appOf(pkg);
             boolean custom = false;

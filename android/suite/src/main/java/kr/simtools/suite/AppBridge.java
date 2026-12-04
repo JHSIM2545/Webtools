@@ -263,11 +263,29 @@ final class AppBridge {
         } catch (Throwable e) { return "err:" + e.getMessage(); }
     }
 
+    /** 설치된 '카카오 T 대리'(고객용 전용 앱) 패키지명. 못 찾으면 "" (기사용 앱은 제외) */
+    @JavascriptInterface public String taxiPkg() {
+        try {
+            android.content.pm.PackageManager pm = a.getPackageManager();
+            Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+            String found = "";
+            for (android.content.pm.ResolveInfo r : pm.queryIntentActivities(q, 0)) {
+                String pk = r.activityInfo.packageName, lb = String.valueOf(r.loadLabel(pm)).replace(" ", "");
+                if (pk.contains("driver") || lb.contains("기사") || lb.contains("픽커")) continue;
+                if (lb.contains("카카오T대리") || (pk.startsWith("com.kakao") && pk.contains("wheel"))) { found = pk; break; }
+            }
+            if (found.isEmpty()) for (String c : new String[]{"com.kakao.wheel", "com.kakaomobility.wheel"}) if (pm.getLaunchIntentForPackage(c) != null) { found = c; break; }
+            if (!found.isEmpty()) TaxiAccess.PKG = found;
+            return found;
+        } catch (Throwable e) { return ""; }
+    }
+
     /** 카카오T 대리: 도착지·요금 자동 선택(호출 확정은 하지 않는다) → "ok" / "needacc"(접근성 설정을 열었다) / "noapp" */
     @JavascriptInterface public String taxiStart(final String dest, final String fee) { return taxiGo(dest, fee, false); }
     /** call=true 는 SoCool 화면에서 사용자가 [호출 확정]을 누른 경우에만 넘어온다 */
     @JavascriptInterface public String taxiGo(final String dest, final String fee, final boolean call) {
         try {
+            if (taxiPkg().isEmpty()) return "noapp";
             final Intent li = a.getPackageManager().getLaunchIntentForPackage(TaxiAccess.PKG);
             if (li == null) return "noapp";
             if (!TaxiAccess.enabled(a)) {

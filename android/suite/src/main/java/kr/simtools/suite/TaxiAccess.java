@@ -21,7 +21,7 @@ import java.util.List;
  * 카카오T 앱(com.kakao.taxi) 화면만 보도록 접근성 설정으로 제한되어 있다.
  */
 public class TaxiAccess extends AccessibilityService {
-    static final String PKG = "com.kakao.taxi";
+    static volatile String PKG = "com.kakao.wheel";   // 카카오 T 대리 전용 앱(설치된 앱에서 찾아 덮어씀)
     private static volatile TaxiAccess inst;
     private static volatile String dest = null, fee = null;     // 작업 내용(없으면 대기)
     private static volatile long until = 0;

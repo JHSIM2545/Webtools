@@ -245,6 +245,24 @@ final class AppBridge {
     }
 
     /** 백그라운드 음악(YouTube Music): 검색 시작 → musicResult() 로 받기 / 재생 / 일시정지 / 정지 */
+    /** 다른 앱을 열면서 글(예: 도착지 주소)을 클립보드에 복사한다 → "ok" / "noapp" / "err:..." */
+    @JavascriptInterface public String openAppCopy(final String pkg, final String copy) {
+        try {
+            final Intent li = a.getPackageManager().getLaunchIntentForPackage(pkg);
+            if (li == null) return "noapp";
+            a.runOnUiThread(new Runnable() { @Override public void run() {
+                try {
+                    if (copy != null && copy.length() > 0) {
+                        android.content.ClipboardManager cm = (android.content.ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("도착지", copy));
+                    }
+                    a.startActivity(li);
+                } catch (Throwable e) { /* 무시 */ }
+            } });
+            return "ok";
+        } catch (Throwable e) { return "err:" + e.getMessage(); }
+    }
+
     /** 만보기 포인트: 자동 켜기/끄기, 상태(JSON) */
     @JavascriptInterface public void pointAuto(boolean on) { PointStep.setAuto(a, on); }
     @JavascriptInterface public void pointDone() { PointStep.done(a); }

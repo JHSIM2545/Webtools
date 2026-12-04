@@ -274,12 +274,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:50;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=443" defer></script>
+<script src="appmenu.js?v=444" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=443;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=444;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=443" defer></script>
+<script src="sync.js?bg=1&v=444" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -2695,7 +2695,7 @@ function liveMsg(m) {
     if (LIVE.bub.bot) { LIVE.bub.bot = null; } liveBubble('me', sc.inputTranscription.text);
     /* 실시간 음성: 말이 끝나면(0.9초 정지) '라디오 틀어줘'·'카톡매니저 열어줘' 같은 화면 열기 명령은 여기서 직접 처리한다 */
     LIVE.uTx = (LIVE.uTx || '') + sc.inputTranscription.text; clearTimeout(LIVE.uTm);
-    LIVE.uTm = setTimeout(() => { const ut = String(LIVE.uTx || '').trim(); LIVE.uTx = ''; if (!ut || !LIVE.on) return; try { if (musicCmd(ut) || radioCmd(ut) || openToolCmd(ut)) { LIVE.drop = true; liveFlush(); LIVE.bub.bot = null; stopSpeak && stopSpeak(); } } catch (e) {} }, 900);
+    LIVE.uTm = setTimeout(() => { const ut = String(LIVE.uTx || '').trim(); LIVE.uTx = ''; if (!ut || !LIVE.on) return; try { if (musicCmd(ut) || taxiCmd(ut) || radioCmd(ut) || openToolCmd(ut)) { LIVE.drop = true; liveFlush(); LIVE.bub.bot = null; stopSpeak && stopSpeak(); } } catch (e) {} }, 900);
     clearTimeout(LIVE.meT);   // 말이 끊기고 1.2초 동안 답 소리가 없으면 '찾는 중' — 답이 나올 때까지 뚜둑뚜두
     LIVE.meT = setTimeout(() => { if (LIVE.on && LIVE.ready && !LIVE.srcs.length && !LIVE.busyOn && !LIVE.muted) { LIVE.busyOn = true; Busy.start(); liveSet('AI가 찾아보고 있습니다', '🔎', false); } }, 1200);
   }
@@ -3833,6 +3833,7 @@ async function handleText(raw, viaAI) {
   }
   if (!viaAI && /(기기|폰|핸드폰|모바일|PC|피씨|컴퓨터).{0,6}동기화|동기화\s*(하자|해줘|해|시작|할래)|^동기화$/i.test(text)) return void (location.href = 'index.html?sync=1');
   if (!viaAI && pointCmd(text)) return;
+  if (!viaAI && taxiCmd(text)) return;
   if (!viaAI && /(카톡|카카오톡|메신저|메시지|문자).{0,12}(텍스트|txt|문서|파일).{0,8}(저장|내보내|백업|추출)|(텍스트|txt|파일)(로|으로)\s*(저장|내보내|백업).{0,10}(카톡|메신저|메시지)/i.test(text)) { if (!kkB()) return bot('이 기능은 SoCool 안드로이드 앱에서만 쓸 수 있어요.'); const rs = kkAllRooms(); if (!rs.length) return bot('저장된 메신저 대화가 아직 없어요.'); kkSaveTxt(rs, '전체'); return; }
   if (!viaAI) { const ki = kkIntent(text); if (ki && await kkHandle(ki)) return; }   // 카톡 요약·답장
   if (!viaAI) { const mi = memIntent(text); if (mi) return memHandle(mi); }
@@ -4517,6 +4518,25 @@ function pointCmd(t) {
   let i = {}; try { i = JSON.parse(B.pointInfo() || '{}'); } catch (e) {}
   if (!(i.steps >= 0)) bot('아직 손목닥터9988의 걸음 수 알림을 읽지 못했어요. 걸음 수 알림이 떠 있는지, SoCool 알림 접근이 켜져 있는지 확인해 주세요.');
   else bot('👟 오늘 ' + i.steps.toLocaleString() + '걸음 (' + kkWhen(i.at) + ' 기준)\n' + (i.steps >= 8000 ? '8,000보를 넘었어요. ' + (i.claim === todayStr() ? '오늘은 받았다고 표시했어요.' : '아직 포인트를 안 받았으면 손목닥터9988에서 확인해 주세요. 받으셨으면 "포인트 받았어"라고 말씀해 주세요.') : '8,000보까지 ' + (8000 - i.steps).toLocaleString() + '걸음 남았어요.'));
+  return true;
+}
+/* ───── 대리운전: 도착지를 복사해 카카오T 를 열어 준다(요금 확인·호출 확정은 직접) ───── */
+function taxiCmd(t) {
+  t = String(t || ''); if (!/(대리\s*운전|대리\s*기사|대리)/.test(t) || !/(불러|호출|잡아|부탁|불러줘|필요|가야|가자|타야)/.test(t)) return false;
+  const B = window.SimApp; if (!B || !B.openAppCopy) { bot('대리 호출 도우미는 SoCool 앱 최신 버전에서 쓸 수 있어요. 앱을 업데이트해 주세요.'); return true; }
+  let dest = '', label = '';
+  const m = t.match(/(.{1,30}?)\s*(?:으로|로|까지|에)\s*(?:가는\s*)?(?:대리|대리운전|대리기사)/) || t.match(/(?:대리|대리운전|대리기사)\s*(?:를|좀)?\s*(.{1,30}?)\s*(?:으로|로|까지)\s*(?:불러|호출|가)/);
+  if (m) label = m[1].replace(/^(내|우리|저)\s*/, '').trim();
+  if (label) {
+    const kp = typeof kbPlace === 'function' ? kbPlace(label) : null;
+    if (kp) dest = kp.addr || kp.q || '';
+    else if (/집/.test(label)) dest = (PM.prof && (PM.prof.homeAddr || PM.prof.home)) || '';
+    else if (/(사무실|회사|지사)/.test(label)) dest = (PM.prof && (PM.prof.workAddr || PM.prof.work)) || '';
+    else dest = label;
+  }
+  const r = B.openAppCopy('com.kakao.taxi', dest);
+  if (r === 'noapp') { bot('이 폰에서 카카오T 앱을 찾지 못했어요. 설치되어 있는지 확인해 주세요.'); return true; }
+  bot('🚗 카카오T를 열었어요.' + (dest ? '\n도착지 "' + dest + '" 를 복사해 두었어요. 도착지 칸을 길게 눌러 붙여 넣어 주세요.' : '\n도착지를 입력해 주세요.') + '\n예상 요금과 위치를 확인하신 뒤 호출은 직접 눌러 주세요.', { say: '카카오T를 열었어요. 요금을 확인하고 호출은 직접 눌러 주세요.' });
   return true;
 }
 function renderKakao() {

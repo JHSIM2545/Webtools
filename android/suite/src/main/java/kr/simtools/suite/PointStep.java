@@ -84,26 +84,32 @@ final class PointStep {
             ed.apply();
             if (steps < GOAL) return true;
             String day = today();
-            if (day.equals(sp(c).getString("claim", ""))) return true;   // 오늘은 이미 처리함
-            if (auto(c)) {
+            SharedPreferences p = sp(c);
+            if (auto(c) && !day.equals(p.getString("claim", ""))) {   // (선택) 버튼을 대신 누르는 모드
                 String res;
                 try { claim.actionIntent.send(); res = "ok"; } catch (Throwable e) { res = "fail:" + e.getClass().getSimpleName(); }
-                sp(c).edit().putString("claim", day).putString("res", res).apply();
-                notify(c, res.equals("ok") ? "포인트 받기를 눌렀어요" : "포인트 받기를 직접 눌러 주세요", steps + "걸음 달성" + (res.equals("ok") ? " · 확인은 앱에서 해 주세요" : " · 자동으로 누르지 못했어요"), claim.actionIntent);
-            } else {
-                sp(c).edit().putString("claim", day).putString("res", "notified").apply();
-                notify(c, steps + "걸음! 8,000보를 넘었어요", "눌러서 포인트 받기를 하세요", claim.actionIntent);
+                p.edit().putString("claim", day).putString("res", res).apply();
+                notify(c, res.equals("ok") ? "포인트 받기를 눌렀어요" : "포인트 받기를 직접 눌러 주세요", steps + "걸음 달성" + (res.equals("ok") ? " · 확인은 앱에서 해 주세요" : " · 자동으로 누르지 못했어요"), claim.actionIntent, false);
+                return true;
+            }
+            // 기본: 8,000보를 넘었고 [포인트 받기] 버튼이 아직 남아 있으면(=아직 안 받음) 앱을 띄워 알린다. 버튼이 남아 있는 동안 30분마다 다시, 하루 최대 8번
+            if (!day.equals(p.getString("alertDay", ""))) p.edit().putString("alertDay", day).putInt("alertN", 0).putLong("alert", 0).apply();
+            long now = System.currentTimeMillis();
+            if (p.getInt("alertN", 0) < 8 && now - p.getLong("alert", 0) >= 30 * 60 * 1000L) {
+                p.edit().putLong("alert", now).putInt("alertN", p.getInt("alertN", 0) + 1).putString("claim", day).putString("res", "notified").apply();
+                notify(c, steps + "걸음! 8,000보를 넘었어요", "[포인트 받기]를 눌러 확인해 주세요", claim.actionIntent, true);
             }
             return true;
         } catch (Throwable e) { return false; }
     }
 
-    private static void notify(Context c, String title, String text, PendingIntent pi) {
+    private static void notify(Context c, String title, String text, PendingIntent pi, boolean full) {
         try {
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm.getNotificationChannel(CH) == null) nm.createNotificationChannel(new NotificationChannel(CH, "만보기 포인트", NotificationManager.IMPORTANCE_HIGH));
             Notification.Builder b = new Notification.Builder(c, CH).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(text).setAutoCancel(true);
-            if (pi != null) b.setContentIntent(pi);
+            if (pi != null) { b.setContentIntent(pi); if (full) b.setFullScreenIntent(pi, true); }   // 화면이 꺼져 있거나 잠겨 있으면 앱이 바로 뜬다(전체 화면 알림 허용 필요)
+            b.setCategory(Notification.CATEGORY_REMINDER);
             nm.notify(NID, b.build());
         } catch (Throwable e) { /* 알림을 못 띄워도 동작은 계속 */ }
     }

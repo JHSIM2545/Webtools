@@ -25,7 +25,7 @@ public class TaxiAccess extends AccessibilityService {
     private static volatile TaxiAccess inst;
     private static volatile String dest = null, fee = null;     // 작업 내용(없으면 대기)
     private static volatile long until = 0;
-    private static volatile boolean feeDone = false;
+    private static volatile boolean feeDone = false, call = false, called = false;
     private static int tries = 0, typed = 0, stuck = 0;
     private static String lastAmt = "";
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -39,7 +39,10 @@ public class TaxiAccess extends AccessibilityService {
     }
 
     /** 작업 시작: 도착지(비어 있으면 건너뜀), 요금("착한"/"빠른"/null) */
-    static void start(String d, String f) {
+    static void start(String d, String f) { start(d, f, false); }
+    /** call=true: 사용자가 SoCool 에서 확정한 경우에만 마지막에 '대리 호출하기'를 누른다 */
+    static void start(String d, String f, boolean c) {
+        call = c; called = false;
         dest = d == null || d.trim().isEmpty() ? null : d.trim(); fee = f; feeDone = false; tries = 0; typed = 0; stuck = 0; lastAmt = "";
         until = System.currentTimeMillis() + ((f != null && f.startsWith("최저")) ? 150_000L : 90_000L);
         TaxiAccess t = inst; if (t != null) t.kick();
@@ -104,6 +107,10 @@ public class TaxiAccess extends AccessibilityService {
                 if (!feeDone) return;
             }
             if (fee != null && fee.startsWith("최저") && !feeDone) return;
+            if (call) {   // 사용자가 SoCool 에서 확정한 호출 — 단 한 번만 누른다
+                for (AccessibilityNodeInfo n : ns) { String t = txt(n).trim(); if (t.contains("호출하기") && !t.contains("취소") && click(n)) { call = false; called = true; break; } }
+                if (!called) return;
+            }
             finish(true); return;
         }
         if (dest == null) { if (fee != null) return; finish(true); return; }
@@ -124,13 +131,13 @@ public class TaxiAccess extends AccessibilityService {
     }
 
     private void finish(boolean ok) {
-        String d = dest, f = fee; dest = null; fee = null;
+        String d = dest, f = fee; dest = null; fee = null; call = false;
         try {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm.getNotificationChannel("taxi_assist") == null) nm.createNotificationChannel(new NotificationChannel("taxi_assist", "대리 호출 도우미", NotificationManager.IMPORTANCE_HIGH));
             nm.notify(1304, new Notification.Builder(this, "taxi_assist").setSmallIcon(android.R.drawable.ic_dialog_info).setAutoCancel(true)
-                .setContentTitle(ok ? "도착지·요금을 설정했어요" : "대리 설정을 끝까지 못 했어요")
-                .setContentText(ok ? "요금과 위치를 확인하고 [대리 호출하기]는 직접 눌러 주세요" : "카카오T에서 남은 부분을 직접 선택해 주세요").build());
+                .setContentTitle(ok ? (called ? "대리 호출을 눌렀어요" : "도착지·요금을 설정했어요") : "대리 설정을 끝까지 못 했어요")
+                .setContentText(ok ? (called ? "카카오T에서 배정 상태를 확인해 주세요" : "요금과 위치를 확인하고 [대리 호출하기]는 직접 눌러 주세요") : "카카오T에서 남은 부분을 직접 선택해 주세요").build());
         } catch (Throwable e) { /* 무시 */ }
     }
 }

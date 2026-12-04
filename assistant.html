@@ -274,12 +274,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:50;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=438" defer></script>
+<script src="appmenu.js?v=439" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=438;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=439;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=438" defer></script>
+<script src="sync.js?bg=1&v=439" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -4494,7 +4494,7 @@ function kkSaveTxt(rooms, label) {
   if (!parts.length) return toast('저장된 대화가 없어요');
   const stamp = new Date(), fs = stamp.getFullYear() + pad(stamp.getMonth() + 1) + pad(stamp.getDate()) + '_' + pad(stamp.getHours()) + pad(stamp.getMinutes());
   const text = parts.map(p => p.x.text).join('\r\n\r\n════════════════════\r\n\r\n');
-  const safe = String(label || '메신저').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 30), name = '메신저_' + safe + '_' + fs + '.txt';
+  const safe = String(label || '메신저').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40), name = safe + '_' + stamp.getFullYear() + '-' + pad(stamp.getMonth() + 1) + '-' + pad(stamp.getDate()) + '.txt';
   let path = ''; try { const B = window.SimApp; if (B && B.saveTextIn) path = B.saveTextIn('SIM 메신저', name, 'text/plain', text) || ''; else if (B && B.saveText) path = B.saveText(name, 'text/plain', text) || ''; } catch (e) {}
   const n = parts.reduce((a, p) => a + p.x.n, 0);
   if (path) return bot('💾 ' + parts.length + '개 방의 메시지 ' + n + '개를 텍스트 파일로 저장했어요.\n저장 위치: ' + path, { say: '텍스트 파일로 저장했어요.', btns: [{ label: '📤 공유', fn: () => { try { window.SimApp.shareSaved('text/plain', '메신저 대화'); } catch (e) { toast('공유할 수 없어요'); } } }] });
@@ -4515,14 +4515,14 @@ function renderKakao() {
         + '<b>' + esc(r.name) + '<button class="pen" data-kk="ren" data-id="' + id + '" aria-label="방 이름 바꾸기">✏</button>' + (n ? '<span class="pill' + (off ? '' : ' on') + '">' + n + '</span>' : '') + '</b>'
         + '<small>' + (r.mail ? '✉️ 메일' : r.group ? '👥 단체방' : '👤 1:1') + (!r.mail && r.group && !r.named && r.ls ? ' · 최근 보낸 사람 ' + esc(r.ls) : '') + (r.last ? ' · ' + esc(kkWhen(r.last)) : '') + (r.on ? ' · ' + (r.mail ? '메일 ' : '저장 ') + (r.count || 0) + (r.mail ? '통' : '개') : '') + '</small>'
         + (off && n ? '<div><button data-kk="seen" data-id="' + id + '">확인했어요</button></div>' : '')
-        + (open ? '<div class="kx"><div class="kx-h"><span>' + (r.mail ? '받은 메일' : '최근 대화') + '</span><span style="display:flex;gap:6px">' + (r.mail ? '' : '<button data-ai="toggle" data-id="' + id + '">✨ AI 문구</button>') + '<button data-kk="txt" data-id="' + id + '">💾 저장</button><button data-kk="sum" data-id="' + id + '">요약</button></span></div>'
+        + (open ? '<div class="kx"><div class="kx-h"><span>' + (r.mail ? '받은 메일' : '최근 대화') + '</span><span style="display:flex;gap:6px">' + (r.mail ? '' : '<button data-ai="toggle" data-id="' + id + '">✨ AI 문구</button>') + '<button data-kk="sum" data-id="' + id + '">요약</button></span></div>'
           + '<div class="kx-m">' + (kkMsgs(r.id).slice(-30).map(m => r.mail ? '<div class="kx-i"><b>✉️ ' + esc(m.t) + '</b>' + (m.s ? ' <span style="color:var(--sub)">' + esc(m.s) + '</span>' : '') + ' <em>' + esc(kkWhen(m.at)) + '</em></div>' : '<div class="kx-i"><b>' + esc(m.s) + '</b> ' + esc(m.t) + ' <em>' + esc(hmm(m.at)) + '</em></div>').join('') || '<div class="kx-i" style="color:var(--sub)">' + (r.mail ? '받은 메일 제목이 아직 없어요' : '저장된 대화가 아직 없어요') + '</div>') + '</div>'
           + (!r.mail && KK.ai === r.id ? kkAiHtml(r) : '')
           + (!r.mail && q.length ? '<div class="kx-q">' + q.map((t, i) => '<button data-kk="qr" data-id="' + id + '" data-i="' + i + '">' + esc(t) + '</button>').join('') + '</div>' : '')
           + (r.mail ? '' : '<div class="kx-s"><input type="text" id="kxin' + id + '" data-kxin="' + id + '" placeholder="답장 입력" autocomplete="off" enterkeyhint="send"><button data-kk="send" data-id="' + id + '" class="primary">보내기</button></div>') + '</div>' : '')
         + '</div><div style="display:flex;flex-direction:column;align-items:center;gap:3px;flex:none"><label class="sw"><input type="checkbox" data-kkon="' + id + '"' + (r.on ? ' checked' : '') + '><i></i></label><small style="font-size:10.5px;color:var(--sub);white-space:nowrap">' + (r.on ? (r.mail ? '메일 저장' : '대화 저장') : '저장 안 함') + '</small></div></div>'; }).join('')
       : '<div class="empty">아직 받은 메시지 알림이 없어요</div>')
-    + (a.length ? '<div style="text-align:center;margin:6px 0 14px"><button data-kk="txtall" style="font-size:12.5px;color:var(--accent);margin-right:14px">💾 전체 텍스트로 저장</button><button data-kk="clear" style="font-size:12.5px;color:var(--sub)">저장한 메시지 모두 지우기</button></div>' : '');
+    + (a.length ? '<div style="text-align:center;margin:6px 0 14px"><button data-kk="clear" style="font-size:12.5px;color:var(--sub)">저장한 메시지 모두 지우기</button></div>' : '');
   el.querySelectorAll('[data-kxin]').forEach(i => { if (keepV[i.dataset.kxin]) i.value = keepV[i.dataset.kxin]; });
   el.querySelectorAll('.kx-m').forEach(m => { const c = m.closest('[data-room]'), v = c ? scr[c.dataset.room] : undefined; m.scrollTop = v === undefined || v < 0 ? m.scrollHeight : v; });   // 처음 열면 맨 아래(가장 최신 메시지)가 보이게
 }
@@ -4565,7 +4565,7 @@ function kkRoomMenu(r, x, y) {
   const old = document.getElementById('kkMenu'); if (old) old.remove();
   const m = document.createElement('div'); m.id = 'kkMenu';
   m.style.cssText = 'position:fixed;z-index:9999;min-width:190px;background:var(--panel);border:1px solid var(--line,#2a3142);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);padding:6px;display:flex;flex-direction:column';
-  const items = [['send', '✉️ 메시지 보내기'], ['read', '✔ 모두 읽음'], ['clear', '🗑 이력 삭제']];
+  const items = [['send', '✉️ 메시지 보내기'], ['read', '✔ 모두 읽음'], ['save', '💾 메시지 저장'], ['clear', '🗑 이력 삭제']];
   m.innerHTML = '<div style="padding:8px 12px 6px;font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px">' + esc(r.name) + '</div>' + items.map(i => '<button data-m="' + i[0] + '" style="text-align:left;background:none;border:0;color:var(--text,#fff);padding:12px;font-size:15px;border-radius:10px">' + i[1] + '</button>').join('');
   document.body.appendChild(m);
   const w = m.offsetWidth, h = m.offsetHeight; m.style.left = Math.max(8, Math.min(innerWidth - w - 8, x - w / 2)) + 'px'; m.style.top = Math.max(8, Math.min(innerHeight - h - 8, y)) + 'px';
@@ -4575,7 +4575,8 @@ function kkRoomMenu(r, x, y) {
   m.onclick = e => {
     const b = e.target.closest('[data-m]'); if (!b) return; const k = b.dataset.m; close();
     const B = kkB(); if (!B) return;
-    if (k === 'read') { try { B.markRead(r.id, String(Date.now())); if (B.seen) B.seen(r.id); } catch (x) {} renderKakao(); toast('모두 읽음으로 표시했어요'); }
+    if (k === 'save') kkSaveTxt([r], r.name);
+    else if (k === 'read') { try { B.markRead(r.id, String(Date.now())); if (B.seen) B.seen(r.id); } catch (x) {} renderKakao(); toast('모두 읽음으로 표시했어요'); }
     else if (k === 'clear') {
       if (!B.clearHist) return alert('앱을 최신 버전으로 업데이트하면 이력을 지울 수 있어요');
       if (confirm('"' + r.name + '" 방의 대화 이력을 지우고 목록에서 숨길까요?\n(방 정보는 남아 있어 "○○방에 메시지 보내줘"로 보낼 수 있고, 새 카톡이 오면 다시 나타나요)')) { try { B.clearHist(r.id); } catch (x) {} try { const h = kkHid(); h[r.id] = Date.now(); ls.set('SIMAS_KKHID', JSON.stringify(h)); } catch (x) {} if (KK.open === r.id) KK.open = ''; renderKakao(); toast('이력을 지우고 목록에서 숨겼어요'); }

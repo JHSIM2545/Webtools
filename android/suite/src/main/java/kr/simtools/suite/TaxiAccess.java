@@ -119,7 +119,16 @@ public class TaxiAccess extends AccessibilityService {
         if (best.length() >= 3) key = best;
         for (AccessibilityNodeInfo n : ns) {   // 화면에 보이는 도착지 후보(제안 카드·검색 결과) 선택
             String t = txt(n); if (t.isEmpty() || unsafe(t) || t.contains("도착지 검색") || "android.widget.EditText".contentEquals(n.getClassName() == null ? "" : n.getClassName())) continue;
-            if (t.contains(key) && click(n)) { tries++; return; }
+            if (t.contains(key)) {
+                // 같은 줄에 있는 [도착] 버튼을 눌러야 도착지로 확정된다(줄 자체를 누르면 지도 미리보기만 열렸다 닫힘)
+                AccessibilityNodeInfo p = n.getParent();
+                for (int up = 0; up < 4 && p != null; up++, p = p.getParent()) {
+                    List<AccessibilityNodeInfo> sub = new ArrayList<>(); all(p, sub, 0);
+                    for (AccessibilityNodeInfo b : sub) { if (txt(b).trim().equals("도착") && b.isClickable() && b.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { tries++; return; } }
+                }
+                if (tries < 2 && click(n)) { tries++; return; }   // [도착] 버튼이 없는 카드만 한두 번 눌러 본다
+                continue;
+            }
         }
         for (AccessibilityNodeInfo n : ns) {   // 검색창이 열려 있으면 도착지를 입력
             if (n.isEditable() || "android.widget.EditText".contentEquals(n.getClassName() == null ? "" : n.getClassName())) {

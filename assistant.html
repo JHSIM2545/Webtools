@@ -276,12 +276,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:2147483000;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=462" defer></script>
+<script src="appmenu.js?v=463" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=462;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=463;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=462" defer></script>
+<script src="sync.js?bg=1&v=463" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -2706,7 +2706,7 @@ const BC_WORDS = ['네', '음', '아 네', '네에', '아', '음 네', '그렇�
 setInterval(() => {
   try {
     if (!LIVE.on || !LIVE.ready || LIVE.muted || LIVE.srcs.length || LIVE.busyOn || !('speechSynthesis' in window) || ls.get('SIMAS_LIVE_BC', '1') !== '1') return;
-    const n = Date.now(); if (!LIVE.lastTx || n - LIVE.lastTx > 1800 || !LIVE.uSince || n - LIVE.uSince < 6000) return;   // 말하는 중이 아니거나 아직 길지 않음
+    const n = Date.now(); if (!LIVE.vLast || n - LIVE.vLast > 1300 || !LIVE.vSince || n - LIVE.vSince < 6000) return;   // 말이 6초 넘게 이어지는 중일 때만   // 말하는 중이 아니거나 아직 길지 않음
     if (n - (LIVE.bcAt || 0) < 5500 + Math.random() * 3500) return;
     let w; do { w = BC_WORDS[Math.floor(Math.random() * BC_WORDS.length)]; } while (w === LIVE.bcLast && BC_WORDS.length > 1);
     LIVE.bcLast = w; LIVE.bcAt = n;
@@ -2823,6 +2823,12 @@ async function liveStart() {
     const sendPcm = buf => liveSend({ realtimeInput: { audio: { data: b64(buf), mimeType: 'audio/pcm;rate=16000' } } });
     LIVE.node.port.onmessage = ev => {
       if (LIVE.muted || !LIVE.ready) return;
+      try {   // 추임새용: 마이크 소리 크기로 '지금 말하는 중인지'와 '말이 이어진 시간'을 잰다(받아쓰기 도착 시각에 의존하지 않는다)
+        const pc = new Int16Array(ev.data); let q = 0; for (let i = 0; i < pc.length; i += 4) { const x = pc[i] / 32768; q += x * x; } const lv = Math.sqrt(q / Math.ceil(pc.length / 4)), nw = Date.now();
+        LIVE.nf = LIVE.nf ? LIVE.nf : 0.01; const voiced = lv > Math.max(0.02, LIVE.nf * 2.5);
+        if (!voiced) LIVE.nf = LIVE.nf * 0.97 + lv * 0.03;
+        if (voiced) { if (!LIVE.vLast || nw - LIVE.vLast > 1400) LIVE.vSince = nw; LIVE.vLast = nw; }
+      } catch (e) {}
       if (!(LIVE.speaker && (LIVE.srcs.length || Date.now() < LIVE.quietUntil))) { LIVE.bargeMs = 0; LIVE.pre = []; return sendPcm(ev.data); }
       /* 스피커폰 모드로 AI가 말하는 중: 이 폰이 자기 스피커 소리를 얼마나 크게 듣는지(에코 비율)를 배우고, 그보다 확실히 큰 사람 목소리가 0.5초 넘게 이어질 때만 끊는다 */
       if (ls.get('SIMAS_BARGE', '1') !== '1') return;

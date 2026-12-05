@@ -276,12 +276,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:2147483000;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=464" defer></script>
+<script src="appmenu.js?v=465" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=464;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=465;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=464" defer></script>
+<script src="sync.js?bg=1&v=465" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -2730,7 +2730,7 @@ function liveMsg(m) {
     { const nt = Date.now(); if (nt - (LIVE.lastTx || 0) > 3500) LIVE.uSince = nt; LIVE.lastTx = nt; }   // 사용자가 이어서 말하는 중인지(추임새용)
     LIVE.uTx = (LIVE.uTx || '') + sc.inputTranscription.text; clearTimeout(LIVE.uTm);
     if (NAV_RE.test(LIVE.uTx)) { LIVE.drop = true; liveFlush(); LIVE.bub.bot = null; }   // 내비 안내음이 들어온 차례는 답 소리를 버린다
-    LIVE.uTm = setTimeout(() => { const ut = String(LIVE.uTx || '').trim(); LIVE.uTx = ''; if (!ut || !LIVE.on) return; try { if (musicCmd(ut) || taxiCmd(ut) || radioCmd(ut) || openToolCmd(ut)) { LIVE.drop = true; liveFlush(); LIVE.bub.bot = null; stopSpeak && stopSpeak(); } } catch (e) {} }, 900);
+    LIVE.uTm = setTimeout(() => { const ut = String(LIVE.uTx || '').trim(); LIVE.uTx = ''; if (!ut || !LIVE.on) return; try { if (appCtlCmd(ut) || musicCmd(ut) || taxiCmd(ut) || radioCmd(ut) || openToolCmd(ut)) { LIVE.drop = true; liveFlush(); LIVE.bub.bot = null; stopSpeak && stopSpeak(); } } catch (e) {} }, 900);
     clearTimeout(LIVE.meT);   // 말이 끊기고 1.2초 동안 답 소리가 없으면 '찾는 중' — 답이 나올 때까지 뚜둑뚜두
     LIVE.meT = setTimeout(() => { if (LIVE.on && LIVE.ready && !LIVE.srcs.length && !LIVE.busyOn && !LIVE.muted) { LIVE.busyOn = true; Busy.start(); liveSet('AI가 찾아보고 있습니다', '🔎', false); } }, 1200);
   }
@@ -3814,6 +3814,61 @@ function musicPlay(x) {
   bot('▶ ' + x.title + ' 틀게요.' + (r === 'nonotif' ? ' (알림 권한이 없어서 정지 버튼 알림은 안 떠요. 정지는 "노래 꺼줘"라고 말씀해 주세요.)' : ' 정지는 알림이나 "노래 꺼줘"로 하세요.'),
     { say: x.title + ' 틀게요.', btns: [{ label: '⏯ 일시정지·재생', fn: () => { try { window.SimApp.musicToggle(); } catch (e) {} } }, { label: '📃 다른 곡 고르기', fn: musicList }, { label: '⏹ 정지', fn: () => { try { window.SimApp.musicStop(); } catch (e) {} bot('음악을 껐어요.'); } }] });
 }
+/* ───── 앱 기능 제어(글자·음성): 설정 켜기/끄기·볼륨·글자 크기·스피커/이어폰·업데이트 확인/설치·설정 상태 ───── */
+function appCtlCmd(text) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim(); if (!t || t.length > 70) return false;
+  const on = /(켜|켤|켭|활성|사용해)/.test(t), off = /(꺼|끄|끌|끕|해제|비활성|그만|하지 ?마)/.test(t);
+  const say = (m, o) => { bot(m, Object.assign({ say: m.replace(/[✅🔄🔊📝⚙️]/g, '') }, o || {})); return true; };
+  const TG = [
+    [/(먼저\s*(인사|말)|시작\s*인사)/, 'SIMAS_LIVE_GREET', '먼저 인사하며 시작', '다음 음성 대화부터 적용돼요'],
+    [/(맞장구|추임새)/, 'SIMAS_LIVE_BC', '맞장구(추임새)', ''],
+    [/끼어들기/, 'SIMAS_BARGE', '스피커폰 끼어들기', ''],
+    [/(음성\s*(읽기|읽어|답변)|읽어\s*주기|소리\s*답변|TTS)/i, 'SIMAS_TTS', '글자 대화 음성 읽어주기', '']
+  ];
+  if (on !== off) for (const [re, key, name, note] of TG) if (re.test(t)) {
+    ls.set(key, on ? '1' : '0'); if (key === 'SIMAS_TTS') { ttsOn = on; if (!on) { try { stopSpeak(); } catch (e) {} } }
+    return say('⚙️ ' + name + ' 기능을 ' + (on ? '켰어요' : '껐어요') + '.' + (note ? ' ' + note + '.' : ''));
+  }
+  if (/(스피커\s*폰?|이어폰|헤드폰|헤드셋|블루투스)/.test(t) && /(모드|으로\s*(바꿔|전환|해|써|할)|로\s*(바꿔|전환|해|써)|써\s*줘)/.test(t)) {
+    const sp = /스피커/.test(t); LIVE.speaker = sp; ls.set('SIMAS_LIVE_SPK', sp ? '1' : '0'); try { spkLabel(); } catch (e) {}
+    return say('⚙️ ' + (sp ? '스피커폰' : '이어폰') + ' 모드로 바꿨어요. 다음 음성 대화부터 적용돼요.');
+  }
+  if (/(볼륨|음량|소리)/.test(t) && !/(음악|노래|라디오|알람|벨소리|TV|티비)/i.test(t) && /(올려|키워|크게|높여|내려|줄여|작게|낮춰|최대|최소)/.test(t)) {
+    let v = LIVE.vol || 2.5; if (/최대/.test(t)) v = 4; else if (/최소/.test(t)) v = 1; else v += /(올려|키워|크게|높여)/.test(t) ? 0.5 : -0.5;
+    v = Math.max(1, Math.min(4, v)); LIVE.vol = v; ls.set('SIMAS_LIVE_VOL', String(v)); try { if (LIVE.gain) LIVE.gain.gain.value = v; $('liveVol').value = v; } catch (e) {}
+    return say('🔊 음성 대화 볼륨을 ' + v + '(1~4)로 맞췄어요.');
+  }
+  if (/(글자|글씨|폰트)/.test(t) && /(키워|크게|올려|줄여|작게|내려|기본|원래)/.test(t)) {
+    const c = uiCfg(); let fs = +c.fs || 15.5; if (/(기본|원래)/.test(t)) fs = UI_DEF.fs; else fs += /(키워|크게|올려)/.test(t) ? 1.5 : -1.5;
+    fs = Math.max(12, Math.min(24, fs)); c.fs = fs; ls.set('SIMAS_UI', JSON.stringify(c)); uiApply();
+    return say('📝 대화 글자 크기를 ' + fs + '로 바꿨어요.');
+  }
+  if (/말풍선\s*(색|컬러)/.test(t) && /(기본|원래|쏘쿨)/.test(t)) { const c = uiCfg(); c.bot = UI_DEF.bot; ls.set('SIMAS_UI', JSON.stringify(c)); uiApply(); return say('⚙️ AI 말풍선 색을 쏘쿨 기본색으로 되돌렸어요.'); }
+  if (/설정\s*(상태|알려|보여|뭐|어때)/.test(t) || /(현재|지금)\s*설정/.test(t)) {
+    const f = k => ls.get(k, '1') === '1' ? '켬' : '끔';
+    return say('⚙️ 현재 설정\n· 먼저 인사: ' + f('SIMAS_LIVE_GREET') + '\n· 맞장구: ' + f('SIMAS_LIVE_BC') + '\n· 끼어들기: ' + f('SIMAS_BARGE') + '\n· 글자 대화 음성 읽기: ' + (ttsOn ? '켬' : '끔') + '\n· 음성 모드: ' + (LIVE.speaker ? '스피커폰' : '이어폰') + '\n· 음성 볼륨: ' + LIVE.vol + '\n· 글자 크기: ' + uiCfg().fs);
+  }
+  const upd = /(업데이트|업그레이드|새\s*버전|최신\s*버전)/.test(t);
+  if (upd) {
+    const NA = window.SimApp;
+    if (!NA || !NA.checkUpdate) return say('앱 업데이트는 쏘쿨 안드로이드 앱에서만 확인할 수 있어요.');
+    const wantInstall = /(해\s*줘|해줘|설치|진행|받아|시작|해\s*주세요)/.test(t) && !/(확인|있어|있는지|알려|체크|최신인)/.test(t) || /(확인.*(하고|한\s*뒤).*(해\s*줘|설치|업데이트))/.test(t);
+    const seen = {}, st = x => { if (seen[x]) return; seen[x] = 1; const m = { start: '내려받기를 시작했어요. 잠시만 기다려 주세요.', perm: '이 앱의 설치 허용이 필요해요. 열린 설정에서 허용한 뒤 다시 "업데이트 해줘"라고 말씀해 주세요.', wait: '내려받았어요. 이 화면으로 돌아오면 설치 화면이 열려요. [설치]를 눌러 주세요.', done: '내려받았어요. 설치 화면에서 [설치]를 눌러 주세요.', fail: '내려받지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.' }[x]; if (m) bot((x === 'fail' ? '' : '🔄 ') + m); };
+    const go = () => { window.__simAppUpdSt = x => st(String(x).split(':')[0]); try { NA.installUpdate(); } catch (e) { st('fail'); } };
+    bot('🔄 업데이트를 확인하는 중이에요…');
+    const tmo = setTimeout(() => { window.__simAppUpd = null; bot('업데이트 확인 응답이 없어요. 인터넷 연결을 확인해 주세요.'); }, 16000);
+    window.__simAppUpd = r => {
+      clearTimeout(tmo); window.__simAppUpd = null;
+      if (!r || !r.ok) return bot('업데이트를 확인하지 못했어요. 인터넷 연결을 확인해 주세요.');
+      if (!r.need) return bot('✅ 최신 버전이에요 (빌드 #' + r.current + ').', { say: '최신 버전이에요.' });
+      if (wantInstall) { bot('새 버전을 찾았어요 (#' + r.latest + ', 현재 #' + r.current + '). 내려받을게요.', { say: '새 버전을 찾았어요. 내려받을게요.' }); go(); }
+      else bot('새 버전이 있어요 (빌드 #' + r.latest + ', 현재 #' + r.current + '). 설치할까요?', { say: '새 버전이 있어요. 설치할까요?', btns: [{ label: '지금 업데이트', fn: go }] });
+    };
+    try { NA.checkUpdate(); } catch (e) { clearTimeout(tmo); return say('업데이트를 확인하지 못했어요.'); }
+    return true;
+  }
+  return false;
+}
 function musicCmd(text) {
   const t = String(text || '').trim(); if (!t || t.length > 40) return false;
   if (/(노래|음악|곡|뮤직)\s*(?:좀\s*)?(?:꺼|끄|멈춰|정지|그만|중지)|(?:꺼|멈춰|정지|그만)\s*줘?\s*$/.test(t) && /(노래|음악|곡|뮤직)/.test(t)) {
@@ -3883,6 +3938,7 @@ async function handleText(raw, viaAI) {
   if (!viaAI && window.simAuth && window.simAuth.isOwner()) { const ai = await salesAI(text); if (ai && ai.none) { /* AI: 일보 질문 아님 → 아래 일반 처리 */ } else { const si = ai || salesIntent(text); if (si) return salesAsk(si); } }   // 영업일보 조회   // 기억 저장·조회·삭제 (기기 안에서만 처리)
   if (!viaAI && looksLikeMessage(text) && await importMessage(text)) return;   // 문자 붙여넣기 → 일정 자동 등록
   if (!viaAI && webChat(text)) return;
+  if (!viaAI && appCtlCmd(text)) return;
   if (!viaAI && musicCmd(text)) return;
   if (!viaAI && radioCmd(text)) return;
   if (!viaAI && openToolCmd(text)) return;

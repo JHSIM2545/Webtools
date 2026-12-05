@@ -85,7 +85,7 @@
         <!-- 카카오T 대리 호출 도우미: 사용자가 접근성에서 직접 켠 경우에만 카카오T 화면에서 도착지·요금을 선택(호출 확정은 하지 않음) -->
         <service
             android:name=".TaxiAccess"
-            android:label="SoCool 카카오T 대리 도우미"
+            android:label="쏘쿨 카카오T 대리 도우미"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true">
             <intent-filter>

@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="taxi_access_desc">카카오 T 대리 앱에서 도착지와 요금을 대신 선택합니다. 대리 호출 확정은 SoCool에서 사용자가 승인한 때만 누르며, 작업 중 카카오 T 대리 앱 화면만 읽고 다른 앱은 읽지 않습니다.</string>
+    <string name="taxi_access_desc">카카오 T 대리 앱에서 도착지와 요금을 대신 선택합니다. 대리 호출 확정은 쏘쿨에서 사용자가 승인한 때만 누르며, 작업 중 카카오 T 대리 앱 화면만 읽고 다른 앱은 읽지 않습니다.</string>
 </resources>

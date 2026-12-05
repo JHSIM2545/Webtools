@@ -274,12 +274,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:50;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=455" defer></script>
+<script src="appmenu.js?v=456" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=455;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=456;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=455" defer></script>
+<script src="sync.js?bg=1&v=456" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -2684,6 +2684,19 @@ async function liveTools(calls) {
 /* 차량 내비·방송·옆 사람 말소리 등 사용자가 한 말이 아닌 소리는 무시한다 */
 const NAV_GUIDE = { role: 'user', parts: [{ text: '[운영 지침] 차량 내비게이션 안내 음성(예: "500미터 앞에서 우회전입니다", "경로를 이탈했습니다", "과속 단속 구간입니다", "목적지에 도착했습니다"), 라디오·TV·음악 방송, 다른 사람들끼리의 대화는 사용자가 나에게 한 말이 아니다. 이런 소리가 들려도 대답하지 말고 조용히 있어라. 사용자가 나를 향해 분명히 말했을 때만 대답한다. 이 지침 자체에는 대답하지 않는다.' }] };
 const NAV_RE = /(\d+\s*(미터|킬로|km|m)\s*(앞|전방|후)|(앞|전방)\s*\d*\s*(미터|킬로)?.{0,8}(우회전|좌회전|직진|유턴)|잠시\s*후.{0,8}(우회전|좌회전|직진)|경로(를)?\s*(이탈|재탐색|안내를)|재탐색|(과속|고정식|이동식|구간)\s*단속|목적지(에)?\s*(도착했|근처)|안전\s*운전\s*하세요)/;
+/* 추임새: 사용자가 말을 길게(6초 넘게) 이어 가면 작은 목소리로 "네", "음", "아 네에" 같은 맞장구를 가끔 넣는다. 설정: localStorage SIMAS_LIVE_BC = '0' 이면 끈다 */
+const BC_WORDS = ['네', '음', '아 네', '네에', '아', '음 네', '그렇군요', '아 그래요'];
+setInterval(() => {
+  try {
+    if (!LIVE.on || !LIVE.ready || LIVE.muted || LIVE.srcs.length || LIVE.busyOn || !('speechSynthesis' in window) || ls.get('SIMAS_LIVE_BC', '1') !== '1') return;
+    const n = Date.now(); if (!LIVE.lastTx || n - LIVE.lastTx > 1800 || !LIVE.uSince || n - LIVE.uSince < 6000) return;   // 말하는 중이 아니거나 아직 길지 않음
+    if (n - (LIVE.bcAt || 0) < 5500 + Math.random() * 3500) return;
+    let w; do { w = BC_WORDS[Math.floor(Math.random() * BC_WORDS.length)]; } while (w === LIVE.bcLast && BC_WORDS.length > 1);
+    LIVE.bcLast = w; LIVE.bcAt = n;
+    const u = new SpeechSynthesisUtterance(w); u.lang = 'ko-KR'; if (typeof koVoice !== 'undefined' && koVoice) u.voice = koVoice; u.volume = 0.3; u.rate = 1.05; u.pitch = 1;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}, 900);
 function liveMsg(m) {
   if (m.ready) { { const first = !LIVE.pmSent, mt = LIVE.pmSent ? null : pmLiveTurns(), tt = [NAV_GUIDE].concat(mt || [], LIVE.ctx || []); LIVE.pmSent = true; if (tt.length) { try { liveSend({ clientContent: { turns: tt, turnComplete: false } }); } catch (e) {} } LIVE.ctx = null; if (first && ls.get('SIMAS_LIVE_GREET', '1') === '1') { const sid = LIVE.sid; liveOpenTurn().then(t => { if (LIVE.on && LIVE.sid === sid && !LIVE.bub.me && t.length) liveSend({ clientContent: { turns: t, turnComplete: true } }); }).catch(() => {}); } } LIVE.ready = true; LIVE.retries = 0; LIVE.recoverN = 0; LIVE.reconnecting = false; liveSet('듣고 있어요', '🎙', false); return; }
   if (m.error) { liveFail(m.error === 'forbidden' ? '등록되지 않은 전화번호예요. ✨에서 확인해 주세요' : '서버 오류'); return; }
@@ -2697,6 +2710,7 @@ function liveMsg(m) {
     if (KK.draft && KK.draft.asked) KK.draft.heard += sc.inputTranscription.text;   // 확인 질문 뒤에 한 말만 동의로 본다
     if (LIVE.bub.bot) { LIVE.bub.bot = null; } liveBubble('me', sc.inputTranscription.text);
     /* 실시간 음성: 말이 끝나면(0.9초 정지) '라디오 틀어줘'·'카톡매니저 열어줘' 같은 화면 열기 명령은 여기서 직접 처리한다 */
+    { const nt = Date.now(); if (nt - (LIVE.lastTx || 0) > 3500) LIVE.uSince = nt; LIVE.lastTx = nt; }   // 사용자가 이어서 말하는 중인지(추임새용)
     LIVE.uTx = (LIVE.uTx || '') + sc.inputTranscription.text; clearTimeout(LIVE.uTm);
     if (NAV_RE.test(LIVE.uTx)) { LIVE.drop = true; liveFlush(); LIVE.bub.bot = null; }   // 내비 안내음이 들어온 차례는 답 소리를 버린다
     LIVE.uTm = setTimeout(() => { const ut = String(LIVE.uTx || '').trim(); LIVE.uTx = ''; if (!ut || !LIVE.on) return; try { if (musicCmd(ut) || taxiCmd(ut) || radioCmd(ut) || openToolCmd(ut)) { LIVE.drop = true; liveFlush(); LIVE.bub.bot = null; stopSpeak && stopSpeak(); } } catch (e) {} }, 900);
@@ -2706,7 +2720,7 @@ function liveMsg(m) {
   if (sc.modelTurn && KK.draft) KK.draft.asked = true;
   if (sc.modelTurn && sc.modelTurn.parts) sc.modelTurn.parts.forEach(p => { if (p.inlineData && p.inlineData.data) { clearTimeout(LIVE.meT); if (LIVE.busyOn) { LIVE.busyOn = false; Busy.all(); } livePlay(p.inlineData.data); } });
   if (sc.outputTranscription && sc.outputTranscription.text && !LIVE.drop) liveBubble('bot', sc.outputTranscription.text);
-  if (sc.turnComplete) { LIVE.uTx = ''; LIVE.drop = false; if (LIVE.busyOn) { LIVE.busyOn = false; Busy.all(); } liveTurnEnd(); }
+  if (sc.turnComplete) { LIVE.lastTx = 0; LIVE.uTx = ''; LIVE.drop = false; if (LIVE.busyOn) { LIVE.busyOn = false; Busy.all(); } liveTurnEnd(); }
 }
 function liveOpen() {
   const ph = gKey(); LIVE.ready = false;

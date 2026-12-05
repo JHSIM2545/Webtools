@@ -276,12 +276,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:2147483000;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=463" defer></script>
+<script src="appmenu.js?v=464" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=463;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=464;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=463" defer></script>
+<script src="sync.js?bg=1&v=464" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -2684,7 +2684,7 @@ async function liveTools(calls) {
   liveSend({ toolResponse: { functionResponses: resp } }); if (!LIVE.srcs.length) liveSet('듣고 있어요', '🎙', false);
 }
 /* 차량 내비·방송·옆 사람 말소리 등 사용자가 한 말이 아닌 소리는 무시한다 */
-const NAV_GUIDE = { role: 'user', parts: [{ text: '[운영 지침] 차량 내비게이션 안내 음성(예: "500미터 앞에서 우회전입니다", "경로를 이탈했습니다", "과속 단속 구간입니다", "목적지에 도착했습니다"), 라디오·TV·음악 방송, 다른 사람들끼리의 대화는 사용자가 나에게 한 말이 아니다. 이런 소리가 들려도 대답하지 말고 조용히 있어라. 사용자가 나를 향해 분명히 말했을 때만 대답한다. 이 지침 자체에는 대답하지 않는다.' }] };
+const NAV_GUIDE = { role: 'user', parts: [{ text: '[운영 지침] 차량 내비게이션 안내 음성(예: "500미터 앞에서 우회전입니다", "경로를 이탈했습니다", "과속 단속 구간입니다", "목적지에 도착했습니다"), 라디오·TV·음악 방송, 다른 사람들끼리의 대화는 사용자가 나에게 한 말이 아니다. 이런 소리가 들려도 대답하지 말고 조용히 있어라. 사용자가 나를 향해 분명히 말했을 때 대답한다. 단 앱이 보내는 "[대화 시작]" 지침은 사용자가 말하기 전에 네가 먼저 인사하며 말을 꺼내라는 뜻이므로, 그때는 반드시 먼저 말을 건다. 이 운영 지침 자체에는 대답하지 않는다.' }] };
 const NAME_GUIDE = { role: 'user', parts: [{ text: '[운영 지침] 너의 이름은 "쏘쿨"이다. 자기소개를 하거나 이름을 물으면 "저는 사용자님의 업무와 생활을 도와드리는 AI 비서 쏘쿨입니다."라고 말한다. 앞서 "SIM Assistant"라고 소개하라고 한 지침은 이름만 "쏘쿨"로 바꿔 따른다("SIM Assistant"라고 말하지 않는다). 사용자가 "쏘쿨"이나 "쏘쿨아"라고 부르면 너를 부른 것이다. 이 지침 자체에는 대답하지 않는다.' }] };
 const NAV_RE = /(\d+\s*(미터|킬로|km|m)\s*(앞|전방|후)|(앞|전방)\s*\d*\s*(미터|킬로)?.{0,8}(우회전|좌회전|직진|유턴)|잠시\s*후.{0,8}(우회전|좌회전|직진)|경로(를)?\s*(이탈|재탐색|안내를)|재탐색|(과속|고정식|이동식|구간)\s*단속|목적지(에)?\s*(도착했|근처)|안전\s*운전\s*하세요)/;
 /* 말풍선을 길게 누르면(0.6초) 그 내용을 클립보드에 복사한다 */

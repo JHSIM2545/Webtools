@@ -263,6 +263,15 @@ final class AppBridge {
         } catch (Throwable e) { return "err:" + e.getMessage(); }
     }
 
+    /** 음성 대화 중에는 화면이 꺼져도 마이크·연결이 유지되도록 포그라운드 서비스를 켜고 끈다 */
+    @JavascriptInterface public String liveKeep(final boolean on) {
+        try {
+            Intent i = new Intent(a, LiveKeepService.class);
+            if (on) a.startForegroundService(i); else a.stopService(i);
+            return "ok";
+        } catch (Throwable e) { return "err:" + e.getMessage(); }
+    }
+
     /** 설치된 '카카오 T 대리'(고객용 전용 앱) 패키지명. 못 찾으면 "" (기사용 앱은 제외) */
     @JavascriptInterface public String taxiPkg() {
         try {

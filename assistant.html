@@ -274,12 +274,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:50;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=452" defer></script>
+<script src="appmenu.js?v=453" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=452;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=453;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=452" defer></script>
+<script src="sync.js?bg=1&v=453" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -2714,7 +2714,7 @@ function liveOpen() {
 }
 function liveReconnect(why) {
   if (!LIVE.on || LIVE.ending || LIVE.reconnecting) return;
-  if (document.hidden) { LIVE.needRecover = true; return; }   // 앱을 벗어난 동안(통화 등)엔 재시도하지 않고, 돌아오면 처음부터 다시 연결
+  if (document.hidden && !LIVE.keep) { LIVE.needRecover = true; return; }   // 앱을 벗어난 동안(통화 등)엔 재시도하지 않고, 돌아오면 처음부터 다시 연결
   if (++LIVE.retries > 3) return liveRecover('retries', true);
   LIVE.reconnecting = true; liveSet('다시 연결하는 중…', '🔄', false);
   const old = LIVE.ws; LIVE.ws = null; try { old && old.close(); } catch (e) {}
@@ -2774,7 +2774,7 @@ async function liveStart() {
   if (!gKey()) { toast('✨에서 등록된 전화번호를 먼저 입력해 주세요', 4200); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !(window.AudioContext || window.webkitAudioContext) || !window.AudioWorkletNode) { toast('이 브라우저는 실시간 음성 대화를 지원하지 않아요', 4200); return; }
   if (listening) { try { rec.stop(); } catch (e) {} }
-  stopSpeak(); unlockAudio(); LIVE.sid = (LIVE.sid || 0) + 1; LIVE.reconnecting = false; LIVE.on = true; LIVE.ending = false; LIVE.retries = 0; LIVE.pmSent = !!LIVE.keep; LIVE.handle = LIVE.keep || ''; LIVE.keep = ''; LIVE.muted = false; LIVE.bub = { me: null, bot: null }; if (!LIVE.handle) { const rs = LIVE.resume; LIVE.hid = rs ? rs.id : 's' + Date.now(); if (!rs) RES = null; LIVE.ctx = rs ? liveCtxTurns(rs.turns) : null; $('liveChat').innerHTML = ''; if (rs) { rs.turns.slice(-20).forEach(m => { const el = document.createElement('div'); el.className = 'kb ' + m.r; el.style.opacity = '.75'; el.textContent = m.t; const sm = document.createElement('small'); sm.textContent = hmm(m.at); el.appendChild(sm); $('liveChat').appendChild(el); }); const dv = document.createElement('div'); dv.style.cssText = 'align-self:center;font-size:12px;color:var(--sub);padding:4px'; dv.textContent = '— 지난 대화를 이어서 해요 —'; $('liveChat').appendChild(dv); setTimeout(() => { const lc = $('liveChat'); lc.scrollTop = lc.scrollHeight; }, 50); } LIVE.resume = null; }
+  stopSpeak(); unlockAudio(); LIVE.sid = (LIVE.sid || 0) + 1; LIVE.reconnecting = false; LIVE.on = true; LIVE.ending = false; try { LIVE.keep = !!(window.SimApp && SimApp.liveKeep && SimApp.liveKeep(true) === 'ok'); } catch (e) { LIVE.keep = false; } LIVE.retries = 0; LIVE.pmSent = !!LIVE.keep; LIVE.handle = LIVE.keep || ''; LIVE.keep = ''; LIVE.muted = false; LIVE.bub = { me: null, bot: null }; if (!LIVE.handle) { const rs = LIVE.resume; LIVE.hid = rs ? rs.id : 's' + Date.now(); if (!rs) RES = null; LIVE.ctx = rs ? liveCtxTurns(rs.turns) : null; $('liveChat').innerHTML = ''; if (rs) { rs.turns.slice(-20).forEach(m => { const el = document.createElement('div'); el.className = 'kb ' + m.r; el.style.opacity = '.75'; el.textContent = m.t; const sm = document.createElement('small'); sm.textContent = hmm(m.at); el.appendChild(sm); $('liveChat').appendChild(el); }); const dv = document.createElement('div'); dv.style.cssText = 'align-self:center;font-size:12px;color:var(--sub);padding:4px'; dv.textContent = '— 지난 대화를 이어서 해요 —'; $('liveChat').appendChild(dv); setTimeout(() => { const lc = $('liveChat'); lc.scrollTop = lc.scrollHeight; }, 50); } LIVE.resume = null; }
   $('live').classList.add('on', 'conn'); $('liveConnTxt').textContent = '연결 중…'; $('liveMe').textContent = ''; $('liveBot').textContent = ''; $('liveActs').innerHTML = ''; $('liveMute').textContent = '🎤'; $('liveMute').classList.remove('off'); liveSet('연결 중…', '🎙', false); $('liveVol').value = LIVE.vol; spkLabel();
   try {
     LIVE.autoBt = false; LIVE.stream = await liveAcq(); LIVE.loud = 0; LIVE.readyAt = 0;
@@ -2820,7 +2820,7 @@ function liveEnd(silent) {
   try { camStop(); } catch (e) {}
   try { $('live').classList.remove('conn'); } catch (e) {}
   try { LIVE.busyOn = false; Busy.all(); } catch (e) {}
-  if (!LIVE.on && !silent) return; LIVE.ending = true; LIVE.on = false; try { pmExtractSoon(2500); } catch (e) {}
+  if (!LIVE.on && !silent) return; LIVE.ending = true; LIVE.on = false; try { LIVE.keep = false; window.SimApp && SimApp.liveKeep && SimApp.liveKeep(false); } catch (e) {} try { pmExtractSoon(2500); } catch (e) {}
   try { LIVE.ws && LIVE.ws.close(1000); } catch (e) {} LIVE.ws = null; LIVE.ready = false; liveFlush();
   try { LIVE.node && (LIVE.node.port.onmessage = null, LIVE.node.disconnect()); } catch (e) {} LIVE.node = null;
   try { LIVE.stream && LIVE.stream.getTracks().forEach(t => t.stop()); } catch (e) {} LIVE.stream = null;

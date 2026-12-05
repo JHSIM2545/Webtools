@@ -60,7 +60,7 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 .inwrap .send{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;font-size:16px;background:var(--accent2);border-color:var(--accent2);color:#031a2b}
 .msg.me{white-space:pre-wrap;word-break:break-word}
 #liveCut,#liveVolB{display:none!important}   /* 음성대화창 하단: 말 끊기·볼륨 버튼은 숨김(남김: 사진·음소거·스피커/이어폰·종료) */
-.msg{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.msg.copied{filter:brightness(1.25);transition:filter .2s}
+.msg,.kb{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.msg.copied,.kb.copied{filter:brightness(1.25);transition:filter .2s}
 .send{width:44px;height:44px;border-radius:50%;padding:0;font-size:18px;flex:none}
 .mic{position:static;width:40px;height:40px;border-radius:50%;padding:0;flex:none;background:var(--accent);border-color:var(--accent);color:#031a2b;overflow:hidden;display:flex;align-items:center;justify-content:center;box-shadow:none}
 .mic svg{width:100%;height:100%;display:block}
@@ -195,7 +195,7 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #live #liveWave{width:min(120px,34vw)}
 .kb{max-width:82%;padding:9px 12px;font-size:15.5px;line-height:1.5;font-weight:500;word-break:break-word;overflow-wrap:anywhere;white-space:pre-wrap;border-radius:16px}
 .kb.me{align-self:flex-end;background:#fee500;color:#191919;border-top-right-radius:4px}
-.kb.bot{align-self:flex-start;background:#2a3145;color:#f1f4fa;border-top-left-radius:4px}
+.kb.bot{align-self:flex-start;background:#0ea5e9;color:#031a2b;border-top-left-radius:4px}
 .kb small{display:block;font-size:10.5px;opacity:.55;margin-top:3px;font-weight:400}
 .kb.me small{text-align:right}
 #liveNum{width:100%;flex:none;box-sizing:border-box;max-height:38vh;overflow-y:auto;text-align:left;font-size:17px;line-height:1.55;background:#101626;border:1px solid #2a3145;border-radius:14px;padding:12px 14px}#liveNum:empty{display:none}#liveNum b{display:block;font-size:17px;margin-bottom:4px}#liveNum .sub{color:var(--sub);font-size:14px}
@@ -273,15 +273,15 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 .sm-mh .sm-s{margin-right:4px;color:var(--danger)}
 .sm-pv{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:var(--bg);margin-top:10px}
 .sm-sw{display:flex;gap:8px;flex-wrap:wrap}.sm-sw button{width:30px;height:30px;padding:0;border-radius:50%;border:2px solid var(--line)}
-#toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:50;display:none;max-width:90%;text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:2147483000;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=459" defer></script>
+<script src="appmenu.js?v=460" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=459;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=460;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=459" defer></script>
+<script src="sync.js?bg=1&v=460" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -2687,18 +2687,19 @@ async function liveTools(calls) {
 const NAV_GUIDE = { role: 'user', parts: [{ text: '[운영 지침] 차량 내비게이션 안내 음성(예: "500미터 앞에서 우회전입니다", "경로를 이탈했습니다", "과속 단속 구간입니다", "목적지에 도착했습니다"), 라디오·TV·음악 방송, 다른 사람들끼리의 대화는 사용자가 나에게 한 말이 아니다. 이런 소리가 들려도 대답하지 말고 조용히 있어라. 사용자가 나를 향해 분명히 말했을 때만 대답한다. 이 지침 자체에는 대답하지 않는다.' }] };
 const NAV_RE = /(\d+\s*(미터|킬로|km|m)\s*(앞|전방|후)|(앞|전방)\s*\d*\s*(미터|킬로)?.{0,8}(우회전|좌회전|직진|유턴)|잠시\s*후.{0,8}(우회전|좌회전|직진)|경로(를)?\s*(이탈|재탐색|안내를)|재탐색|(과속|고정식|이동식|구간)\s*단속|목적지(에)?\s*(도착했|근처)|안전\s*운전\s*하세요)/;
 /* 말풍선을 길게 누르면(0.6초) 그 내용을 클립보드에 복사한다 */
-(() => {
-  const chat = $('chat'); if (!chat) return; let tm = null, sx = 0, sy = 0, el = null;
+['chat', 'liveChat'].forEach(id => {
+  const chat = $(id); if (!chat) return; const SEL = '.msg,.kb'; let tm = null, sx = 0, sy = 0, el = null;
   const clear = () => { clearTimeout(tm); tm = null; el = null; };
   const txtOf = m => { const c = m.cloneNode(true); c.querySelectorAll('button,a.btn,small,.btns,.kb-btns').forEach(x => x.remove()); return (c.innerText || c.textContent || '').trim(); };
-  const start = (e, t) => { const m = e.target.closest && e.target.closest('.msg'); if (!m || e.target.closest('button,a,input,textarea')) return; el = m; sx = t.clientX; sy = t.clientY; clearTimeout(tm);
+  const start = (e, t) => { const m = e.target.closest && e.target.closest(SEL); if (!m || e.target.closest('button,a,input,textarea')) return; el = m; sx = t.clientX; sy = t.clientY; clearTimeout(tm);
     tm = setTimeout(async () => { const m2 = el; clear(); if (!m2) return; const tx = txtOf(m2); if (!tx) return; let ok = false; try { await navigator.clipboard.writeText(tx); ok = true; } catch (er) {} if (!ok) { try { ok = await copyText(tx) !== false; } catch (er) {} } try { navigator.vibrate && navigator.vibrate(25); } catch (er) {} m2.classList.add('copied'); setTimeout(() => m2.classList.remove('copied'), 350); toast(ok ? '📋 복사했어요' : '복사하지 못했어요'); }, 600); };
   chat.addEventListener('touchstart', e => start(e, e.touches[0]), { passive: true });
   chat.addEventListener('touchmove', e => { const t = e.touches[0]; if (tm && (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10)) clear(); }, { passive: true });
   ['touchend', 'touchcancel', 'scroll'].forEach(n => chat.addEventListener(n, clear, { passive: true }));
   chat.addEventListener('mousedown', e => start(e, e)); chat.addEventListener('mouseup', clear); chat.addEventListener('mouseleave', clear);
-  chat.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.msg')) e.preventDefault(); });
-})();
+  chat.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest(SEL)) e.preventDefault(); });
+});
+
 /* 추임새: 사용자가 말을 길게(6초 넘게) 이어 가면 작은 목소리로 "네", "음", "아 네에" 같은 맞장구를 가끔 넣는다. 설정: localStorage SIMAS_LIVE_BC = '0' 이면 끈다 */
 const BC_WORDS = ['네', '음', '아 네', '네에', '아', '음 네', '그렇군요', '아 그래요'];
 setInterval(() => {

@@ -164,7 +164,7 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #ring h2{font-size:26px}#ring p{color:var(--sub);font-size:15px;line-height:1.6}
 #ring .btns{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap;justify-content:center}
 #ring .btns button{padding:14px 22px;font-size:16px;border-radius:14px}
-#live{position:fixed;inset:0;z-index:95;background:#070a10;display:none;flex-direction:column;align-items:center;padding:calc(14px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));text-align:center}
+#live{position:fixed;inset:0;z-index:95;background:var(--bg,#0f1117);display:none;flex-direction:column;align-items:center;padding:calc(14px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));text-align:center}
 #live.on{display:flex}
 #liveTop:focus{outline:none}
 #liveTop{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:44px}
@@ -193,9 +193,9 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #live.on:not(.conn) #liveMid{justify-content:flex-start;align-items:stretch}
 #live #liveWave,#live #liveActs,#live #liveIco{align-self:center}
 #live #liveWave{width:min(120px,34vw)}
-.kb{max-width:82%;padding:9px 12px;font-size:15.5px;line-height:1.5;font-weight:500;word-break:break-word;overflow-wrap:anywhere;white-space:pre-wrap;border-radius:16px}
-.kb.me{align-self:flex-end;background:#fee500;color:#191919;border-top-right-radius:4px}
-.kb.bot{align-self:flex-start;background:#0ea5e9;color:#031a2b;border-top-left-radius:4px}
+.kb{max-width:78%;padding:9px 12px;font-size:var(--chat-fs,15.5px);font-family:var(--chat-ff,inherit);line-height:1.5;font-weight:400;word-break:break-word;overflow-wrap:anywhere;white-space:pre-wrap;border-radius:16px}
+.kb.me{align-self:flex-end;background:var(--me-bg,#fee500);color:var(--me-fg,#191919);border-top-right-radius:4px;font-weight:500}
+.kb.bot{max-width:88%;align-self:flex-start;background:var(--bot-bg,#0ea5e9);color:var(--bot-fg,#031a2b);border-top-left-radius:4px}
 .kb small{display:block;font-size:10.5px;opacity:.55;margin-top:3px;font-weight:400}
 .kb.me small{text-align:right}
 #liveNum{width:100%;flex:none;box-sizing:border-box;max-height:38vh;overflow-y:auto;text-align:left;font-size:17px;line-height:1.55;background:#101626;border:1px solid #2a3145;border-radius:14px;padding:12px 14px}#liveNum:empty{display:none}#liveNum b{display:block;font-size:17px;margin-bottom:4px}#liveNum .sub{color:var(--sub);font-size:14px}
@@ -276,12 +276,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:2147483000;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=469" defer></script>
+<script src="appmenu.js?v=470" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=469;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=470;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=469" defer></script>
+<script src="sync.js?bg=1&v=470" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>

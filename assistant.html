@@ -281,12 +281,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:2147483000;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=479" defer></script>
+<script src="appmenu.js?v=480" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=479;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=480;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=479" defer></script>
+<script src="sync.js?bg=1&v=480" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -2731,7 +2731,7 @@ function liveMsg(m) {
         }, 7000);
       }).catch(() => {}); } } LIVE.ready = true; LIVE.retries = 0; LIVE.recoverN = 0; LIVE.reconnecting = false; liveSet('듣고 있어요', '🎙', false); return; }
   if (m.error) { liveFail(m.error === 'forbidden' ? '등록되지 않은 전화번호예요. ✨에서 확인해 주세요' : '서버 오류'); return; }
-  if (m.upstreamClosed) { liveReconnect('upstream'); return; }
+  if (m.upstreamClosed) { LIVE.upInfo = [m.code, m.reason, m.tier != null ? 'tier' + m.tier : ''].filter(x => x !== undefined && x !== '').join(' '); try { console.warn('live upstream closed', LIVE.upInfo); } catch (e) {} liveReconnect('upstream'); return; }
   if (m.sessionResumptionUpdate) { if (m.sessionResumptionUpdate.newHandle) LIVE.handle = m.sessionResumptionUpdate.newHandle; return; }
   if (m.goAway) { liveReconnect('goAway'); return; }
   if (m.toolCall && m.toolCall.functionCalls) { liveTools(m.toolCall.functionCalls); return; }
@@ -2781,7 +2781,8 @@ async function micAdvice() {   // 크롬이 기억하는 마이크 권한 상태
 let lastFailMsg = '', lastFailAt = 0;
 async function liveFail(msg, denied) {
   const was = LIVE.on; liveEnd(true); if (!was) return; if (LIVE.recovering) return;   // 복구 중의 실패는 복구 루프가 다시 시도한다
-  const text = denied ? await micAdvice() : '실시간 대화를 쓸 수 없어요: ' + msg + ' — 기본 방식으로 돌아가요';
+  const ui = LIVE.upInfo || '', hint = /quota|exceed|429|resource|limit/i.test(ui) ? ' (AI 서비스 사용량 한도에 걸린 것 같아요. 잠시 뒤 다시 시도해 주세요)' : /api key|permission|403|401|invalid/i.test(ui) ? ' (AI 서비스 키·권한 문제 같아요)' : '';
+  const text = denied ? await micAdvice() : '실시간 대화를 쓸 수 없어요: ' + msg + (ui ? ' [서버 응답: ' + ui + ']' : '') + hint + ' — 기본 방식으로 돌아가요';
   if (text !== lastFailMsg || Date.now() - lastFailAt > 60000) sys(text);   // 같은 안내를 계속 쌓지 않는다
   lastFailMsg = text; lastFailAt = Date.now(); toast(denied ? '마이크가 허용되지 않았어요' : '실시간 연결 실패: ' + msg, 4200);
 }

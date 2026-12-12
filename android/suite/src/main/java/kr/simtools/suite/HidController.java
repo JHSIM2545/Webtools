@@ -396,10 +396,10 @@ public class HidController {
                 String k = p.optString("k"), a = p.optString("a", "p");
                 if ("d".equals(a)) press(k); else if ("u".equals(a)) release(k); else {
                     if (viaBle()) {                      // 연타해도 호스트가 '누른 채'로 보지 않도록 탭 사이 간격 확보
-                        long gap = 140 - (System.currentTimeMillis() - lastTapEnd);
+                        long gap = 200 - (System.currentTimeMillis() - lastTapEnd);
                         if (gap > 0) Thread.sleep(gap);
                     }
-                    press(k); Thread.sleep(viaBle() ? 45 : 10); release(k);
+                    press(k); Thread.sleep(viaBle() ? 130 : 10); release(k);
                     if (viaBle()) {
                         if (!CONS.containsKey(k)) { Thread.sleep(35); sendKeys(); Thread.sleep(35); sendKeys(); }   // 뗌 신호 반복
                         lastTapEnd = System.currentTimeMillis();

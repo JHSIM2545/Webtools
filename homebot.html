@@ -1416,7 +1416,7 @@ function ltmExportFile(){
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'})); a.download=LTM_FILE; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   $('#memMsg').textContent='💾 파일로 내려받았어요: '+LTM_FILE;
 }
-/* ---- 실시간 정보 조회(날씨·뉴스·시세 등): 서버가 구글 검색으로 확인 ---- */
+/* ---- 실시간 정보 조회(날씨·뉴스·시세 등): 서버가 Groq 웹검색으로 확인 ---- */
 const Think=(()=>{ let tm=null, ctx=null;
   const knock=(at,f,g)=>{ const t=ctx.currentTime+at, o=ctx.createOscillator(), e=ctx.createGain(); o.type='triangle'; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(f*0.55,t+0.05);
     e.gain.setValueAtTime(0.0001,t); e.gain.exponentialRampToValueAtTime(g,t+0.004); e.gain.exponentialRampToValueAtTime(0.0001,t+0.06); o.connect(e); e.connect(ctx.destination); o.start(t); o.stop(t+0.08); };
@@ -1429,12 +1429,6 @@ const Think=(()=>{ let tm=null, ctx=null;
 async function lookupWeb(q){ Think.start(); try{ return await lookupWeb0(q); } finally{ Think.stop(); } }
 async function lookupWeb0(q){
   const region=profOf(spkG()).region||'';
-  if(S.provider==='gemini'&&S.gemKey){
-    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${S.gemModel||'gemini-3.6-flash'}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':S.gemKey},
-      body:JSON.stringify({systemInstruction:{parts:[{text:`현재 시각 ${new Date().toLocaleString('ko-KR')}. 검색으로 최신 정보를 확인해 한국어로 핵심만 3문장 이내로 말하듯 답한다. 목록·마크다운 금지.${region?' 사용자 거주 지역: '+region+'.':''}`}]},contents:[{role:'user',parts:[{text:q}]}],tools:[{google_search:{}}]})});
-    const j=await r.json().catch(()=>({})); const t=((j.candidates&&j.candidates[0]&&j.candidates[0].content.parts)||[]).map(x=>x.text||'').join('').trim();
-    if(!r.ok||!t) throw new Error('조회 실패('+r.status+')'); return t;
-  }
   const r=await fetch(SIM_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({phone:simPhone(),op:'lookup',query:q,region})});
   const j=await r.json().catch(()=>({}));
   if(!r.ok||!j.text) throw new Error('조회 실패('+r.status+') '+(j.error||'')+(j.detail?' '+String(j.detail).slice(0,100):''));

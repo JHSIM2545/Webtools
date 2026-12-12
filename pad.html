@@ -65,7 +65,7 @@ main{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:
 .rcmode .panel{overflow:hidden}
 .rcmode #t-rc{flex:1;min-height:0;align-items:center;justify-content:center}
 /* 리모컨 */
-.remote{align-self:center;flex:none;width:360px;display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px;border-radius:34px;background:linear-gradient(180deg,#23221d,#16150f);border:1px solid #3a382f;box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07)}
+.remote{position:relative;align-self:center;flex:none;width:360px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:14px 16px 16px;border-radius:34px;background:linear-gradient(180deg,#23221d,#16150f);border:1px solid #3a382f;box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07)}
 .remote button{font-family:inherit;color:#e7e3d2;-webkit-tap-highlight-color:transparent;transition:transform .06s,filter .06s}
 .remote button:active:not(:disabled){transform:scale(.93);filter:brightness(1.4)}
 .rb{border-radius:50%;border:1px solid #403d33;background:linear-gradient(180deg,#34322a,#24231d);box-shadow:0 2px 4px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)}
@@ -85,7 +85,13 @@ main{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:
 .rock button{min-height:0;padding:0;line-height:1;background:transparent;border:0;font-size:22px;font-weight:700}
 .rock span{text-align:center;font-size:10px;letter-spacing:2px;color:var(--sub);font-weight:700;padding:1px 0}
 .rc-core{display:flex;align-items:center;justify-content:space-between;padding:0 2px}
-.rc-num{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:0 2px}
+.rc-pad{display:none;position:absolute;left:12px;right:12px;bottom:12px;z-index:3;padding:12px;border-radius:24px;background:linear-gradient(180deg,#2d2c23,#1a1913);border:1px solid #4a473c;box-shadow:0 -8px 24px rgba(0,0,0,.65);grid-template-columns:repeat(3,1fr);gap:8px}
+.rc-pad.on{display:grid}
+.rc-pad button{height:46px;border-radius:23px;font-size:20px;font-weight:700;border:1px solid #403d33;background:linear-gradient(180deg,#3a382f,#27261f);box-shadow:0 2px 3px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07)}
+.rc-pad .cls{font-size:13px;color:var(--sub)}
+.rc-pad .okk{font-size:14px;background:linear-gradient(180deg,#7d7966,#57543f);color:#fff}
+.n123{font-style:normal;font-size:15px;font-weight:800;letter-spacing:.5px}
+.rc-num{display:none}
 .rc-num button{height:40px;border-radius:20px;font-size:19px;font-weight:700;border:1px solid #403d33;background:linear-gradient(180deg,#34322a,#24231d);box-shadow:0 2px 3px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07)}
 .rc-num button.ghost{visibility:hidden}
 .rc-col{display:flex;gap:10px;padding:0 4px}
@@ -143,6 +149,7 @@ a.apk:hover{border-color:var(--accent)}
   .panel{overflow-y:auto;scrollbar-width:none}
   .rcmode main{grid-template-columns:minmax(0,1fr)}
   .remote{width:700px;flex-direction:row;gap:20px;align-items:center}
+  .rc-pad{left:auto;width:340px}
   .rcL,.rcR{display:flex;flex-direction:column;gap:10px;flex:1;min-width:0}
   .rcmode .panel{overflow:hidden}
   .devname{padding:3px 12px 2px;flex-direction:row;gap:10px;justify-content:center;align-items:baseline}
@@ -271,9 +278,7 @@ a.apk:hover{border-color:var(--accent)}
           <button class="rb sm" data-k="rew" aria-label="되감기"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M11 6v12l-8.5-6zM21 6v12l-8.5-6z"/></svg></button>
           <button class="rb sm" data-k="play" aria-label="재생/일시정지"><svg viewBox="0 0 26 24" width="24" height="22" fill="currentColor" aria-hidden="true"><path d="M3 5v14l10-7z"/><rect x="15" y="5" width="3" height="14" rx="1"/><rect x="20" y="5" width="3" height="14" rx="1"/></svg></button>
           <button class="rb sm" data-k="ff" aria-label="빨리감기"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M13 6v12l8.5-6zM3 6v12l8.5-6z"/></svg></button>
-        </div>
-        <div class="rc-num">
-          <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="0">0</button>
+          <button class="rb sm" id="rcNumBtn" aria-label="숫자 키패드"><i class="n123">123</i><small>숫자</small></button>
         </div>
         <div class="rc-col">
           <button data-k="red" style="--c:#d9534f" aria-label="빨강"></button>
@@ -281,6 +286,12 @@ a.apk:hover{border-color:var(--accent)}
           <button data-k="yellow" style="--c:#e6c75a" aria-label="노랑"></button>
           <button data-k="blue" style="--c:#4a90d9" aria-label="파랑"></button>
         </div>
+       </div>
+       <div class="rc-pad" id="rcPad">
+          <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+          <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+          <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+          <button class="cls" id="rcPadX">닫기 ▾</button><button data-k="0">0</button><button data-k="enter" class="okk">확인</button>
        </div>
       </div>
     </div>
@@ -432,17 +443,33 @@ function paintDev() {
 }
 { const _ss = setStat; setStat = function () { _ss(); paintDev(); }; }
 /* 리모컨: 화면 크기에 맞춰 스크롤 없이 한 화면에 배치 */
+let padTimer = 0;
+function rcPad(on) {
+  const d = $('rcPad'); if (!d) return;
+  d.classList.toggle('on', on);
+  clearTimeout(padTimer);
+  if (on) padTimer = setTimeout(() => rcPad(false), 8000);          // 8초 동안 안 누르면 자동으로 접힘
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#rcNumBtn')) { rcPad(!$('rcPad').classList.contains('on')); return; }
+  if (e.target.closest('#rcPadX')) { rcPad(false); return; }
+  if ($('rcPad') && $('rcPad').classList.contains('on') && e.target.closest('#rcPad [data-k]')) rcPad(true);   // 누를 때마다 타이머 갱신
+});
 function fitRemote() {
   if (!document.body.classList.contains('rcmode')) return;
   const r = document.querySelector('.remote'), pn = document.querySelector('.panel'), tb = $('tabs');
   if (!r || !pn) return;
-  r.style.zoom = 1;
+  r.style.zoom = 1; r.style.minHeight = '';
   const cs = getComputedStyle(pn), gap = parseFloat(cs.rowGap) || 0;
   const availH = pn.clientHeight - tb.offsetHeight - gap - 6, availW = pn.clientWidth - 8;
   const k = Math.min(availH / r.offsetHeight, availW / r.offsetWidth, 1.6);
   r.style.zoom = Math.max(0.35, k).toFixed(3);
+  if (getComputedStyle(r).flexDirection === 'column') {            // 세로 화면: 폭이 먼저 차면 남는 높이만큼 버튼 사이를 벌려 화면을 채움
+    const want = availH / Math.max(0.35, k);
+    if (want > r.offsetHeight) r.style.minHeight = want.toFixed(0) + 'px';
+  }
 }
-window.addEventListener('resize', fitRemote);
+window.addEventListener('resize', () => { fitRemote(); setTimeout(fitRemote, 150); });
 window.addEventListener('orientationchange', () => setTimeout(fitRemote, 200));
 if (window.ResizeObserver) new ResizeObserver(fitRemote).observe(document.querySelector('.panel'));
 setInterval(() => { try { paintDev(); } catch (e) {} }, 3000);   // PC 연결 상태가 시간이 지나 바뀌는 경우
@@ -586,7 +613,7 @@ $('tabs').addEventListener('click', e => {
   const b = e.target.closest('button[data-t]'); if (!b) return;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.tabbody').forEach(x => x.classList.toggle('on', x.id === 't-' + b.dataset.t));
-  document.body.classList.toggle('rcmode', b.dataset.t === 'rc'); fitRemote();   // 리모컨 탭: 터치패드를 숨기고 리모컨을 크게
+  document.body.classList.toggle('rcmode', b.dataset.t === 'rc'); rcPad(false); fitRemote();   // 리모컨 탭: 터치패드를 숨기고 리모컨을 크게
 });
 
 /* ── 키보드 입력 (폰 키보드 → PC) ──

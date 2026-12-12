@@ -9,6 +9,9 @@ import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceError;
@@ -90,6 +93,11 @@ public class PadActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
+        if (code == 2) {
+            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) voiceStart();
+            else jsCall("__voiceErr", "마이크 권한이 필요해요");
+            return;
+        }
         hid.start();
         pushState();
         if (code == AppBridge.REQ_APP && appBridge != null) appBridge.onPermResult(perms, res);
@@ -112,6 +120,7 @@ public class PadActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        voiceStop();
         hid.stop();
         if (appBridge != null) appBridge.destroy();
         web.destroy();
@@ -141,8 +150,53 @@ public class PadActivity extends Activity {
         web.post(() -> web.evaluateJavascript("window.__btUpdate&&window.__btUpdate()", null));
     }
 
+    // ───────────────── 음성 명령 ─────────────────
+    private SpeechRecognizer sr;
+
+    private void jsCall(String fn, String arg) {
+        final String q = org.json.JSONObject.quote(arg == null ? "" : arg);
+        web.post(() -> web.evaluateJavascript("window." + fn + "&&window." + fn + "(" + q + ")", null));
+    }
+
+    private void voiceStart() {
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 2);
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { jsCall("__voiceErr", "이 폰에는 음성 인식 서비스가 없어요 (Google 앱 설치/업데이트 필요)"); return; }
+        voiceStop();
+        sr = SpeechRecognizer.createSpeechRecognizer(this);
+        sr.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle b) { jsCall("__voiceState", "listening"); }
+            @Override public void onBeginningOfSpeech() { }
+            @Override public void onRmsChanged(float v) { }
+            @Override public void onBufferReceived(byte[] b) { }
+            @Override public void onEndOfSpeech() { jsCall("__voiceState", "processing"); }
+            @Override public void onError(int e) { jsCall("__voiceErr", e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ? "못 알아들었어요" : "음성 인식 오류 (" + e + ")"); }
+            @Override public void onPartialResults(Bundle b) { }
+            @Override public void onEvent(int t, Bundle b) { }
+            @Override public void onResults(Bundle b) {
+                java.util.ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                org.json.JSONArray a = new org.json.JSONArray();
+                if (r != null) for (String x : r) a.put(x);
+                jsCall("__voice", a.toString());
+            }
+        });
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ko-KR");
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+        sr.startListening(i);
+    }
+
+    private void voiceStop() {
+        if (sr != null) { try { sr.cancel(); sr.destroy(); } catch (Exception e) { /* 무시 */ } sr = null; }
+    }
+
     /** JS → 네이티브 (pad.html 의 window.SimPadBT) */
     class Bridge {
+        @JavascriptInterface public void voice() { runOnUiThread(PadActivity.this::voiceStart); }
+        @JavascriptInterface public void voiceCancel() { runOnUiThread(PadActivity.this::voiceStop); }
         /** 화면의 ‹ 버튼: 뒤로가기와 같게 런처로(연결은 유지) */
         @JavascriptInterface public void back() { runOnUiThread(new Runnable() { @Override public void run() { onBackPressed(); } }); }
         @JavascriptInterface public String state() { return hid.stateJson(); }

@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
     private SttBridge stt;
     private TtsBridge tts;
     private Installer installer;
+    private TvBridge tv;
     private PermissionRequest pendingMedia;
     private boolean usedLocal = false;
 
@@ -85,6 +86,8 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new CalendarBridge(this), "SimCal");
         fileBridge = new FileBridge(this, web);
         web.addJavascriptInterface(fileBridge, "SimFile");
+        tv = new TvBridge(this, web);
+        web.addJavascriptInterface(tv, "SimTv");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -159,6 +162,7 @@ public class MainActivity extends Activity {
             web.post(new Runnable() { @Override public void run() { web.evaluateJavascript("window.__simPhonePerm&&window.__simPhonePerm()", null); } });
             return;
         }
+        if (code == TvBridge.REQ_BT) { if (tv != null) tv.onPermission(); return; }
         if (code != REQ_PERM) return;
         SharedPreferences.Editor ed = getSharedPreferences("perm", MODE_PRIVATE).edit();
         for (String p : perms) ed.putBoolean(p, true);
@@ -279,6 +283,7 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
                     try { setSpeaker(false); } catch (Throwable t) { /* 무시 */ }
+                    try { tv.destroy(); } catch (Throwable t) { /* 무시 */ }
                     try { stt.destroy(); } catch (Throwable t) { /* 무시 */ }
                     try { tts.destroy(); } catch (Throwable t) { /* 무시 */ }
                     finishAndRemoveTask();
@@ -351,6 +356,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         routeOn = false; routeH.removeCallbacks(routeTick);
         if (installer != null) installer.destroy();
+        if (tv != null) tv.destroy();
         if (stt != null) stt.destroy();
         if (tts != null) tts.destroy();
         if (web != null) { web.removeJavascriptInterface("SimStt"); web.destroy(); }

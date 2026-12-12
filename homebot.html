@@ -179,6 +179,64 @@ body.mode-monitor #cam{position:relative;top:0;right:0;width:auto;height:44dvh;m
 .mi>span:first-child{flex:1}
 .mi button{padding:3px 9px;border-radius:7px;border:1px solid #5a2227;background:#1a0f10;color:#ffb3b3;font-size:11px}
 .mi.done{opacity:.5}
+/* ---- 탁상시계 화면 ---- */
+:root{--cfg:#ffffff;--cbg:#000000;--cpl:#1c2630}
+#clock{display:none;container-type:size;width:100%;flex:1;min-height:0;position:relative}
+body.mode-robot.scr-clock{background:var(--cbg)}
+body.scr-clock.mode-robot #clock{display:block}
+body.scr-clock.mode-robot #face{display:none}
+body.scr-clock.mode-robot #cam{opacity:0;pointer-events:none}
+body.scr-clock.mode-robot #robot{gap:4px}
+body.scr-clock.mode-robot #say,body.scr-clock.mode-robot #stateLabel{color:var(--cfg);text-shadow:0 0 6px var(--cbg)}
+body.scr-clock.mode-robot[data-fs=idle] #say,body.scr-clock.mode-robot[data-fs=idle] #stateLabel,body.scr-clock.mode-robot.hidebars[data-fs=sleepy] #say,body.scr-clock.mode-robot.hidebars[data-fs=sleepy] #stateLabel{display:none}
+body.scr-clock.mode-robot.hidebars #bar,body.scr-clock.mode-robot.hidebars #foot{display:none}
+/* 대화 중에는 얼굴 보이기(선택) · 경고 때는 항상 얼굴 */
+body.scr-clock.mode-robot.talkface[data-fs=listening] #face,body.scr-clock.mode-robot.talkface[data-fs=thinking] #face,body.scr-clock.mode-robot.talkface[data-fs=speaking] #face,body.scr-clock.mode-robot.talkface[data-fs=wake] #face,body.scr-clock.mode-robot[data-fs=alert] #face{display:block}
+body.scr-clock.mode-robot.talkface[data-fs=listening] #clock,body.scr-clock.mode-robot.talkface[data-fs=thinking] #clock,body.scr-clock.mode-robot.talkface[data-fs=speaking] #clock,body.scr-clock.mode-robot.talkface[data-fs=wake] #clock,body.scr-clock.mode-robot[data-fs=alert] #clock{display:none}
+.ck-svg{position:absolute;inset:0;width:100%;height:100%;font-family:system-ui,"Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+.ck-flip{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;--w:min(41cqw,48cqh);--h:calc(var(--w) * 1.12)}
+.fl-row{position:relative;display:flex;gap:calc(var(--w) * .28);z-index:1}
+.fl-row::before{content:'';position:absolute;left:calc(var(--w) * .9);right:calc(var(--w) * .9);top:-6%;bottom:-12%;background:color-mix(in srgb,var(--cpl) 74%,#888);border-radius:99px;z-index:-1}
+.fl-row::after{content:'';position:absolute;left:12%;right:12%;top:calc(50% - 4px);height:8px;background:color-mix(in srgb,var(--cpl) 70%,#888);z-index:-1}
+.fl-base{width:calc(var(--w) * 1.05);height:calc(var(--w) * .2);margin-top:calc(var(--w) * .1);border-radius:50% 50% 14% 14% / 90% 90% 14% 14%;background:color-mix(in srgb,var(--cpl) 74%,#888)}
+.fl-card{position:relative;width:var(--w);height:var(--h);perspective:600px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
+.fl-half{position:absolute;left:0;right:0;height:50%;overflow:hidden;background:var(--cpl);color:var(--cfg);backface-visibility:hidden}
+.fl-half.t{top:0;border-radius:10px 10px 0 0;border-bottom:1px solid rgba(0,0,0,.45)}
+.fl-half.b{bottom:0;border-radius:0 0 10px 10px}
+.fl-half b{position:absolute;left:0;right:0;height:var(--h);line-height:var(--h);text-align:center;font-size:calc(var(--w) * .72);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.fl-half.t b{top:0}.fl-half.b b{bottom:0}
+.fl-flap{opacity:0;z-index:2}
+.fl-flap.t{transform-origin:50% 100%}.fl-flap.b{transform-origin:50% 0}
+.fl-card.go .fl-flap.t{animation:flT .3s ease-in forwards}
+.fl-card.go .fl-flap.b{animation:flB .3s .3s ease-out forwards}
+@keyframes flT{0%{opacity:1;transform:rotateX(0)}100%{opacity:1;transform:rotateX(-90deg)}}
+@keyframes flB{0%{opacity:1;transform:rotateX(90deg)}100%{opacity:1;transform:rotateX(0)}}
+.fl-ap{position:absolute;left:8px;bottom:6px;z-index:3;font-size:calc(var(--w) * .11);font-weight:700;color:var(--cfg)}
+.fl-date{margin-top:2cqh;color:var(--cfg);font-size:min(5cqw,6cqh);font-weight:600}
+/* ---- 화면 꾸미기 / 리모컨 시트 ---- */
+.full{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:12;display:flex;align-items:flex-end}
+.full[hidden]{display:none}
+.full>div{width:100%;max-height:94dvh;overflow-y:auto;background:var(--panel);border-radius:18px 18px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));font-size:14px}
+.full h3{margin:0 0 10px;font-size:16px}
+.full .lbl{display:block;margin:12px 0 4px;color:var(--dim);font-size:12px}
+.full select{width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0a1117;color:var(--fg);font-size:14px}
+.full .btns button.on,.seg button.on{background:#12324a;color:#fff;border-color:#2c6a99}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:70px;padding:10px 6px;border-radius:10px;border:1px solid var(--line);background:#0a1117;color:var(--dim);font-size:13px}
+#scrPrev{position:relative;height:190px;border-radius:12px;border:1px solid var(--line);overflow:hidden;container-type:size;margin-top:10px;background:var(--cbg)}
+#scrPrev .face-note{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:56px;background:#05080c}
+.sw{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:8px}
+.sw button{aspect-ratio:1;border-radius:50%;border:2px solid #44515c;padding:0}
+.sw button.on{border-color:#fff;box-shadow:0 0 0 2px #2c9ad8}
+.full input[type=range]{width:100%}
+.tvpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;max-width:320px;margin-left:auto;margin-right:auto}
+.tvpad button{height:52px;border-radius:26px;border:1px solid #403d33;background:#24231d;color:#eee;font-size:15px;touch-action:manipulation}
+.tvpad button:active{filter:brightness(1.6);transform:scale(.95)}
+.tvpad button.ok{background:#5c5842;font-weight:800}
+.tvpad button.pw{color:#ff8a80}
+.tvpad.off{opacity:.4;pointer-events:none}
+.nk{display:inline-flex;gap:6px;align-items:center;margin:4px 6px 0 0;padding:4px 10px;border-radius:99px;border:1px solid var(--line);font-size:12px}
+.nk button{border:0;background:none;color:#ffb3b3;font-size:13px;padding:0}
 </style>
 </head>
 <body class="mode-robot">
@@ -220,6 +278,7 @@ body.mode-monitor #cam{position:relative;top:0;right:0;width:auto;height:44dvh;m
           <g class="dots"><circle cx="105" cy="10" r="5"/><circle cx="120" cy="10" r="5"/><circle cx="135" cy="10" r="5"/></g>
         </g>
       </svg>
+      <div id="clock" aria-label="탁상시계"></div>
       <div id="stateLabel">정지</div>
       <div id="say">▶ 시작을 눌러 주세요. 얼굴을 터치하면 대화를 시작해요.</div>
     </section>
@@ -227,6 +286,8 @@ body.mode-monitor #cam{position:relative;top:0;right:0;width:auto;height:44dvh;m
   </main>
   <footer id="foot">
     <button id="btnStart" class="primary">▶ 시작</button>
+    <button id="btnScreen">🕒 시계</button>
+    <button id="btnTv">📺 리모컨</button>
     <button id="btnMode">👁 모니터</button>
   </footer>
 </div>
@@ -236,10 +297,57 @@ body.mode-monitor #cam{position:relative;top:0;right:0;width:auto;height:44dvh;m
   <button id="mUpdate">🔄 업그레이드<small id="mVer"></small></button>
   <button id="mExit">⏻ 앱 종료</button>
   <hr>
+  <button id="mScreen">🖥 화면 꾸미기 (얼굴·시계)</button>
+  <button id="mTv">📺 애플 TV·셋톱박스 리모컨</button>
   <button id="btnFace">👤 얼굴 등록·인식</button>
   <button id="btnMem">🧠 기억 관리</button>
   <button id="btnSet">⚙ 설정</button>
 </div>
+<div id="scrSheet" class="full" hidden>
+  <div>
+    <h3>🖥 화면 꾸미기</h3>
+    <div class="seg" id="segScr"><button data-v="face">🙂 얼굴</button><button data-v="clock">🕒 탁상시계</button></div>
+    <div id="scrPrev"></div>
+    <div id="clkOpts">
+      <label class="lbl">시계 디자인</label>
+      <div class="seg" id="segStyle"><button data-v="digital">디지털</button><button data-v="flip">레트로 플립</button><button data-v="analog">바늘 시계</button><button data-v="big">큰 글자</button></div>
+      <div id="faceWrap"><label class="lbl">원형 문자판(페이스)</label>
+      <div class="seg" id="segFace"><button data-v="classic">클래식</button><button data-v="roman">로마숫자</button><button data-v="minimal">미니멀</button><button data-v="dots">점 모던</button></div></div>
+      <label class="lbl">색상 조합</label>
+      <div class="seg" id="segTheme"></div>
+      <label class="lbl">색 직접 고르기</label>
+      <div class="seg" id="segTarget"><button data-v="fg">글자색</button><button data-v="bg">배경색</button><button data-v="plate">판 색(문자판·카드)</button></div>
+      <div class="sw" id="swatches"></div>
+      <label class="lbl">색상</label><input type="range" id="rHue" min="0" max="359" step="1">
+      <label class="lbl">밝기</label><input type="range" id="rLight" min="0" max="100" step="1">
+      <div class="row"><input type="checkbox" id="cH24"><span>24시간 표시</span></div>
+      <div class="row"><input type="checkbox" id="cSec"><span>초 표시</span></div>
+      <div class="row"><input type="checkbox" id="cTalkFace"><span>대화하는 동안에는 얼굴 보이기</span></div>
+      <label class="lbl">바깥 기온 지역 (디지털 시계)</label>
+      <select id="sCity"></select>
+    </div>
+    <div class="btns"><button id="scrClose" class="primary">완료</button></div>
+  </div>
+</div>
+
+<div id="tvSheet" class="full" hidden>
+  <div>
+    <h3>📺 애플 TV·셋톱박스 리모컨</h3>
+    <div class="hint" id="tvStat"></div>
+    <div class="btns"><button id="tvReg" class="primary">블루투스 리모컨으로 등록</button></div>
+    <div class="tvpad" id="tvPad">
+      <button class="pw" data-tv="power">⏻ 전원</button><button data-tv="up">▲</button><button data-tv="search">⌕ 검색</button>
+      <button data-tv="left">◀</button><button class="ok" data-tv="ok">OK</button><button data-tv="right">▶</button>
+      <button data-tv="acBack">↩ 뒤로</button><button data-tv="down">▼</button><button data-tv="acHome">⌂ 홈</button>
+      <button data-tv="rew">⏪</button><button data-tv="play">⏯</button><button data-tv="ff">⏩</button>
+      <button data-tv="volDown">음량 −</button><button data-tv="mute">음소거</button><button data-tv="volUp">음량 +</button>
+      <button data-tv="menu">☰ 메뉴</button>
+    </div>
+    <div class="hint">처음 한 번만: ① 위 등록 버튼 → ② 애플 TV <b>설정 → 리모컨 및 기기 → Bluetooth</b> 의 "기타 기기"에서 이 폰 이름 선택 → ③ 페어링 승인.<br>SIM Control 로 이미 등록했던 폰이 연결만 되고 버튼이 안 먹으면, 애플 TV에서 그 기기를 제거한 뒤 여기서 다시 등록하세요.<br>말로도 조작할 수 있어요: "하루야, 티비 소리 줄여", "티비 재생해".</div>
+    <div class="btns"><button id="tvClose">닫기</button></div>
+  </div>
+</div>
+
 <div id="faceSheet" hidden>
   <div id="faceBody">
     <h3>얼굴 등록</h3>
@@ -279,8 +387,14 @@ body.mode-monitor #cam{position:relative;top:0;right:0;width:auto;height:44dvh;m
   <div id="sheetBody">
     <h3>설정</h3>
     <details class="sec" open><summary>🎙 대화·음성</summary>
+    <label>AI 호출 방식</label>
+    <select id="sCall"><option value="cont">연속대화 모드 (한 번 부르면 이름 없이 계속 대화)</option><option value="nick">호출애칭 모드 (애칭을 부른 말에만 반응)</option></select>
+    <div class="hint">호출애칭 모드: 말할 때마다 애칭을 먼저 불러야 반응합니다("하루야, 몇 시야?"). 이름만 부르면 "네?" 하고 다음 한 마디를 듣습니다. TV·가족 대화 같은 생활 소음은 AI에 보내지 않습니다. 실시간 전이중(말 끊기) 대신 한 번씩 주고받는 방식으로 동작합니다. 화면을 터치하면 애칭 없이 한 번 말할 수 있어요.</div>
     <label>홈봇 애칭 (호출어)</label>
     <input type="text" id="sNick" placeholder="예: 하루, 모모 (비우면 호출어 없이 터치·먼저 말걸기만)">
+    <div class="btns"><button id="bNick">🎤 애칭 불러서 등록 (인식되는 발음 추가)</button></div>
+    <div id="nickList"></div>
+    <div class="hint" id="nickMsg"></div>
     <div class="hint">설정하면 이 이름을 부른 뒤 하는 말만 듣습니다. 예: "하루야, 지금 몇 시야?" 이름만 부르면 "네?" 하고 다음 말을 기다리고, 대화가 이어지는 동안에는 이름 없이 이어서 말해도 됩니다. 인식이 잘 되는 2~3음절의 흔하지 않은 이름을 권장합니다. 안드로이드 Chrome은 상시 대기 중 인식 시작음이 날 수 있습니다.</div>
     <label>대화 방식</label>
     <select id="sConv"><option value="live">실시간 전이중 (Gemini Live · 말 끊기 가능 · 권장)</option><option value="classic">기존 방식 (번갈아 말하기)</option></select>
@@ -396,7 +510,7 @@ const store = (k, v) => { try{ const t=JSON.stringify(v); localStorage.setItem(k
 
 const S = Object.assign({
   tgToken:'', tgChat:'',
-  standbySec:60, convMode:'live', barge:false, mem:true, vision:'auto', listen:'normal', idleLimit:60, away:false, greet:true, sound:false, fall:true, cal:true, calLead:30, camFacing:'user', faceRec:true, faceAlert:true, provider:'sim', engine:'auto', nick:'', phone:'', gemKey:'', gemModel:'gemini-3.6-flash', groqKey:'', groqModel:'llama-3.3-70b-versatile'
+  standbySec:60, convMode:'live', barge:false, mem:true, vision:'auto', listen:'normal', idleLimit:60, away:false, greet:true, sound:false, fall:true, cal:true, calLead:30, camFacing:'user', faceRec:true, faceAlert:true, provider:'sim', engine:'auto', nick:'', nickAlt:[], callMode:'cont', screen:'face', clk:null, phone:'', gemKey:'', gemModel:'gemini-3.6-flash', groqKey:'', groqModel:'llama-3.3-70b-versatile'
 }, load('homebot.settings', {}));
 let notes = load('homebot.notes', []);
 if((S.v||0)<2){ S.barge=false; S.v=2; store('homebot.settings',S); }   // v2: 로봇 말이 끊기지 않도록 끼어들기 기본 끔(설정에서 다시 켤 수 있음)
@@ -699,18 +813,32 @@ function listenOnce(waitMs){
 
 /* ============ 호출어(애칭) 대기 ============ */
 const escRe=c=>c.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-// 애칭이 들어 있으면 그 뒤의 말(없으면 '')을, 없으면 null 반환
+// 호출애칭 모드: 애칭(2글자 이상)을 부른 말에만 반응
+const nickMode=()=>S.callMode==='nick'&&(S.nick||'').replace(/\s/g,'').length>=2;
+// 애칭이 들어 있으면 그 뒤의 말(없으면 '')을, 없으면 null 반환. 등록해 둔 다른 발음(nickAlt)도 같은 애칭으로 본다.
+// 호출애칭 모드에서는 말의 첫머리(또는 맨 끝)에서 부른 경우만 인정해, 대화 중에 섞인 단어에는 반응하지 않는다.
 function wakeRest(t){
-  const nick=(S.nick||'').trim(); if(!nick) return null;
-  const re=new RegExp(nick.split('').filter(c=>!/\s/.test(c)).map(escRe).join('[\\s,.]*'),'i');
-  const m=re.exec(t); if(!m) return null;
-  return t.slice(m.index+m[0].length).replace(/^[\s,.!?]*(?:(?:아|야)(?=[\s,.!?]|$))?[\s,.!?]*/,'').trim();
+  if(!(S.nick||'').trim()) return null;
+  const names=[S.nick,...(S.nickAlt||[])].map(n=>String(n||'').replace(/\s/g,'')).filter(Boolean).sort((a,b)=>b.length-a.length);
+  const strict=nickMode();
+  for(const n of names){
+    const re=new RegExp(n.split('').map(escRe).join('[\\s,.]*'),'ig'); let m;
+    while((m=re.exec(t))){
+      const before=t.slice(0,m.index), tail=t.slice(m.index+m[0].length);
+      if(strict&&!/^(?:아|야|이야|이)?(?=$|[\s,.!?])/.test(tail)) continue;      // "하루종일"처럼 다른 단어의 일부면 무시
+      const after=tail.replace(/^[\s,.!?]*(?:(?:아|야|이야)(?=[\s,.!?]|$))?[\s,.!?]*/,'').trim();
+      if(!strict) return after;
+      if(/^(?:야|저기|얘|헤이|있잖아|우리)?$/.test(before.replace(/[\s,.!?]/g,''))) return after;
+      if(!after&&(before===''||/[\s,.!?]$/.test(before))) return before.replace(/[\s,.!?]+$/,'');
+    }
+  }
+  return null;
 }
 let wakeRec=null, wakeOn=false, wakeGen=0;
 function abortWake(){ try{ wakeRec&&wakeRec.abort(); }catch{} wakeRec=null; }
 function startWake(){
   if(!SR||!running||wakeOn||!(S.nick||'').trim()) return;
-  wakeOn=true; const gen=++wakeGen; chip('#chipWake','호출어: '+S.nick,'on');
+  wakeOn=true; const gen=++wakeGen; chip('#chipWake',(nickMode()?'애칭모드: ':'호출어: ')+S.nick,'on');
   const loop=()=>{
     if(!wakeOn||gen!==wakeGen||!running) return;
     if(busy||speaking||registering||wakeRec){ setTimeout(loop,500); return; }
@@ -721,7 +849,7 @@ function startWake(){
         const t=e.results[i][0].transcript.trim(), rest=wakeRest(t);
         if(rest===null) continue;            // 애칭 없이 한 말은 무시
         log('호출어 감지: '+t,'info'); abortWake(); shotNow(); lastListenEnd=performance.now();
-        converse(rest?null:'네?',{heard:rest||null,pre:standby?'wake':null,preMs:450}); return;
+        converse(rest?null:'네?',{heard:rest||null,listen:!rest,pre:standby?'wake':null,preMs:450}); return;
       }
     };
     r.onerror=ev=>{ if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){ wakeOn=false; chip('#chipWake','호출어 권한 없음','warn'); log('호출어 대기 불가: 마이크 권한을 확인하세요','warn'); } };
@@ -1310,6 +1438,7 @@ async function think(text,sp=null,imgs=[]){
     if(n){ notes.push(n); store('homebot.notes',notes); ltmSaveSoon(); return '알겠어요. 기억해 둘게요.'; }
   }
   { const fi=faceUpdateIntent(text); if(fi) return fi; }
+  { const ti=tvIntent(text); if(ti) return ti; }
   { const pi=phoneIntent(text); if(pi) return pi; }
   if(S.cal!==false){ const si=scheduleIntent(text); if(si) return si; }
   const li=localIntent(text); if(li) return li;
@@ -1468,6 +1597,7 @@ function liveRun(dw,first,opts,turns){
           if(f.name==='call_for_help'){ if(!alertActive) raiseAlert('음성 도움 요청: '+(a.reason||uBuf||'')); }
           else if(f.name==='remember'){ const n=String(a.note||'').trim(); if(n){ notes.push(n); store('homebot.notes',notes); ltmSaveSoon(); } }
           else if(f.name==='end_conversation'){ endReq=true; }
+          else if(f.name==='tv_control'){ res=tvSend(String(a.key||''),Number(a.times)||1)?{result:'ok'}:{result:'not_connected',instruction:'애플 TV 리모컨이 연결돼 있지 않다고 말하고, 리모컨 메뉴에서 등록·연결을 안내하세요.'}; }
           else if(f.name==='call_contact'){ const r=contactFind(String(a.name||'')); log('📞 연락처 조회: '+(a.name||'')+' → '+r.status,'info');
             if(r.status==='ok'){ pendingCall={name:r.name,number:r.number}; res={result:'ok',name:r.name,instruction:'곧 전화가 걸립니다. "'+r.name+'님께 전화 걸게요" 한 문장만 말하고 end_conversation 을 호출하세요.'}; }
             else if(r.status==='multiple') res={result:'multiple',names:r.names,instruction:'누구에게 거는지 이름을 정확히 되물으세요.'};
@@ -1591,8 +1721,8 @@ async function liveDialog(first,opts={}){
   if(!ok&&running){ log('기존 방식으로 대화합니다','warn'); return dialog(first,opts); }
 }
 function converse(first,opts={}){
-  if(running&&!opts.noNewcomer&&!onbActive&&!registering&&!busy&&!pendingFace&&performance.now()>newcomerSkipUntil&&unmatchedNow()){ const prev=spk(); setTimeout(()=>newcomerFlow(prev),0); return Promise.resolve(); }       // 모르는 얼굴이면 먼저 신분 확인
-  if(S.convMode==='live'&&running&&performance.now()>liveSkipUntil&&navigator.mediaDevices&&window.WebSocket&&(S.provider==='sim'||(S.provider==='gemini'&&S.gemKey))) return liveDialog(first,opts);
+  if(running&&!nickMode()&&!opts.noNewcomer&&!onbActive&&!registering&&!busy&&!pendingFace&&performance.now()>newcomerSkipUntil&&unmatchedNow()){ const prev=spk(); setTimeout(()=>newcomerFlow(prev),0); return Promise.resolve(); }       // 모르는 얼굴이면 먼저 신분 확인
+  if(S.convMode==='live'&&!nickMode()&&running&&performance.now()>liveSkipUntil&&navigator.mediaDevices&&window.WebSocket&&(S.provider==='sim'||(S.provider==='gemini'&&S.gemKey))) return liveDialog(first,opts);
   return dialog(first,opts);
 }
 async function liveTest(){
@@ -1618,9 +1748,10 @@ async function dialog(first, opts={}){
     if(opts.pre){ setFace(opts.pre); await sleep(opts.preMs||900); }
     let pre=opts.heard||null; if(pre) say(pre,'user');
     if(first){ await speak(first); if(fu) addTurn(dw,'b',first); }
+    const once=nickMode(), mayAsk=!once||opts.listen||opts.manual;   // 애칭 모드: 부른 말 한 번만 처리하고 다시 호출 대기
     for(let i=0;i<20;i++){
       if(myGen!==GEN||!running) break;
-      const heard=pre||await listenOnce(); pre=null;
+      const heard=pre||(mayAsk?await listenOnce():null); pre=null;
       if(!heard||myGen!==GEN||!running) break;
       lastActivity=performance.now();
       if(pendingSwitch) break;
@@ -1631,7 +1762,7 @@ async function dialog(first, opts={}){
       if(sp.touched){ await sp.finish(); reply=sp.text; log('홈봇: '+reply,'chat'); }
       else await speak(reply);
       addTurn(dw,'b',reply);
-      if(pendingCall||pendingSwitch) break;
+      if(once||pendingCall||pendingSwitch) break;
     }
   }catch(e){ log('대화 오류: '+e.message,'bad'); }
   finally{
@@ -2237,7 +2368,7 @@ $('#btnMode').onclick=()=>{
   document.body.classList.toggle('mode-robot',!m); document.body.classList.toggle('mode-monitor',m);
   $('#btnMode').textContent=m?'🤖 로봇':'👁 모니터';
 };
-$('#robot').onclick=()=>{ if(running&&!busy) converse(callName()?'네, '+callName()+'말씀하세요.':'네, 말씀하세요.'); };
+$('#robot').onclick=()=>{ if(running&&!busy) converse(callName()?'네, '+callName()+'말씀하세요.':'네, 말씀하세요.',{manual:true}); };
 
 /* ---- 권한 ---- */
 function setP(id,txt,cls){ const e=$(id); e.textContent=txt; e.className='pst '+(cls||''); }
@@ -2280,7 +2411,7 @@ $('#rAll').onclick=async()=>{ if(window.SimPerm){ askNative(); return; } await r
 const sheet=$('#sheet');
 function openSheet(){
   refreshPerms();
-  $('#sNick').value=S.nick||''; $('#sProv').value=S.provider; $('#sPhone').value=S.phone||''; { const ph=simPhone(); $('#phoneInfo').textContent=ph.length>=9?'사용 번호: '+ph.slice(0,3)+'-****-'+ph.slice(-4)+(S.phone?' (직접 입력)':' (런처에 등록된 번호)'):'⚠ 등록된 번호가 없습니다. SIM Tools 에 등록된 전화번호를 위 칸에 입력하고 저장하세요(이 번호로 AI 사용 권한을 확인합니다).'; } $('#sGemKey').value=S.gemKey; $('#sGemModel').value=S.gemModel; $('#sEngine').value=S.engine; $('#sVision').value=S.vision; $('#sListen').value=S.listen; $('#sConv').value=S.convMode; $('#sBarge').checked=S.barge; $('#sGroqKey').value=S.groqKey; $('#sGroqModel').value=S.groqModel; $('#sTgToken').value=S.tgToken; $('#sTgChat').value=S.tgChat;
+  $('#sNick').value=S.nick||''; $('#sCall').value=S.callMode; nickDraft=[...(S.nickAlt||[])]; paintNicks(); $('#nickMsg').textContent=''; $('#sProv').value=S.provider; $('#sPhone').value=S.phone||''; { const ph=simPhone(); $('#phoneInfo').textContent=ph.length>=9?'사용 번호: '+ph.slice(0,3)+'-****-'+ph.slice(-4)+(S.phone?' (직접 입력)':' (런처에 등록된 번호)'):'⚠ 등록된 번호가 없습니다. SIM Tools 에 등록된 전화번호를 위 칸에 입력하고 저장하세요(이 번호로 AI 사용 권한을 확인합니다).'; } $('#sGemKey').value=S.gemKey; $('#sGemModel').value=S.gemModel; $('#sEngine').value=S.engine; $('#sVision').value=S.vision; $('#sListen').value=S.listen; $('#sConv').value=S.convMode; $('#sBarge').checked=S.barge; $('#sGroqKey').value=S.groqKey; $('#sGroqModel').value=S.groqModel; $('#sTgToken').value=S.tgToken; $('#sTgChat').value=S.tgChat;
   $('#sIdle').value=String(S.idleLimit); $('#sCam').value=S.camFacing; $('#sStandby').value=String(S.standbySec);
   $('#sGreet').checked=S.greet; $('#sFaceRec').checked=S.faceRec; $('#sFaceAlert').checked=S.faceAlert; $('#sFall').checked=S.fall; $('#sCal').checked=S.cal!==false; $('#sCalLead').value=String(S.calLead||30); $('#sSound').checked=S.sound; $('#sAway').checked=S.away; $('#sMem').checked=S.mem;
   sheet.hidden=false;
@@ -2288,14 +2419,15 @@ function openSheet(){
 $('#btnSet').onclick=openSheet;
 $('#sCancel').onclick=()=>sheet.hidden=true;
 $('#sSave').onclick=()=>{
+  if($('#sCall').value==='nick'&&$('#sNick').value.replace(/\s/g,'').length<2){ $('#nickMsg').textContent='⚠ 호출애칭 모드는 2글자 이상의 애칭을 먼저 입력해 주세요.'; const d=$('#sNick').closest('details'); if(d) d.open=true; $('#sNick').focus(); $('#nickMsg').scrollIntoView({block:'center'}); return; }
   const oldS={...S};
   Object.assign(S,{
-    nick:$('#sNick').value.trim(), provider:$('#sProv').value, phone:$('#sPhone').value.replace(/\D/g,''), gemKey:$('#sGemKey').value.trim(), gemModel:$('#sGemModel').value.trim()||'gemini-3.6-flash', engine:$('#sEngine').value, vision:$('#sVision').value, listen:$('#sListen').value, convMode:$('#sConv').value, barge:$('#sBarge').checked, groqKey:$('#sGroqKey').value.trim(), groqModel:$('#sGroqModel').value.trim()||'llama-3.3-70b-versatile',
+    nick:$('#sNick').value.trim(), callMode:$('#sCall').value, nickAlt:$('#sNick').value.trim()?[...nickDraft]:[], provider:$('#sProv').value, phone:$('#sPhone').value.replace(/\D/g,''), gemKey:$('#sGemKey').value.trim(), gemModel:$('#sGemModel').value.trim()||'gemini-3.6-flash', engine:$('#sEngine').value, vision:$('#sVision').value, listen:$('#sListen').value, convMode:$('#sConv').value, barge:$('#sBarge').checked, groqKey:$('#sGroqKey').value.trim(), groqModel:$('#sGroqModel').value.trim()||'llama-3.3-70b-versatile',
     tgToken:$('#sTgToken').value.trim(), tgChat:$('#sTgChat').value.trim(),
     idleLimit:Number($('#sIdle').value), camFacing:$('#sCam').value, standbySec:Number($('#sStandby').value),
     greet:$('#sGreet').checked, faceRec:$('#sFaceRec').checked, faceAlert:$('#sFaceAlert').checked, fall:$('#sFall').checked, cal:$('#sCal').checked, calLead:Number($('#sCalLead').value)||30, sound:$('#sSound').checked, away:$('#sAway').checked, mem:$('#sMem').checked
   });
-  { const LB={nick:'애칭',provider:'대화 AI',engine:'서버 AI 순서',convMode:'대화 방식',barge:'끼어들기',listen:'듣는 시간',vision:'영상 이해',standbySec:'대기 모드(초)',idleLimit:'무동작 알림 기준(초)',camFacing:'카메라',greet:'먼저 말걸기',fall:'쓰러짐 감시',cal:'일정 알려주기',calLead:'일정 미리 알림(분)',faceRec:'얼굴인식',faceAlert:'미등록 얼굴 알림',sound:'이상음 감시',away:'외출 모드',mem:'대화 기억'};
+  { const LB={nick:'애칭',callMode:'AI 호출 방식',provider:'대화 AI',engine:'서버 AI 순서',convMode:'대화 방식',barge:'끼어들기',listen:'듣는 시간',vision:'영상 이해',standbySec:'대기 모드(초)',idleLimit:'무동작 알림 기준(초)',camFacing:'카메라',greet:'먼저 말걸기',fall:'쓰러짐 감시',cal:'일정 알려주기',calLead:'일정 미리 알림(분)',faceRec:'얼굴인식',faceAlert:'미등록 얼굴 알림',sound:'이상음 감시',away:'외출 모드',mem:'대화 기억'};
     const fv=v=>v===true?'켬':v===false?'끔':String(v);
     for(const k of Object.keys(LB)) if(oldS[k]!==S[k]) stmAdd('설정',`${LB[k]}: ${fv(oldS[k])} → ${fv(S[k])}`); }
   store('homebot.settings',S); store('homebot.notes',notes);
@@ -2311,7 +2443,7 @@ $('#tLLM').onclick=async()=>{
     out.textContent='✅ 연결 성공 ('+(S.provider==='sim'?(lastModel||'SIM Tools AI'):S.provider==='gemini'?S.gemModel:S.groqModel)+'): '+t;
   }catch(e){ out.textContent='❌ 실패: '+e.message; }
 };
-$('#tTalk').onclick=()=>{ sheet.hidden=true; converse('테스트입니다. 하고 싶은 말을 해 보세요.'); };
+$('#tTalk').onclick=()=>{ sheet.hidden=true; converse('테스트입니다. 하고 싶은 말을 해 보세요.',{manual:true}); };
 $('#tFall').onclick=()=>{ sheet.hidden=true; if(!running){ log('먼저 ▶ 시작을 누르세요','warn'); return; } onFall(); };
 $('#tAlert').onclick=async()=>{ sheet.hidden=true; if(!running){ log('먼저 ▶ 시작을 누르세요','warn'); return; } await raiseAlert('테스트 알림'); };
 
@@ -2474,7 +2606,7 @@ function phoneIntent(text){      // 기본 대화 방식용: "엄마한테 전�
 }
 window.__simPhonePerm=()=>log('연락처/전화 권한 상태가 바뀌었어요','info');
 /* ---- 휴대폰 일정표: 물어보면 대답 · 시작 전 미리 알림 (읽기 전용) ---- */
-const DOW='일월화수목금토';
+const CK_DOW='일월화수목금토';
 const dayStart=ms=>{ const d=new Date(ms); d.setHours(0,0,0,0); return d.getTime(); };
 const kTime=ms=>{ const d=new Date(ms); let h=d.getHours(), m=d.getMinutes(); const ap=h<12?'오전':'오후'; h=h%12||12; return ap+' '+h+'시'+(m?' '+m+'분':''); };
 const kDate=ms=>{ const d=new Date(ms); return (d.getMonth()+1)+'월 '+d.getDate()+'일 '+DOW[d.getDay()]+'요일'; };
@@ -2636,6 +2768,200 @@ $('#mUpdate').onclick=doUpgrade; $('#mExit').onclick=doExit;
 $('#fClose').onclick=closeFaceSheet;
 $('#fGo').onclick=runRegister;
 $('#fCamOn').onclick=async()=>{ await start(); openFaceSheet(); };
+
+/* ============ 화면 선택: 얼굴 / 탁상시계 ============ */
+const CLK=Object.assign({style:'digital',face:'classic',fg:'#ffffff',bg:'#000000',plate:'#17212b',h24:true,sec:false,city:'서울',talkFace:false},S.clk||{});
+S.clk=CLK;
+const CITY={'서울':[37.57,126.98],'인천':[37.46,126.71],'수원':[37.26,127.03],'춘천':[37.88,127.73],'대전':[36.35,127.38],'대구':[35.87,128.60],'광주':[35.16,126.85],'부산':[35.18,129.08],'울산':[35.54,129.31],'제주':[33.50,126.53]};
+const THEMES=[['블랙','#ffffff','#000000','#17212b'],['크림','#1c1b18','#e9e4d8','#fbf9f3'],['앰버','#ffb13b','#140d04','#261b0b'],['민트','#063b35','#bfeadf','#effbf7'],['네이비','#dbe9ff','#0b1630','#172a52'],['핑크','#5a1f3a','#f6d3de','#fff0f4']];
+const SWATCH=['#ffffff','#e9e4d8','#9aa7b2','#4a5560','#17212b','#000000','#ff5b5b','#ff8a3d','#ffb13b','#ffe45c','#7be06b','#2fbfa0','#5ee1ff','#3f7cff','#9b6bff','#ff77b0'];
+let outTemp=null, outAt=0, outCity='';
+async function fetchTemp(){
+  const c=CITY[CLK.city]; if(!c){ outTemp=null; return; }
+  if(outCity===CLK.city&&Date.now()-outAt<20*60e3) return;
+  outCity=CLK.city; outAt=Date.now(); outTemp=null;
+  try{ const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c[0]}&longitude=${c[1]}&current=temperature_2m`); const j=await r.json(); const t=j&&j.current&&j.current.temperature_2m; outTemp=typeof t==='number'?Math.round(t):null; }
+  catch{ outAt=Date.now()-18*60e3; }      // 실패하면 2분 뒤 다시
+}
+/* 7세그먼트 숫자 (폭 56 × 높이 100) */
+const SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcfgd'};
+const SEGP={a:'6,0 50,0 39,11 17,11',b:'56,5 56,46 50,49 45,44 45,16',c:'56,54 56,95 45,84 45,56 50,51',d:'17,89 39,89 50,100 6,100',e:'0,54 6,51 11,56 11,84 0,95',f:'0,5 11,16 11,44 6,49 0,46',g:'8,50 15,44.5 41,44.5 48,50 41,55.5 15,55.5'};
+const digit=(d,x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k})">`+Object.keys(SEGP).map(n=>`<polygon points="${SEGP[n]}" fill-opacity="${(SEG[d]||'').includes(n)?1:.07}"/>`).join('')+'</g>';
+function timeParts(d){ const H=d.getHours(); return {h:CLK.h24?p2(H):String(H%12||12).padStart(2,' '),m:p2(d.getMinutes()),s:p2(d.getSeconds()),ap:CLK.h24?'':(H<12?'AM':'PM'),md:`${d.getMonth()+1}월 ${d.getDate()}일`,dow:CK_DOW[d.getDay()]+'요일'}; }
+function sevenTime(t,x,y){      // HH:MM (폭 290 × 높이 100)
+  return digit(t.h[0],x,y,1)+digit(t.h[1],x+64,y,1)+`<circle cx="${x+142}" cy="${y+30}" r="7"/><circle cx="${x+142}" cy="${y+70}" r="7"/>`+digit(t.m[0],x+166,y,1)+digit(t.m[1],x+230,y,1);
+}
+function svgDigital(t,wide){
+  const temp=outTemp==null?'':`바깥 ${outTemp}℃`, small=[t.ap,CLK.sec?':'+t.s:''].join(' ').trim();
+  const txt=(x,y,size,str,anchor='middle',w=700)=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="${w}" text-anchor="${anchor}">${str}</text>`;
+  if(wide) return `<svg class="ck-svg" viewBox="0 0 470 140"><g fill="${CLK.fg}">${sevenTime(t,10,20)}${txt(392,48,24,temp||t.dow)}<rect x="326" y="66" width="132" height="2"/>${txt(392,100,24,t.md)}${txt(392,124,16,temp?t.dow:'','middle',500)}${txt(300,136,15,small,'end')}</g></svg>`;
+  return `<svg class="ck-svg" viewBox="0 0 310 230"><g fill="${CLK.fg}">${sevenTime(t,10,30)}${txt(300,154,18,small,'end')}<rect x="10" y="166" width="290" height="2"/>${txt(10,200,26,t.md+' '+t.dow[0],'start')}${txt(300,200,26,temp,'end')}</g></svg>`;
+}
+function svgBig(t,wide){
+  const extra=[t.ap,CLK.sec?t.s+'초':''].join(' ').trim();
+  const T=(x,y,size,str,w)=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="${w}" text-anchor="middle">${str}</text>`;
+  if(wide) return `<svg class="ck-svg" viewBox="0 0 400 180"><g fill="${CLK.fg}">${T(200,128,128,t.h.trim()+':'+t.m,800)}${T(200,164,19,`${t.md} ${t.dow} ${extra}`,500)}</g></svg>`;
+  return `<svg class="ck-svg" viewBox="0 0 220 330"><g fill="${CLK.fg}">${T(110,132,150,t.h.trim(),800)}${T(110,270,150,t.m,200)}${T(110,312,18,`${t.md} ${t.dow} ${extra}`,500)}</g></svg>`;
+}
+const ROMAN=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
+function svgAnalog(t,d){
+  const f=CLK.face, pos=(i,n,r)=>{ const a=i/n*Math.PI*2; return [100+Math.sin(a)*r,100-Math.cos(a)*r]; };
+  let marks='';
+  const tick=(i,n,r1,r2,w)=>{ const a=pos(i,n,r1), b=pos(i,n,r2); return `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${CLK.fg}" stroke-width="${w}" stroke-linecap="round"/>`; };
+  if(f==='classic'||f==='roman'){
+    for(let i=0;i<60;i++) marks+=tick(i,60,i%5?88:86,91,i%5?.6:1.8);
+    for(let i=0;i<12;i++){ const p=pos(i,12,f==='roman'?74:73); marks+=`<text x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" fill="${CLK.fg}" font-size="${f==='roman'?12:17}" font-weight="700" text-anchor="middle" dominant-baseline="central"${f==='roman'?' font-family="serif"':''}>${f==='roman'?ROMAN[i]:(i||12)}</text>`; }
+  }else if(f==='minimal'){ for(let i=0;i<12;i++) marks+=tick(i,12,i%3?86:74,90,i%3?1.5:4); }
+  else { for(let i=0;i<12;i++){ const p=pos(i,12,82); marks+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i%3?2.8:6}" fill="${CLK.fg}"/>`; } }
+  const m=d.getMinutes()+d.getSeconds()/60, h=d.getHours()%12+m/60;
+  const hand=(deg,len,w,c)=>`<line x1="100" y1="112" x2="100" y2="${100-len}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" transform="rotate(${deg.toFixed(1)} 100 100)"/>`;
+  const rim=f==='minimal'?'':`<circle cx="100" cy="100" r="96" fill="none" stroke="${CLK.fg}" stroke-opacity=".8" stroke-width="${f==='dots'?1:3}"/>`;
+  return `<svg class="ck-svg" viewBox="0 0 200 224"><circle cx="100" cy="100" r="97" fill="${CLK.plate}"/>${rim}${marks}${hand(h*30,48,f==='minimal'?5:7,CLK.fg)}${hand(m*6,70,f==='minimal'?3:4.5,CLK.fg)}${CLK.sec?hand(d.getSeconds()*6,76,1.4,'#ff5b5b'):''}<circle cx="100" cy="100" r="5" fill="${CLK.sec?'#ff5b5b':CLK.fg}"/><text x="100" y="217" fill="${CLK.fg}" font-size="12" font-weight="600" text-anchor="middle">${t.md} ${t.dow}${t.ap?' · '+t.ap:''}</text></svg>`;
+}
+/* 플립 시계: 값이 바뀐 카드만 넘긴다 */
+const flHalf=(cls,v)=>`<div class="fl-half ${cls}"><b>${v}</b></div>`;
+function setCard(el,v){
+  const old=el.dataset.v; if(old===v) return; el.dataset.v=v;
+  if(old===undefined){ el.innerHTML=flHalf('t',v)+flHalf('b',v); return; }
+  el.classList.remove('go');
+  el.innerHTML=flHalf('t',v)+flHalf('b',old)+flHalf('t fl-flap',old)+flHalf('b fl-flap',v);
+  void el.offsetWidth; el.classList.add('go');
+  setTimeout(()=>{ if(el.dataset.v===v){ el.classList.remove('go'); el.innerHTML=flHalf('t',v)+flHalf('b',v); } },650);
+}
+function drawFlip(box,t){
+  const want='flip'+(CLK.sec?'s':'');
+  if(box.dataset.kind!==want){
+    box.dataset.kind=want;
+    box.innerHTML=`<div class="ck-flip"${CLK.sec?' style="--w:min(27cqw,48cqh)"':''}><div class="fl-row"><div class="fl-card"></div><div class="fl-card"></div>${CLK.sec?'<div class="fl-card"></div>':''}</div><div class="fl-base"></div><div class="fl-date"></div></div>`;
+  }
+  const c=box.querySelectorAll('.fl-card'); setCard(c[0],t.h.trim()); setCard(c[1],t.m); if(c[2]) setCard(c[2],t.s);
+  let ap=c[0].parentNode.querySelector('.fl-ap'); if(!ap){ ap=document.createElement('span'); ap.className='fl-ap'; c[0].parentNode.appendChild(ap); } ap.textContent=t.ap;
+  box.querySelector('.fl-date').textContent=`${t.md} ${t.dow}`;
+}
+function drawClock(box){
+  const r=box.getBoundingClientRect(); if(r.width<10||r.height<10) return;
+  const d=new Date(), t=timeParts(d), wide=r.width/r.height>1.55;
+  if(CLK.style==='flip'){ drawFlip(box,t); return; }
+  const html=CLK.style==='analog'?svgAnalog(t,CLK.sec?d:new Date(d-d.getSeconds()*1000)):CLK.style==='big'?svgBig(t,wide):svgDigital(t,wide);
+  if(box.dataset.kind!=='svg'||box._h!==html){ box.dataset.kind='svg'; box._h=html; box.innerHTML=html; }
+}
+function renderClocks(){
+  if(S.screen==='clock'){ if(CLK.style==='digital') fetchTemp(); drawClock($('#clock')); }
+  if(!$('#scrSheet').hidden&&S.screen==='clock'){ if(CLK.style==='digital') fetchTemp(); drawClock($('#scrPrev')); }
+}
+setInterval(renderClocks,250);
+/* 시계 화면에서는 잠시 뒤 위·아래 막대를 숨긴다(터치하면 다시 보임) */
+let barT=0;
+function showBars(){ document.body.classList.remove('hidebars'); clearTimeout(barT); if(S.screen==='clock') barT=setTimeout(()=>{ if($('#moreMenu').hidden) document.body.classList.add('hidebars'); else showBars(); },8000); }
+document.addEventListener('click',e=>{
+  if(S.screen!=='clock') return;
+  if(document.body.classList.contains('hidebars')&&e.target.closest('#stage')){ e.stopPropagation(); e.preventDefault(); showBars(); return; }   // 첫 터치는 메뉴만 보이기
+  showBars();
+},true);
+new MutationObserver(()=>{ document.body.dataset.fs=face.dataset.state; }).observe(face,{attributes:true,attributeFilter:['data-state']});
+function applyScreen(){
+  const b=document.body, st=document.documentElement.style;
+  b.classList.toggle('scr-clock',S.screen==='clock'); b.classList.toggle('talkface',!!CLK.talkFace); b.dataset.fs=face.dataset.state;
+  st.setProperty('--cfg',CLK.fg); st.setProperty('--cbg',CLK.bg); st.setProperty('--cpl',CLK.plate);
+  $('#btnScreen').textContent=S.screen==='clock'?'🙂 얼굴':'🕒 시계';
+  for(const el of [$('#clock'),$('#scrPrev')]){ el.dataset.kind=''; el.innerHTML=''; el._h=''; }
+  if(S.screen!=='clock') $('#scrPrev').innerHTML='<div class="face-note">🙂</div>';
+  showBars(); renderClocks();
+}
+const saveScreen=()=>{ store('homebot.settings',S); applyScreen(); paintScr(); };
+let colorKey='fg';
+function hexToHsl(h){ const [r,g,b]=[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255); const mx=Math.max(r,g,b), mn=Math.min(r,g,b), l=(mx+mn)/2, d=mx-mn; let hh=0; if(d){ hh=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4; hh=(hh*60+360)%360; } return [Math.round(hh),Math.round((d?d/(1-Math.abs(2*l-1)):0)*100),Math.round(l*100)]; }
+function hslToHex(h,s,l){ s/=100; l/=100; const a=s*Math.min(l,1-l), f=n=>{ const k=(n+h/30)%12; return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0'); }; return '#'+f(0)+f(8)+f(4); }
+function paintScr(){
+  const on=(id,v)=>$(id).querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  on('#segScr',S.screen); on('#segStyle',CLK.style); on('#segFace',CLK.face); on('#segTarget',colorKey);
+  $('#clkOpts').hidden=S.screen!=='clock'; $('#faceWrap').hidden=CLK.style!=='analog';
+  $('#swatches').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.c===CLK[colorKey]));
+  const [h,,l]=hexToHsl(CLK[colorKey]); if(document.activeElement!==$('#rHue')) $('#rHue').value=h; if(document.activeElement!==$('#rLight')) $('#rLight').value=l;
+  $('#cH24').checked=CLK.h24; $('#cSec').checked=CLK.sec; $('#cTalkFace').checked=CLK.talkFace; $('#sCity').value=CLK.city;
+}
+$('#segTheme').innerHTML=THEMES.map((t,i)=>`<button data-i="${i}" style="background:${t[2]};color:${t[1]}">${t[0]}</button>`).join('');
+$('#swatches').innerHTML=SWATCH.map(c=>`<button data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('');
+$('#sCity').innerHTML=Object.keys(CITY).map(c=>`<option>${c}</option>`).join('')+'<option value="">표시 안 함</option>';
+const pick=(id,fn)=>$(id).addEventListener('click',e=>{ const b=e.target.closest('button'); if(b){ fn(b); saveScreen(); } });
+pick('#segScr',b=>{ S.screen=b.dataset.v; });
+pick('#segStyle',b=>{ CLK.style=b.dataset.v; });
+pick('#segFace',b=>{ CLK.face=b.dataset.v; });
+pick('#segTheme',b=>{ const t=THEMES[+b.dataset.i]; CLK.fg=t[1]; CLK.bg=t[2]; CLK.plate=t[3]; });
+pick('#segTarget',b=>{ colorKey=b.dataset.v; });
+pick('#swatches',b=>{ CLK[colorKey]=b.dataset.c; });
+const slide=()=>{ const s0=hexToHsl(CLK[colorKey])[1]; CLK[colorKey]=hslToHex(+$('#rHue').value,s0<20?80:s0,+$('#rLight').value); saveScreen(); };
+$('#rHue').oninput=()=>{ const l=+$('#rLight').value; if(l<15||l>90) $('#rLight').value=60; slide(); };      // 흰색·검정에서 색상을 움직이면 색이 보이도록
+$('#rLight').oninput=()=>{ const [h,s]=hexToHsl(CLK[colorKey]); CLK[colorKey]=hslToHex(h,s,+$('#rLight').value); saveScreen(); };
+$('#cH24').onchange=e=>{ CLK.h24=e.target.checked; saveScreen(); };
+$('#cSec').onchange=e=>{ CLK.sec=e.target.checked; saveScreen(); };
+$('#cTalkFace').onchange=e=>{ CLK.talkFace=e.target.checked; saveScreen(); };
+$('#sCity').onchange=e=>{ CLK.city=e.target.value; outAt=0; outTemp=null; saveScreen(); };
+$('#mScreen').onclick=()=>{ $('#scrSheet').hidden=false; applyScreen(); paintScr(); };
+$('#scrClose').onclick=()=>{ $('#scrSheet').hidden=true; };
+$('#btnScreen').onclick=()=>{ if(document.body.classList.contains('mode-monitor')) $('#btnMode').click(); S.screen=S.screen==='clock'?'face':'clock'; saveScreen(); };
+window.addEventListener('resize',renderClocks);
+
+/* ============ 애플 TV·셋톱박스 리모컨 (앱의 블루투스 HID) ============ */
+const tvState=()=>{ try{ return window.SimTv?JSON.parse(SimTv.state()):null; }catch{ return null; } };
+function tvSend(k,times=1){
+  const st=tvState(); if(!st||!st.conn) return false;
+  if(!['power','up','down','left','right','ok','acBack','acHome','menu','search','rew','play','ff','volUp','volDown','mute'].includes(k)) return false;
+  for(let i=0;i<Math.max(1,Math.min(5,times));i++) SimTv.key(k);
+  return true;
+}
+// 말로 조작: "티비/애플TV/셋톱"을 함께 말한 경우에만 (생활 대화에 반응하지 않게)
+function tvIntent(t){
+  if(!window.SimTv||!/(티비|티브이|TV|텔레비전|셋톱)/i.test(t)) return null;
+  const C=[[/(소리|볼륨|음량).*(올려|크게|키워|높여)/,'volUp',2,'TV 소리를 키웠어요.'],[/(소리|볼륨|음량).*(내려|줄여|작게|낮춰)/,'volDown',2,'TV 소리를 줄였어요.'],[/음소거|조용히/,'mute',1,'TV 음소거를 눌렀어요.'],
+    [/(켜 ?줘|켜$|꺼 ?줘|꺼$|전원)/,'power',1,'TV 전원을 눌렀어요.'],[/(재생|일시 ?정지|멈춰|정지)/,'play',1,'재생 버튼을 눌렀어요.'],[/홈 ?(화면)?(으로| 눌)/,'acHome',1,'TV 홈 화면으로 갔어요.'],[/(뒤로|이전 화면)/,'acBack',1,'뒤로 갔어요.']];
+  for(const [re,k,n,msg] of C) if(re.test(t)) return tvSend(k,n)?msg:'TV 리모컨이 아직 연결되지 않았어요. 리모컨 버튼을 눌러 등록해 주세요.';
+  return null;
+}
+if(window.SimTv) LIVE_TOOLS[0].functionDeclarations.push({name:'tv_control',description:'사용자가 TV·애플TV·셋톱박스 조작을 분명히 요청했을 때만 리모컨 버튼을 누른다.',parameters:{type:'OBJECT',properties:{key:{type:'STRING',description:'power, up, down, left, right, ok, acBack(뒤로), acHome(홈), menu, search, rew, play(재생/일시정지), ff, volUp, volDown, mute'},times:{type:'INTEGER',description:'누를 횟수(1~5)'}},required:['key']}});
+function paintTv(){
+  if($('#tvSheet').hidden) return;
+  const st=tvState(), stat=$('#tvStat'), reg=$('#tvReg');
+  if(!st){ stat.textContent='리모컨은 최신 홈봇 APK에서만 동작합니다(브라우저·이전 버전 앱은 블루투스 리모컨이 될 수 없어요). ⋮ → 업그레이드로 새 버전을 설치해 주세요.'; reg.hidden=true; $('#tvPad').classList.add('off'); return; }
+  reg.hidden=false; reg.textContent=st.want?'리모컨 등록·연결 끄기':'블루투스 리모컨으로 등록';
+  stat.textContent=st.err?'⚠ '+st.err:st.conn?'✅ 연결됨: '+(st.host||'TV'):st.adv?'📡 검색 대기 중 — 애플 TV에서 이 폰("'+(st.name||'')+'")을 선택하세요':st.want?'준비 중… '+(st.step||''):'꺼져 있음';
+  $('#tvPad').classList.toggle('off',!st.conn);
+}
+setInterval(paintTv,1000);
+window.__tvUpdate=paintTv;
+const openTv=()=>{ $('#tvSheet').hidden=false; paintTv(); };
+$('#btnTv').onclick=openTv; $('#mTv').onclick=openTv;
+$('#tvClose').onclick=()=>{ $('#tvSheet').hidden=true; };
+$('#tvReg').onclick=()=>{ const st=tvState(); if(!st) return; st.want?SimTv.stop():SimTv.start(); setTimeout(paintTv,500); };
+$('#tvPad').addEventListener('click',e=>{ const b=e.target.closest('[data-tv]'); if(!b) return; tvSend(b.dataset.tv); try{ navigator.vibrate&&navigator.vibrate(8); }catch{} });
+
+/* ============ 애칭 등록: 직접 불러 보고, 인식되는 발음을 함께 저장 ============ */
+var nickDraft=[];
+function paintNicks(){ $('#nickList').innerHTML=nickDraft.map((n,i)=>`<span class="nk">${esc(n)}<button data-i="${i}" aria-label="삭제">✕</button></span>`).join(''); }
+$('#nickList').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b){ nickDraft.splice(+b.dataset.i,1); paintNicks(); } });
+$('#bNick').onclick=()=>{
+  const msg=$('#nickMsg');
+  if(!SR){ msg.textContent='이 기기는 음성인식을 지원하지 않아요.'; return; }
+  if(busy){ msg.textContent='대화가 끝난 뒤 눌러 주세요.'; return; }
+  stopWake(); pauseAudio();
+  let got='', done=false; const r=new SR(); r.lang='ko-KR'; r.interimResults=false; r.continuous=false;
+  const fin=()=>{
+    if(done) return; done=true; clearTimeout(to); try{ r.abort(); }catch{}
+    let w=got.replace(/[\s,.!?]/g,''); if(w.length>=3) w=w.replace(/(아|야)$/,'');
+    if(w.length<2||w.length>8) msg.textContent=got?`"${got}" 로 들렸어요. 애칭만 짧게(2~8글자) 불러 주세요.`:'못 들었어요. 다시 눌러 주세요.';
+    else{
+      if(!$('#sNick').value.trim()) $('#sNick').value=w;
+      else if(w!==$('#sNick').value.replace(/\s/g,'')&&!nickDraft.includes(w)) nickDraft.push(w);
+      msg.textContent=`"${w}" 로 인식했어요. 저장을 누르면 적용됩니다. 2~3번 반복하면 더 잘 알아들어요.`; paintNicks();
+    }
+    resumeAudio(); if(running) startWake();
+  };
+  const to=setTimeout(fin,7000);
+  r.onresult=e=>{ got=e.results[e.results.length-1][0].transcript.trim(); fin(); }; r.onerror=fin; r.onend=fin;
+  msg.textContent='🎤 지금 애칭을 불러 주세요…';
+  try{ r.start(); }catch{ fin(); }
+};
+applyScreen();
 
 setFace('sleepy');
 log('홈봇 프로토타입 v0.1 준비됨','info');

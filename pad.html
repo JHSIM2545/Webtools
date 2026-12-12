@@ -258,7 +258,7 @@ a.apk:hover{border-color:var(--accent)}
           <button class="rd l" data-k="left" aria-label="왼쪽">◀</button>
           <button class="rd r" data-k="right" aria-label="오른쪽">▶</button>
           <button class="rd d" data-k="down" aria-label="아래">▼</button>
-          <button class="okb" data-k="enter">OK</button>
+          <button class="okb" data-k="ok">OK</button>
         </div>
           <div class="rock">
             <button data-k="chUp" aria-label="채널 올리기">＋</button>
@@ -672,7 +672,8 @@ document.addEventListener('mousedown', e => { if (e.target.closest('[data-k],[da
 
 /* 키·단축키 버튼 */
 document.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => {
-  const k = b.dataset.k;
+  let k = b.dataset.k;
+  if (k === 'ok') k = (typeof BT_ST !== 'undefined' && BT_ST && BT_ST.ble && BT_ST.ble.conn) ? 'ok' : 'enter';   // 애플 TV(BLE)면 순정 '선택' 신호
   if (mods.size) { combo(Array.from(mods).concat([k])); clearMods(); } else key(k);
   vib(8);
 }));

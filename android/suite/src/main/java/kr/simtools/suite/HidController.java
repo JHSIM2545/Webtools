@@ -485,7 +485,7 @@ public class HidController {
         for (int i = 1; i <= 9; i++) KEY.put(String.valueOf(i), 0x1D + i);
         KEY.put("0", 0x27);
         for (int i = 1; i <= 12; i++) KEY.put("f" + i, 0x39 + i);
-        KEY.put("enter", 0x28); KEY.put("esc", 0x29); KEY.put("backspace", 0x2A); KEY.put("tab", 0x2B); KEY.put("space", 0x2C);
+        KEY.put("enter", 0x28); KEY.put("ok", 0x28); KEY.put("esc", 0x29); KEY.put("backspace", 0x2A); KEY.put("tab", 0x2B); KEY.put("space", 0x2C);
         KEY.put("minus", 0x2D); KEY.put("plus", 0x2E); KEY.put("comma", 0x36); KEY.put("period", 0x37); KEY.put("slash", 0x38); KEY.put("backtick", 0x35);
         KEY.put("prtsc", 0x46); KEY.put("ins", 0x49); KEY.put("home", 0x4A); KEY.put("pgup", 0x4B); KEY.put("del", 0x4C);
         KEY.put("end", 0x4D); KEY.put("pgdn", 0x4E); KEY.put("right", 0x4F); KEY.put("left", 0x50); KEY.put("down", 0x51); KEY.put("up", 0x52);
@@ -494,7 +494,7 @@ public class HidController {
         CONS.put("next", 0xB5); CONS.put("prev", 0xB6); CONS.put("stop", 0xB7);
         CONS.put("acHome", 0x223); CONS.put("acBack", 0x224);
         // 셋톱박스 리모컨용 (HID Consumer 사용 코드)
-        NAV.put("up", 0x42); NAV.put("down", 0x43); NAV.put("left", 0x44); NAV.put("right", 0x45);
+        NAV.put("up", 0x42); NAV.put("down", 0x43); NAV.put("left", 0x44); NAV.put("right", 0x45); NAV.put("ok", 0x41);
         CONS.put("power", 0x30); CONS.put("menu", 0x40); CONS.put("guide", 0x8D);
         CONS.put("chUp", 0x9C); CONS.put("chDown", 0x9D);
         CONS.put("ff", 0xB3); CONS.put("rew", 0xB4); CONS.put("info", 0x1BD); CONS.put("search", 0x221);

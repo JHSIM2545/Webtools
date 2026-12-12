@@ -71,6 +71,7 @@ main{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:
 .rb{border-radius:50%;border:1px solid #403d33;background:linear-gradient(180deg,#34322a,#24231d);box-shadow:0 2px 4px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)}
 .rb.sm{width:54px;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:17px;padding:0}
 .rb.sm i{font-style:normal;font-size:18px;line-height:1}
+#rcMic{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .rb.rec{border-color:#d9534f;box-shadow:0 0 0 3px rgba(217,83,79,.35),0 2px 4px rgba(0,0,0,.5)}
 .rb.sm small{font-size:9.5px;color:var(--sub);font-weight:600}
 .rb.pwr{width:50px;height:50px;font-size:22px;color:#ff8a80;border-color:#6b3a37;background:linear-gradient(180deg,#4a2a28,#311c1a)}
@@ -878,7 +879,7 @@ function rcSendKeys(list) {
   }, i * 320));
 }
 function micState(st) { const b = $('rcMic'); if (!b) return; b.classList.toggle('rec', st === 'listening' || st === 'processing'); b.querySelector('small').textContent = st === 'listening' ? '듣는 중' : st === 'processing' ? '인식 중' : '음성'; }
-window.__voiceState = st => { micState(st); if (st === 'listening') toast('말씀하세요… (예: 티비 꺼줘, 볼륨 줄여)'); };
+window.__voiceState = st => { micState(st); if (st === 'listening') toast('누른 채로 말씀하세요 (예: 티비 꺼줘, 볼륨 줄여)'); };
 window.__voiceErr = m => { micState(''); toast('🎤 ' + m); };
 window.__voice = json => {
   micState('');
@@ -886,12 +887,21 @@ window.__voice = json => {
   for (const txt of arr) { const r = parseVoice(txt); if (r) { toast('🎤 "' + txt + '" → ' + r.label); rcSendKeys(r.keys); return; } }
   toast('🎤 "' + (arr[0] || '') + '" 명령을 못 찾았어요');
 };
-document.addEventListener('click', e => {
-  if (!e.target.closest('#rcMic')) return;
-  if (!(window.SimPadBT && typeof window.SimPadBT.voice === 'function')) { toast('음성 명령은 앱을 새 버전으로 설치해야 돼요'); return; }
-  if ($('rcMic').classList.contains('rec')) { try { window.SimPadBT.voiceCancel(); } catch (x) {} micState(''); return; }
-  try { window.SimPadBT.voice(); } catch (x) { toast('음성 시작 실패: ' + x); }
-});
+(function () {   // 마이크: 누르고 있는 동안 듣고, 떼면 인식
+  const mb = $('rcMic'); if (!mb) return;
+  let down = false;
+  mb.addEventListener('contextmenu', e => e.preventDefault());
+  mb.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (!(window.SimPadBT && typeof window.SimPadBT.voiceEnd === 'function')) { toast('음성 명령은 앱을 새 버전으로 설치해야 돼요'); return; }
+    down = true; try { mb.setPointerCapture(e.pointerId); } catch (x) {}
+    mb.classList.add('rec'); vib(15);
+    try { window.SimPadBT.voice(); } catch (x) { toast('음성 시작 실패: ' + x); }
+  });
+  const up = () => { if (!down) return; down = false; try { window.SimPadBT.voiceEnd(); } catch (x) {} const sm = mb.querySelector('small'); sm.textContent = '인식 중'; };
+  mb.addEventListener('pointerup', up);
+  mb.addEventListener('pointercancel', up);
+})();
 </script>
 </body>
 </html>

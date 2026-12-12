@@ -152,6 +152,13 @@ public class PadActivity extends Activity {
 
     // ───────────────── 음성 명령 ─────────────────
     private SpeechRecognizer sr;
+    private boolean voiceReady = false, voiceReleased = false;
+
+    /** 마이크 버튼에서 손을 뗐다: 말을 끝내고 결과를 받는다 */
+    private void voiceEnd() {
+        voiceReleased = true;
+        if (sr != null && voiceReady) { try { sr.stopListening(); } catch (Exception e) { /* 무시 */ } }
+    }
 
     private void jsCall(String fn, String arg) {
         final String q = org.json.JSONObject.quote(arg == null ? "" : arg);
@@ -165,9 +172,13 @@ public class PadActivity extends Activity {
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { jsCall("__voiceErr", "이 폰에는 음성 인식 서비스가 없어요 (Google 앱 설치/업데이트 필요)"); return; }
         voiceStop();
+        voiceReady = false; voiceReleased = false;
         sr = SpeechRecognizer.createSpeechRecognizer(this);
         sr.setRecognitionListener(new RecognitionListener() {
-            @Override public void onReadyForSpeech(Bundle b) { jsCall("__voiceState", "listening"); }
+            @Override public void onReadyForSpeech(Bundle b) {
+                voiceReady = true; jsCall("__voiceState", "listening");
+                if (voiceReleased) web.postDelayed(() -> { if (sr != null) try { sr.stopListening(); } catch (Exception e) { /* 무시 */ } }, 700);   // 준비되기 전에 뗀 경우
+            }
             @Override public void onBeginningOfSpeech() { }
             @Override public void onRmsChanged(float v) { }
             @Override public void onBufferReceived(byte[] b) { }
@@ -186,6 +197,8 @@ public class PadActivity extends Activity {
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ko-KR");
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+        i.putExtra("android.speech.extra.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", 4000);
+        i.putExtra("android.speech.extra.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", 4000);
         sr.startListening(i);
     }
 
@@ -196,6 +209,7 @@ public class PadActivity extends Activity {
     /** JS → 네이티브 (pad.html 의 window.SimPadBT) */
     class Bridge {
         @JavascriptInterface public void voice() { runOnUiThread(PadActivity.this::voiceStart); }
+        @JavascriptInterface public void voiceEnd() { runOnUiThread(PadActivity.this::voiceEnd); }
         @JavascriptInterface public void voiceCancel() { runOnUiThread(PadActivity.this::voiceStop); }
         /** 화면의 ‹ 버튼: 뒤로가기와 같게 런처로(연결은 유지) */
         @JavascriptInterface public void back() { runOnUiThread(new Runnable() { @Override public void run() { onBackPressed(); } }); }

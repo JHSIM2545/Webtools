@@ -340,6 +340,9 @@ a.apk:hover{border-color:var(--accent)}
   </ol></div>
   <button class="pri" id="bleBtn">BLE 리모컨으로 등록</button>
   <div class="note" id="bleStat"></div>
+  <h3>음성으로 앱 실행 (Apple TV 홈 기준)</h3>
+  <div class="note">"유튜브 틀어줘"처럼 말하면 <b>홈 → 맨 왼쪽 → 오른쪽 N칸 → 선택</b> 순서로 눌러 실행합니다. 아래에 <b>홈 화면 첫 줄에서 앱이 왼쪽부터 몇 번째인지</b>(맨 왼쪽=1)를 적으세요. 비워 두면 그 앱은 쓰지 않아요. 앱 위치를 옮기면 숫자도 바꿔 주세요.</div>
+  <div id="vApps" class="fld"></div>
   <h3>차량 · PC (일반 블루투스)</h3>
   <div class="note"><ol>
     <li>차량 블루투스 화면을 <b>마우스·키보드 등 주변 기기 연결</b> 모드로 둡니다.</li>
@@ -839,6 +842,7 @@ function voiceCount(t) {
 function parseVoice(raw) {
   const t = raw.toLowerCase().replace(/\s+/g, '');
   const n = voiceCount(t);
+  const vm = vappMacro(t); if (vm) return vm;
   const rep = (k, c) => ({ keys: Array(Math.min(c, 20)).fill(k) });
   if (/음소거|조용히|소리꺼|뮤트|mute/.test(t)) return { label: '음소거', keys: ['mute'] };
   if (/(볼륨|소리|음량)/.test(t)) {
@@ -870,11 +874,46 @@ function parseVoice(raw) {
   if (/(가이드|편성표)/.test(t)) return { label: '가이드', keys: ['guide'] };
   return null;
 }
+/* ───── 음성으로 앱 실행: 홈 → 맨 왼쪽 → 오른쪽 N칸 → 선택 ───── */
+const VAPPS = [
+  ['유튜브', /유튜브|유투브|youtube/],
+  ['넷플릭스', /넷플릭스|넷플|netflix/],
+  ['디즈니+', /디즈니/],
+  ['티빙', /티빙|tving/],
+  ['웨이브', /웨이브|wavve/],
+  ['쿠팡플레이', /쿠팡/],
+  ['Btv', /비티비|btv|b티비|엠티비/]
+];
+S.vapps = S.vapps || { '유튜브': 1 };
+function renderVApps() {
+  const box = $('vApps'); if (!box) return;
+  box.innerHTML = VAPPS.map(a => '<label style="display:flex;align-items:center;gap:8px;margin:4px 0"><span style="flex:1">' + a[0] + '</span><input type="number" min="1" max="12" inputmode="numeric" data-va="' + a[0] + '" value="' + (S.vapps[a[0]] || '') + '" placeholder="미사용" style="width:84px"></label>').join('');
+  box.querySelectorAll('input').forEach(i => i.addEventListener('input', () => { const v = parseInt(i.value, 10); if (v > 0) S.vapps[i.dataset.va] = Math.min(v, 12); else delete S.vapps[i.dataset.va]; save(); }));
+}
+renderVApps();
+function vappMacro(t) {
+  if (!/(틀어|켜|실행|열어|보여|가자|들어가)/.test(t)) return null;
+  for (const a of VAPPS) if (a[1].test(t)) {
+    const pos = S.vapps[a[0]];
+    if (!pos) return { label: a[0] + ' — 위치 미설정 (연결 설정에서 입력)', keys: [] };
+    const keys = ['acHome', 'WAIT'];
+    for (let i = 0; i < 6; i++) keys.push('left');
+    for (let i = 1; i < pos; i++) keys.push('right');
+    keys.push('ok');
+    return { label: a[0] + ' 실행', keys };
+  }
+  return null;
+}
 function rcSendKeys(list) {
-  list.forEach((k, i) => setTimeout(() => {
-    if (k === 'ok') k = (BT_ST && BT_ST.ble && BT_ST.ble.conn) ? 'ok' : 'enter';
-    key(k); vib(8);
-  }, i * 320));
+  let at = 0;
+  list.forEach(k => {
+    if (k === 'WAIT') { at += 900; return; }
+    const when = at; at += 320;
+    setTimeout(() => {
+      if (k === 'ok') k = (BT_ST && BT_ST.ble && BT_ST.ble.conn) ? 'ok' : 'enter';
+      key(k); vib(8);
+    }, when);
+  });
 }
 function micState(st) { const b = $('rcMic'); if (!b) return; b.classList.toggle('rec', st === 'listening' || st === 'processing'); b.querySelector('small').textContent = st === 'listening' ? '듣는 중' : st === 'processing' ? '인식 중' : '음성'; }
 window.__voiceState = st => { micState(st); if (st === 'listening') toast('누른 채로 말씀하세요 (예: 티비 꺼줘, 볼륨 줄여)'); };

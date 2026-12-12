@@ -250,7 +250,11 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #clock,body.scr-clock.mode
 #talkBadge.logo{background:none;border:0;box-shadow:none;padding:0}
 #talkBadge img{display:block;height:var(--hb);width:auto}
 #talkBadge img[hidden],#talkBadge.logo b,#talkBadge.logo small{display:none}
-body.scr-clock.mode-robot #clock{margin-top:calc(var(--hb) + 14px)}
+body.scr-clock.mode-robot #clock{margin-top:calc(var(--hb) * 2 + 14px)}
+@media (orientation:landscape) and (max-height:500px){      /* 낮은 가로 화면은 맨 윗줄 가운데 */
+  #wx{top:calc(8px + env(safe-area-inset-top))!important}
+  body.scr-clock.mode-robot #clock{margin-top:calc(var(--hb) + 14px)}
+}
 /* ---- 인터넷 상태(우측 상단) ---- */
 #netBadge[hidden]{display:none}
 #netBadge{position:absolute;top:calc(8px + (var(--hb) - var(--hi)) / 2 + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:var(--wb);height:var(--hi);z-index:6;pointer-events:none}
@@ -266,7 +270,7 @@ body.mode-robot #cam{top:calc(var(--hb) + 14px + env(safe-area-inset-top))}
 /* ---- 시계 아래 날씨 ---- */
 #wx{display:none;flex:none;align-items:center;justify-content:center;gap:8px;color:var(--cfg);text-shadow:0 0 6px var(--cbg);font-size:calc(var(--hb) * .34);white-space:nowrap}
 #wx[hidden]{display:none!important}
-@media (orientation:landscape){#wx{position:absolute;height:var(--hb);top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:4;pointer-events:none}}
+#wx{position:absolute;height:var(--hb);top:calc(var(--hb) + 14px);left:50%;transform:translateX(-50%);z-index:4;pointer-events:none}      /* 세로 위치는 placeWx() 가 시계 숫자 바로 위로 */
 body.scr-clock.mode-robot #wx{display:flex}
 body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-robot.talkface[data-fs=thinking] #wx,body.scr-clock.mode-robot.talkface[data-fs=speaking] #wx,body.scr-clock.mode-robot.talkface[data-fs=alert] #wx,body.scr-clock.mode-robot[data-fs=alert] #wx{display:none}
 #wxIcon{display:block;width:var(--hb);height:var(--hb)}
@@ -3043,8 +3047,15 @@ function drawClock(box){
   const html=CLK.style==='analog'?svgAnalog(t,CLK.sec?d:new Date(d-d.getSeconds()*1000)):CLK.style==='big'?svgBig(t,wide):svgDigital(t,wide);
   if(box.dataset.kind!=='svg'||box._h!==html){ box.dataset.kind='svg'; box._h=html; box.innerHTML=html; }
 }
+function placeWx(){      // 날씨를 시계 숫자 바로 위(상단 로고 줄 아래)에
+  const w=$('#wx'); if(w.hidden||!w.offsetHeight) return;
+  let top=Infinity; for(const e of $('#clock').querySelectorAll('svg > *, .fl-row, .fl-date')){ const r=e.getBoundingClientRect(); if(r.height) top=Math.min(top,r.top); }
+  if(top===Infinity) return;
+  const y=Math.max($('#talkBadge').offsetHeight+14, top-$('#stage').getBoundingClientRect().top-w.offsetHeight-12)+'px';
+  if(w.style.top!==y) w.style.top=y;
+}
 function renderClocks(){
-  if(S.screen==='clock'){ fetchWx(); drawClock($('#clock')); }
+  if(S.screen==='clock'){ fetchWx(); drawClock($('#clock')); placeWx(); }
   if(!$('#scrSheet').hidden&&S.screen==='clock') drawClock($('#scrPrev'));
 }
 setInterval(renderClocks,250);

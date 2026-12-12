@@ -942,10 +942,12 @@ function wakeRest(t){
   return null;
 }
 let wakeRec=null, wakeOn=false, wakeGen=0;
+let needAck=false;                                   // 호출어와 함께 말한 요청: AI 답 전에 "네"부터
+const ackPrefetch=()=>ttsPrefetch(['네.','네, 알아볼게요.']);   // 바로 나오도록 음성을 미리 받아 둠
 function abortWake(){ try{ wakeRec&&wakeRec.abort(); }catch{} wakeRec=null; }
 function startWake(){
   if(!SR||!running||wakeOn||!(S.nick||'').trim()) return;
-  wakeOn=true; const gen=++wakeGen; chip('#chipWake',(nickMode()?'애칭모드: ':'호출어: ')+S.nick,'on');
+  wakeOn=true; const gen=++wakeGen; ackPrefetch(); chip('#chipWake',(nickMode()?'애칭모드: ':'호출어: ')+S.nick,'on');
   const loop=()=>{
     if(!wakeOn||gen!==wakeGen||!running) return;
     if(busy||speaking||registering||wakeRec){ setTimeout(loop,500); return; }
@@ -956,7 +958,7 @@ function startWake(){
         const t=e.results[i][0].transcript.trim(), rest=wakeRest(t);
         if(rest===null) continue;            // 애칭 없이 한 말은 무시
         log('호출어 감지: '+t,'info'); abortWake(); shotNow(); lastListenEnd=performance.now();
-        converse(rest?null:'네?',{heard:rest||null,listen:!rest,pre:standby?'wake':null,preMs:450}); return;
+        converse(rest?null:'네.',{heard:rest||null,listen:!rest,pre:standby?'wake':null,preMs:1,wake:true}); return;
       }
     };
     r.onerror=ev=>{ if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){ wakeOn=false; chip('#chipWake','호출어 권한 없음','warn'); log('호출어 대기 불가: 마이크 권한을 확인하세요','warn'); } };
@@ -1559,32 +1561,34 @@ async function lookupWeb0(q){
 }
 const INFO_RE=/날씨|기온|몇 ?도|비 ?(와|올|오)|눈 ?(와|올|오)|미세먼지|뉴스|소식|주가|코스피|환율|시세|검색|알아봐|찾아봐|경기 ?결과|몇 ?대 ?몇|교통|운세|맛집|개봉|최신/;
 function buildSystem(who,text,visNote=''){
-  return `당신은 가정용 로봇 "홈봇"입니다. 따뜻하고 간결한 한국어 존댓말로 말하세요. 음성으로 읽히므로 1~2문장으로만 답하고, 목록·이모지·마크다운은 쓰지 마세요. 알람 등록·변경은 앱이 처리하므로 알람을 맞췄다고 말하지 말고, 필요하면 "7시에 알람 맞춰줘"처럼 말해 달라고 안내하세요. 건강·응급 관련 질문에는 119 안내를 덧붙이세요. 현재 시각: ${new Date().toLocaleString('ko-KR')}.${S.nick?' 당신의 애칭은 '+S.nick+'입니다.':''} 모두에게 해당하는 기억: ${notes.join('; ')||'없음'}.${who?(who===spk()?' 지금 대화 상대는 얼굴인식으로 확인된 '+who+'님입니다.':' 지금 대화 상대는 얼굴 확인 전이지만 '+who+'님일 가능성이 높습니다. 이미 아는 사이이니 이름이나 기본 정보를 다시 묻지 말고 '+who+'님으로 자연스럽게 대하고, 다른 사람이라고 하면 그때 정정하세요.'):(faces.length?' 지금 대화 상대는 아직 확인되지 않았습니다. 등록된 사람: '+faces.map(f=>f.name).join(', ')+'. 이름을 처음부터 묻지 말고 "혹시 '+faces[0].name+'님이세요?"처럼 등록된 이름으로 먼저 확인하세요.':' 지금 대화 상대는 누구인지 확인되지 않았습니다.')}${memContext(who,text)}${profileCtx(who)}${relationCtx(who)}${recordCtx(who)}${S.mem?'\n기억하는 내용은 대화에 자연스럽게 반영하되, 묻지 않았는데 민감한 사적 내용을 불쑥 꺼내지는 마세요.':''}${calContext()}${visNote}`;
+  return `당신은 가정용 로봇 "홈봇"입니다. 따뜻하고 간결한 한국어 존댓말로 말하세요. 음성으로 읽히므로 1~2문장으로만 답하고, 목록·이모지·마크다운은 쓰지 마세요. 사용자가 무언가를 해 달라고 하면 요청을 "네, ○○할게요"처럼 짧게 되풀이한 뒤 답하세요. 단, 당신이 직접 할 수 없는 일은 하겠다고 말하지 말고 못 한다고 하세요. 알람 등록·변경은 앱이 처리하므로 알람을 맞췄다고 말하지 말고, 필요하면 "7시에 알람 맞춰줘"처럼 말해 달라고 안내하세요. 건강·응급 관련 질문에는 119 안내를 덧붙이세요. 현재 시각: ${new Date().toLocaleString('ko-KR')}.${S.nick?' 당신의 애칭은 '+S.nick+'입니다.':''} 모두에게 해당하는 기억: ${notes.join('; ')||'없음'}.${who?(who===spk()?' 지금 대화 상대는 얼굴인식으로 확인된 '+who+'님입니다.':' 지금 대화 상대는 얼굴 확인 전이지만 '+who+'님일 가능성이 높습니다. 이미 아는 사이이니 이름이나 기본 정보를 다시 묻지 말고 '+who+'님으로 자연스럽게 대하고, 다른 사람이라고 하면 그때 정정하세요.'):(faces.length?' 지금 대화 상대는 아직 확인되지 않았습니다. 등록된 사람: '+faces.map(f=>f.name).join(', ')+'. 이름을 처음부터 묻지 말고 "혹시 '+faces[0].name+'님이세요?"처럼 등록된 이름으로 먼저 확인하세요.':' 지금 대화 상대는 누구인지 확인되지 않았습니다.')}${memContext(who,text)}${profileCtx(who)}${relationCtx(who)}${recordCtx(who)}${S.mem?'\n기억하는 내용은 대화에 자연스럽게 반영하되, 묻지 않았는데 민감한 사적 내용을 불쑥 꺼내지는 마세요.':''}${calContext()}${visNote}`;
 }
+const yes=r=>/^(네|알겠|죄송|")/.test(r)?r:'네, '+r;
 async function think(text,sp=null,imgs=[]){
   setFace('thinking');
   if(/(119|살려|응급|구급)/.test(text)){
     await raiseAlert('음성 도움 요청: '+text);
     return '가족에게 알림을 보냈어요. 위급하시면 119에 바로 전화해 주세요.';
   }
-  { const al=alarmIntent(text); if(al) return al; }
+  { const al=alarmIntent(text); if(al) return yes(al); }
   if(/^기억해/.test(text)){
     const n=text.replace(/^기억해(줘|라|요)?[ ,:]*/,'').trim();
-    if(n){ notes.push(n); store('homebot.notes',notes); ltmSaveSoon(); return '알겠어요. 기억해 둘게요.'; }
+    if(n){ notes.push(n); store('homebot.notes',notes); ltmSaveSoon(); return `네, "${n.slice(0,30)}" 기억해 둘게요.`; }
   }
-  { const fi=faceUpdateIntent(text); if(fi) return fi; }
-  { const ti=await tvIntent(text); if(ti) return ti; }
-  { const pi=phoneIntent(text); if(pi) return pi; }
-  if(S.cal!==false){ const si=scheduleIntent(text); if(si) return si; }
-  const li=localIntent(text); if(li) return li;
+  { const fi=faceUpdateIntent(text); if(fi) return yes(fi); }
+  { const ti=await tvIntent(text); if(ti) return yes(ti); }
+  { const pi=phoneIntent(text); if(pi) return yes(pi); }
+  if(S.cal!==false){ const si=scheduleIntent(text); if(si) return yes(si); }
+  const li=localIntent(text); if(li) return yes(li);
   if(!hasLLM()){ log('AI 미연결: 설정에서 등록 번호/키를 확인하세요','warn'); return '연결된 AI가 없어요.'; }
   hist.push({role:'user',content:text}); while(hist.length>12) hist.shift();
   const who=spkG(), vis=imgs&&imgs.length>0;
-  let info='';
-  if(INFO_RE.test(text)){ try{ $('#say').textContent='🔎 알아보는 중…'; info=await lookupWeb(text); log('🔎 조회 완료: '+info.slice(0,60),'info'); info='\n실시간 조회 결과(이 내용을 근거로 답하세요): '+info; }catch(e){ log('조회 오류: '+e.message,'warn'); info='\n실시간 정보 조회에 실패했습니다. 확인할 수 없는 최신 정보는 모른다고 솔직히 말하세요.'; } }
+  let info='', ackNote='';
+  if(INFO_RE.test(text)){ try{ needAck=false; await speak('네, 알아볼게요.'); setFace('thinking'); $('#say').textContent='🔎 알아보는 중…'; ackNote='\n방금 "네, 알아볼게요"라고 말했으니 그 말을 반복하지 말고 바로 결과를 말하세요.'; info=await lookupWeb(text); log('🔎 조회 완료: '+info.slice(0,60),'info'); info='\n실시간 조회 결과(이 내용을 근거로 답하세요): '+info; }catch(e){ log('조회 오류: '+e.message,'warn'); info='\n실시간 정보 조회에 실패했습니다. 확인할 수 없는 최신 정보는 모른다고 솔직히 말하세요.'; } }
+  if(needAck){ needAck=false; await speak('네.'); setFace('thinking'); ackNote='\n방금 "네"라고 대답했으니 답을 "네"로 시작하지 마세요.'; }
   const visNote=vis?`\n방금 로봇 카메라로 본 장면이 이미지${imgs.length>1?' '+imgs.length+'장(시간순)':''}로 함께 주어졌습니다. 사람의 표정·옷차림·동작, 사용자가 가리키거나 들고 있는 물건, 문서의 글자를 직접 보고 구체적으로 답하세요. 이미지에서 확인되지 않는 것은 추측하지 말고 보이지 않는다고 말하세요. 문서를 읽어 달라고 하면 핵심만 3문장 이내로 읽어 주세요.`
     :(VIS_RE.test(text)?'\n이번 질문에는 카메라 영상이 제공되지 않았습니다. 눈으로 봐야 알 수 있는 내용이면 지금은 볼 수 없다고 솔직히 말하세요.':'');
-  const system=buildSystem(who,text,visNote+info);
+  const system=buildSystem(who,text,visNote+info+ackNote);
   try{
     const out=await askLLMStream(system,hist,{images:imgs||[],onDelta:d=>{ if(sp) sp.push(d); },maxTokens:INFO_RE.test(text)?700:400});
     hist.push({role:'assistant',content:out});
@@ -1892,7 +1896,8 @@ async function dialog(first, opts={}){
       dw=spk()||dw; convWho=dw; turns.push(heard); addTurn(dw,'u',heard);
       const tEnd=lastListenEnd||performance.now(), imgs=pickFrames(heard), sp=makeSpeaker();
       sp.onFirst=()=>log(`⏱ 말 끝→첫 음성 ${Math.round(performance.now()-tEnd)}ms · AI 첫 글자 ${llmMeta.ttfb??'-'}ms${llmMeta.srv!=null?' (서버 총 '+llmMeta.srv+'ms)':''} · ${llmMeta.model||'-'}${imgs.length?' · 영상 '+imgs.length+'장':''}`,'info');
-      let reply=await think(heard,sp,imgs);
+      needAck=!!opts.wake&&i===0;
+      let reply=await think(heard,sp,imgs); needAck=false;
       if(sp.touched){ await sp.finish(); reply=sp.text; log('홈봇: '+reply,'chat'); }
       else await speak(reply);
       addTurn(dw,'b',reply);
@@ -1901,7 +1906,7 @@ async function dialog(first, opts={}){
     if(alarmAsk&&myGen===GEN&&running){ alarmAsk=null; await speak('대답을 못 들어서 알람은 바꾸지 않았어요.'); }
   }catch(e){ log('대화 오류: '+e.message,'bad'); }
   finally{
-    busy=false; convOn=false; lastInteract=performance.now(); if(!alertActive&&running) setFace('idle');
+    busy=false; convOn=false; needAck=false; lastInteract=performance.now(); if(!alertActive&&running) setFace('idle'); ackPrefetch();
     if(turns.length) stmAdd('대화',`대화 종료 · 말씀 ${turns.length}회 · 첫 말: ${String(turns[0]).slice(0,30)}`,dw);
     if(turns.length) extractMemory(dw,turns,fu).catch(e=>log('기억 저장 오류: '+e.message,'warn'));   // 대화 종료 후 백그라운드로 기억 정리
   }
@@ -3098,7 +3103,7 @@ function tvSend(k,times=1){
    블루투스 리모컨에는 '앱 실행' 키가 없으므로 앱 열기는 홈 → 맨 윗줄의 지정한 칸 → 선택 으로 흉내낸다. */
 const TV_APPS={netflix:['넷플릭스','넷플릭스|넷플'],youtube:['유튜브','유튜브|유투브|youtube'],tving:['티빙','티빙'],disney:['디즈니+','디즈니(플러스|\\+)?'],wavve:['웨이브','웨이브'],coupang:['쿠팡플레이','쿠팡(플레이)?']};
 const TV_WORD=/(애플(티비|tv|티브이)|티비|티브이|tv|텔레비전|셋톱(박스)?)/i;
-const TV_SAY={power:'전원을 눌렀어요.',play:'재생·일시정지를 눌렀어요.',acBack:'뒤로 갔어요.',acHome:'홈으로 갔어요.',volUp:'볼륨을 올렸어요.',volDown:'볼륨을 내렸어요.',mute:'음소거를 눌렀어요.',up:'위로 옮겼어요.',down:'아래로 옮겼어요.',left:'왼쪽으로 옮겼어요.',right:'오른쪽으로 옮겼어요.',ok:'선택했어요.',ff:'앞으로 감았어요.',rew:'뒤로 감았어요.',menu:'메뉴를 눌렀어요.',search:'검색을 눌렀어요.'};
+const TV_SAY={power:'TV 전원을 누를게요.',play:'재생·일시정지를 누를게요.',acBack:'뒤로 갈게요.',acHome:'홈으로 갈게요.',volUp:'볼륨을 올릴게요.',volDown:'볼륨을 내릴게요.',mute:'음소거를 누를게요.',up:'위로 옮길게요.',down:'아래로 옮길게요.',left:'왼쪽으로 옮길게요.',right:'오른쪽으로 옮길게요.',ok:'선택할게요.',ff:'앞으로 감을게요.',rew:'뒤로 감을게요.',menu:'메뉴를 누를게요.',search:'검색을 누를게요.'};
 let tvLastAt=-1e9;
 const tvNum=s=>{ const m=/(한|하나|두|둘|세|셋|네|넷|다섯|[1-5])(번|칸)/.exec(s); return m?({한:1,하나:1,두:2,둘:2,세:3,셋:3,네:4,넷:4,다섯:5}[m[1]]||+m[1]):0; };
 function tvQuick(text){      // → {key,times} | {app} | null
@@ -3115,7 +3120,7 @@ function tvQuick(text){      // → {key,times} | {app} | null
     const vol=k==='volUp'||k==='volDown', much=/많이/.test(text);
     return {key:k,times:n||(vol?(much?4:/조금/.test(text)?1:2):1)};
   }
-  if(named&&/^(전원)?(켜|꺼|켜줘|꺼줘|전원|전원켜줘|전원꺼줘|전원눌러줘)$/.test(s)) return {key:'power',times:1};
+  if(named&&/^(전원)?(켜|꺼|켜줘|꺼줘|틀어|틀어줘|전원|전원켜줘|전원꺼줘|전원눌러줘)$/.test(s)) return {key:'power',times:1,say:/틀/.test(s)?'TV를 틀게요.':/꺼/.test(s)?'TV를 끌게요.':/켜/.test(s)?'TV를 켤게요.':''};
   return null;
 }
 function tvMaybe(t){         // AI 에게 물어볼 만한 말인지 (생활 대화까지 보내지 않게)
@@ -3145,7 +3150,7 @@ function tvRun(c){
     return name+' 자리로 가서 선택할게요.';
   }
   if(c.times>1) SimTv.seq(Array(c.times).fill(c.key).join(',')); else tvSend(c.key);
-  return TV_SAY[c.key]||'눌렀어요.';
+  return c.say||TV_SAY[c.key]||'누를게요.';
 }
 async function tvIntent(t){
   if(!window.SimTv) return null;
@@ -3284,10 +3289,10 @@ function addAlarm(h,m,repeat,dayOff){
   const next=nextAt(h,m,repeat==='once'?dayOff:null);
   if(next<=Date.now()) return `오늘 ${hmText(h,m)}은 이미 지났어요. 내일로 하시려면 "내일 ${hmText(h,m)} 알람"이라고 말씀해 주세요.`;
   const same=alarms.find(a=>a.h===h&&a.m===m&&a.repeat===repeat&&(repeat==='daily'||a.next===next));
-  if(same){ setOn(same,true); saveAlarms(); return `${alarmText(same)} 알람은 이미 있어서 켜 두었어요.`; }
+  if(same){ setOn(same,true); saveAlarms(); return `네, ${alarmText(same)} 알람은 이미 있어서 켜 둘게요.`; }
   const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),h,m,repeat,on:true,next};
   alarms.push(a); saveAlarms(); log('⏰ 알람 등록: '+alarmText(a),'info');
-  return `${whenText(a)} ${hmText(h,m)} 알람을 등록하고 켜 두었어요.`;
+  return `네, ${whenText(a)} ${hmText(h,m)} 알람을 맞출게요.`;
 }
 // 등록에 필요한 것이 모자라면 하나씩 묻는다
 function fillAlarm(d){
@@ -3299,7 +3304,7 @@ function fillAlarm(d){
 }
 function removeAlarms(list){
   alarms=alarms.filter(a=>!list.includes(a)); saveAlarms();
-  return list.length===1?`${whenText(list[0])} ${hmText(list[0].h,list[0].m)} 알람을 삭제했어요.`:`알람 ${list.length}개를 삭제했어요.`;
+  return list.length===1?`네, ${whenText(list[0])} ${hmText(list[0].h,list[0].m)} 알람을 삭제할게요.`:`네, 알람 ${list.length}개를 삭제할게요.`;
 }
 function changeAlarm(a,ch){
   const keep=a.repeat==='once'?Math.round((new Date(a.next).setHours(0,0,0,0)-new Date().setHours(0,0,0,0))/86400000):null;     // 한 번 알람은 정해 둔 날짜 유지
@@ -3310,13 +3315,13 @@ function changeAlarm(a,ch){
   a.on=true; a.missed=false;
   alarms=alarms.filter(x=>x===a||!(x.h===a.h&&x.m===a.m&&x.repeat===a.repeat&&(a.repeat==='daily'||x.next===a.next)));      // 같은 알람이 겹치면 하나로
   saveAlarms();
-  return `알람을 ${whenText(a)} ${hmText(a.h,a.m)}${a.m?'으로':'로'} 바꿨어요.`;
+  return `네, 알람을 ${whenText(a)} ${hmText(a.h,a.m)}${a.m?'으로':'로'} 바꿀게요.`;
 }
 function doOn(list,act,ch){          // act: del | on | off | change
   if(act==='del') return removeAlarms(list);
   if(act==='change') return changeAlarm(list[0],ch);
   list.forEach(a=>setOn(a,act==='on')); saveAlarms();
-  return (list.length===1?`${hmText(list[0].h,list[0].m)} 알람을 `:`알람 ${list.length}개를 `)+(act==='on'?'켰어요.':'껐어요.');
+  return '네, '+(list.length===1?`${hmText(list[0].h,list[0].m)} 알람을 `:`알람 ${list.length}개를 `)+(act==='on'?'켤게요.':'끌게요.');
 }
 function pickAlarm(cands,act,ch){
   if(cands.length===1) return doOn(cands,act,ch);
@@ -3348,7 +3353,7 @@ function answerAsk(t){
 }
 function alarmIntent(text){
   const t=String(text).trim();
-  if(ringing&&STOP_RE.test(t)){ stopRing(); return '알람을 껐어요.'; }
+  if(ringing&&STOP_RE.test(t)){ stopRing(); return '네, 알람을 끌게요.'; }
   const has=/알람|모닝\s*콜|깨워/.test(t);
   if(alarmAsk){
     if(performance.now()-(alarmAsk.at||0)>90000) alarmAsk=null;
@@ -3376,7 +3381,7 @@ function alarmCommand(t){
     const c=old?matchTime(old):sorted(); if(!c.length) return alarms.length?'그 시간의 알람이 없어요. '+listText():'등록된 알람이 없어요.';
     return pickAlarm(c,'change',ch);
   }
-  if(/꺼|끄|해제|오프|off/i.test(t)){ const c=target(); if(!c.length) return none(); c.forEach(a=>a.on=false); saveAlarms(); return c.length===1?`${hmText(c[0].h,c[0].m)} 알람을 껐어요. 목록에는 남아 있어요.`:`알람 ${c.length}개를 모두 껐어요. 목록에는 남아 있어요.`; }
+  if(/꺼|끄|해제|오프|off/i.test(t)){ const c=target(); if(!c.length) return none(); c.forEach(a=>a.on=false); saveAlarms(); return c.length===1?`네, ${hmText(c[0].h,c[0].m)} 알람을 끌게요. 목록에는 남겨 둘게요.`:`네, 알람 ${c.length}개를 모두 끌게요. 목록에는 남겨 둘게요.`; }
   const onWord=/켜|\bon\b|알람\s*온(?!도)/i.test(t), delay=findDelay(t);
   if(onWord&&!delay){ const c=target(); if(c.length) return doOn(c,'on'); if(!tm) return '등록된 알람이 없어요. 몇 시에 맞출지 말씀해 주세요.'; }
   const setWord=/맞춰(?!져)|맞춰\s*줘|설정|등록|추가|울려|깨워|부탁|해\s*줘|켜/.test(t);
@@ -3404,7 +3409,7 @@ async function ringLoop(me){
       try{
         if(!spoken){ spoken=true; await speak(`${hmText(me.h,me.m)} 알람이에요. 끄려면 알람 꺼, 라고 말씀하세요.`,{device:true}); }
         const heard=ringing===me?await listenOnce(4000):null;
-        if(heard&&ringing===me&&STOP_RE.test(heard)){ stopRing(); await speak('알람을 껐어요.'); }
+        if(heard&&ringing===me&&STOP_RE.test(heard)){ stopRing(); await speak('네, 알람을 끌게요.'); }
       }catch(e){ log('알람 듣기 오류: '+e.message,'warn'); }
       finally{ busy=false; lastInteract=performance.now(); if(!alertActive&&running) setFace('idle'); }
     }else await sleep(1200);

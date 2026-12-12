@@ -61,11 +61,11 @@ main{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:
 .devname b{max-width:100%;font-size:clamp(20px,6.4vw,30px);font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sub)}
 .devname.ok b{color:var(--accent)}
 .rcmode .padwrap{display:none}
-.rcmode main{grid-template-rows:minmax(0,1fr)}
+.rcmode main{grid-template-rows:minmax(0,1fr);padding-left:3px;padding-right:3px}
 .rcmode .panel{overflow:hidden}
 .rcmode #t-rc{flex:1;min-height:0;align-items:center;justify-content:center}
 /* 리모컨 */
-.remote{position:relative;align-self:center;flex:none;width:360px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:14px 16px 16px;border-radius:34px;background:linear-gradient(180deg,#23221d,#16150f);border:1px solid #3a382f;box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07)}
+.remote{position:relative;align-self:center;flex:none;width:372px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:14px 8px 16px;border-radius:34px;background:linear-gradient(180deg,#23221d,#16150f);border:1px solid #3a382f;box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07)}
 .remote button{font-family:inherit;color:#e7e3d2;-webkit-tap-highlight-color:transparent;transition:transform .06s,filter .06s}
 .remote button:active:not(:disabled){transform:scale(.93);filter:brightness(1.4)}
 .rb{border-radius:50%;border:1px solid #403d33;background:linear-gradient(180deg,#34322a,#24231d);box-shadow:0 2px 4px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)}
@@ -75,15 +75,15 @@ main{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:
 .rb.pwr{width:50px;height:50px;font-size:22px;color:#ff8a80;border-color:#6b3a37;background:linear-gradient(180deg,#4a2a28,#311c1a)}
 .rcL,.rcR{display:contents}
 .rc-top{display:flex;justify-content:space-between;align-items:center}
-.ring{position:relative;width:188px;height:188px;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 50% 35%,#3a382f,#1d1c16);border:1px solid #46433a;box-shadow:0 4px 10px rgba(0,0,0,.55),inset 0 2px 6px rgba(255,255,255,.07)}
-.rd{position:absolute;width:64px;height:64px;background:transparent;border:0;font-size:20px;color:#cfcab4;border-radius:50%}
-.rd.u{top:3px;left:62px}.rd.d{bottom:3px;left:62px}.rd.l{left:3px;top:62px}.rd.r{right:3px;top:62px}
-.okb{position:absolute;left:56px;top:56px;width:76px;height:76px;border-radius:50%;font-size:17px;font-weight:800;letter-spacing:1px;color:#fff;border:1px solid var(--accent)!important;background:linear-gradient(180deg,#8d8873,#5c5842);box-shadow:0 2px 6px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.25)}
+.ring{position:relative;width:212px;height:212px;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 50% 35%,#3a382f,#1d1c16);border:1px solid #46433a;box-shadow:0 4px 10px rgba(0,0,0,.55),inset 0 2px 6px rgba(255,255,255,.07)}
+.rd{position:absolute;width:74px;height:74px;background:transparent;border:0;font-size:30px;color:#cfcab4;border-radius:50%}
+.rd.u{top:2px;left:69px}.rd.d{bottom:2px;left:69px}.rd.l{left:2px;top:69px}.rd.r{right:2px;top:69px}
+.okb{position:absolute;left:62px;top:62px;width:88px;height:88px;border-radius:50%;font-size:20px;font-weight:800;letter-spacing:1px;color:#fff;border:1px solid var(--accent)!important;background:linear-gradient(180deg,#8d8873,#5c5842);box-shadow:0 2px 6px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.25)}
 .rc-nav,.rc-media{display:flex;justify-content:space-around;align-items:center}
 .rc-mid{display:flex;justify-content:space-around;align-items:center}
-.rock{width:58px;height:132px;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;border-radius:30px;background:linear-gradient(180deg,#2c2a23,#1d1c16);border:1px solid #403d33;box-shadow:0 2px 5px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07);overflow:hidden}
-.rock button{min-height:0;padding:0;line-height:1;background:transparent;border:0;font-size:22px;font-weight:700}
-.rock span{text-align:center;font-size:10px;letter-spacing:2px;color:var(--sub);font-weight:700;padding:1px 0}
+.rock{width:68px;height:180px;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;border-radius:30px;background:linear-gradient(180deg,#2c2a23,#1d1c16);border:1px solid #403d33;box-shadow:0 2px 5px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07);overflow:hidden}
+.rock button{min-height:0;padding:0;line-height:1;background:transparent;border:0;font-size:32px;font-weight:700}
+.rock span{text-align:center;font-size:11px;letter-spacing:2px;color:var(--sub);font-weight:700;padding:1px 0}
 .rc-core{display:flex;align-items:center;justify-content:space-between;padding:0 2px}
 .rc-pad{display:none;position:absolute;left:12px;right:12px;bottom:12px;z-index:3;padding:12px;border-radius:24px;background:linear-gradient(180deg,#2d2c23,#1a1913);border:1px solid #4a473c;box-shadow:0 -8px 24px rgba(0,0,0,.65);grid-template-columns:repeat(3,1fr);gap:8px}
 .rc-pad.on{display:grid}
@@ -461,7 +461,7 @@ function fitRemote() {
   if (!r || !pn) return;
   r.style.zoom = 1; r.style.minHeight = '';
   const cs = getComputedStyle(pn), gap = parseFloat(cs.rowGap) || 0;
-  const availH = pn.clientHeight - tb.offsetHeight - gap - 6, availW = pn.clientWidth - 8;
+  const availH = pn.clientHeight - tb.offsetHeight - gap - 6, availW = pn.clientWidth - 2;
   const k = Math.min(availH / r.offsetHeight, availW / r.offsetWidth, 1.6);
   r.style.zoom = Math.max(0.35, k).toFixed(3);
   if (getComputedStyle(r).flexDirection === 'column') {            // 세로 화면: 폭이 먼저 차면 남는 높이만큼 버튼 사이를 벌려 화면을 채움

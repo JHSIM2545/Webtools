@@ -56,11 +56,16 @@ main{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:
 .tabs button.on{color:#fff;background:linear-gradient(180deg,#7d7966,#57543f);border-color:var(--accent)}
 .tabbody{display:none;flex-direction:column;gap:7px}
 .tabbody.on{display:flex}
+.devname{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 14px 6px;text-align:center;background:var(--panel);border-bottom:1px solid var(--line)}
+.devname small{font-size:11px;letter-spacing:.5px;color:var(--sub);font-weight:600}
+.devname b{max-width:100%;font-size:clamp(20px,6.4vw,30px);font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sub)}
+.devname.ok b{color:var(--accent)}
 .rcmode .padwrap{display:none}
 .rcmode main{grid-template-rows:minmax(0,1fr)}
-.rcmode .panel{overflow-y:auto;scrollbar-width:none}
+.rcmode .panel{overflow:hidden}
+.rcmode #t-rc{flex:1;min-height:0;align-items:center;justify-content:center}
 /* 리모컨 */
-.remote{align-self:center;width:min(100%,300px);display:flex;flex-direction:column;gap:14px;padding:18px 16px 20px;border-radius:34px;background:linear-gradient(180deg,#23221d,#16150f);border:1px solid #3a382f;box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07)}
+.remote{align-self:center;flex:none;width:300px;display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px;border-radius:34px;background:linear-gradient(180deg,#23221d,#16150f);border:1px solid #3a382f;box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07)}
 .remote button{font-family:inherit;color:#e7e3d2;-webkit-tap-highlight-color:transparent;transition:transform .06s,filter .06s}
 .remote button:active:not(:disabled){transform:scale(.93);filter:brightness(1.4)}
 .rb{border-radius:50%;border:1px solid #403d33;background:linear-gradient(180deg,#34322a,#24231d);box-shadow:0 2px 4px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)}
@@ -68,18 +73,19 @@ main{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:
 .rb.sm i{font-style:normal;font-size:18px;line-height:1}
 .rb.sm small{font-size:9.5px;color:var(--sub);font-weight:600}
 .rb.pwr{width:50px;height:50px;font-size:22px;color:#ff8a80;border-color:#6b3a37;background:linear-gradient(180deg,#4a2a28,#311c1a)}
+.rcL,.rcR{display:contents}
 .rc-top{display:flex;justify-content:space-between;align-items:center}
-.ring{position:relative;width:216px;height:216px;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 50% 35%,#3a382f,#1d1c16);border:1px solid #46433a;box-shadow:0 4px 10px rgba(0,0,0,.55),inset 0 2px 6px rgba(255,255,255,.07)}
+.ring{position:relative;width:200px;height:200px;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 50% 35%,#3a382f,#1d1c16);border:1px solid #46433a;box-shadow:0 4px 10px rgba(0,0,0,.55),inset 0 2px 6px rgba(255,255,255,.07)}
 .rd{position:absolute;width:64px;height:64px;background:transparent;border:0;font-size:20px;color:#cfcab4;border-radius:50%}
-.rd.u{top:6px;left:76px}.rd.d{bottom:6px;left:76px}.rd.l{left:6px;top:76px}.rd.r{right:6px;top:76px}
-.okb{position:absolute;left:66px;top:66px;width:84px;height:84px;border-radius:50%;font-size:17px;font-weight:800;letter-spacing:1px;color:#fff;border:1px solid var(--accent)!important;background:linear-gradient(180deg,#8d8873,#5c5842);box-shadow:0 2px 6px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.25)}
+.rd.u{top:4px;left:68px}.rd.d{bottom:4px;left:68px}.rd.l{left:4px;top:68px}.rd.r{right:4px;top:68px}
+.okb{position:absolute;left:60px;top:60px;width:80px;height:80px;border-radius:50%;font-size:17px;font-weight:800;letter-spacing:1px;color:#fff;border:1px solid var(--accent)!important;background:linear-gradient(180deg,#8d8873,#5c5842);box-shadow:0 2px 6px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.25)}
 .rc-nav,.rc-media{display:flex;justify-content:space-around;align-items:center}
 .rc-mid{display:flex;justify-content:space-around;align-items:center}
-.rock{width:58px;height:128px;display:flex;flex-direction:column;align-items:stretch;border-radius:30px;background:linear-gradient(180deg,#2c2a23,#1d1c16);border:1px solid #403d33;box-shadow:0 2px 5px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07);overflow:hidden}
+.rock{width:56px;height:108px;display:flex;flex-direction:column;align-items:stretch;border-radius:30px;background:linear-gradient(180deg,#2c2a23,#1d1c16);border:1px solid #403d33;box-shadow:0 2px 5px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07);overflow:hidden}
 .rock button{flex:1;background:transparent;border:0;font-size:22px;font-weight:700}
 .rock span{text-align:center;font-size:10px;letter-spacing:2px;color:var(--sub);font-weight:700;padding:1px 0}
-.rc-num{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 12px;padding:0 6px}
-.rc-num button{height:46px;border-radius:23px;font-size:19px;font-weight:700;border:1px solid #403d33;background:linear-gradient(180deg,#34322a,#24231d);box-shadow:0 2px 3px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07)}
+.rc-num{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 12px;padding:0 6px}
+.rc-num button{height:38px;border-radius:19px;font-size:19px;font-weight:700;border:1px solid #403d33;background:linear-gradient(180deg,#34322a,#24231d);box-shadow:0 2px 3px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07)}
 .rc-num button.ghost{visibility:hidden}
 .rc-col{display:flex;gap:10px;padding:0 4px}
 .rc-col button{flex:1;height:10px;border-radius:5px;border:0;background:var(--c);box-shadow:0 1px 3px rgba(0,0,0,.5);padding:0}
@@ -134,6 +140,12 @@ a.apk:hover{border-color:var(--accent)}
   main{grid-template-rows:none;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);padding:8px calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left))}
   header{padding:6px 12px;padding-top:calc(6px + env(safe-area-inset-top))}
   .panel{overflow-y:auto;scrollbar-width:none}
+  .rcmode main{grid-template-columns:minmax(0,1fr)}
+  .remote{width:620px;flex-direction:row;gap:18px;align-items:center}
+  .rcL,.rcR{display:flex;flex-direction:column;gap:10px;flex:1;min-width:0}
+  .rcmode .panel{overflow:hidden}
+  .devname{padding:3px 12px 2px;flex-direction:row;gap:10px;justify-content:center;align-items:baseline}
+  .devname b{font-size:20px}
   .sc{max-height:none}
   .mbtns{height:46px}
 }
@@ -147,6 +159,7 @@ a.apk:hover{border-color:var(--accent)}
   <div class="stat" id="stat"><i></i><span id="statTxt">연결 안 됨</span></div>
   <button class="ibtn" id="btnSet" title="설정">⚙</button>
 </header>
+<div class="devname" id="devName"><small id="devLbl">연결된 기기</small><b id="devTxt">연결 안 됨</b></div>
 
 <main>
   <section class="padwrap">
@@ -219,6 +232,7 @@ a.apk:hover{border-color:var(--accent)}
     </div>
     <div class="tabbody" id="t-rc">
       <div class="remote">
+       <div class="rcL">
         <div class="rc-top">
           <button class="rb pwr" data-k="power" aria-label="전원"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v8"/><path d="M6.4 6.9a8 8 0 1 0 11.2 0"/></svg></button>
           <button class="rb sm" data-k="guide"><i>▤</i><small>가이드</small></button>
@@ -237,6 +251,8 @@ a.apk:hover{border-color:var(--accent)}
           <button class="rb sm" data-k="acHome"><i>⌂</i><small>홈</small></button>
           <button class="rb sm" data-k="menu"><i>☰</i><small>메뉴</small></button>
         </div>
+       </div>
+       <div class="rcR">
         <div class="rc-mid">
           <div class="rock">
             <button data-k="volUp" aria-label="볼륨 올리기">＋</button>
@@ -267,6 +283,7 @@ a.apk:hover{border-color:var(--accent)}
           <button data-k="yellow" style="--c:#e6c75a" aria-label="노랑"></button>
           <button data-k="blue" style="--c:#4a90d9" aria-label="파랑"></button>
         </div>
+       </div>
       </div>
     </div>
   </section>
@@ -399,6 +416,38 @@ function setStat() {
   tx.textContent = !S.code ? '연결 안 됨' : pcLive ? (RT.pcName || 'PC') + ' 연결됨' : RT.joined ? 'PC 찾는 중…' : '서버 연결 중…';
   $('pad').classList.toggle('off', !pcLive);
 }
+function paintDev() {
+  const box = $('devName'), t = $('devTxt'), l = $('devLbl'); if (!box) return;
+  let name = '', live = false;
+  if (useBt()) {
+    const b = BT_ST || {};
+    if (b.conn) { name = b.host || '차량'; live = true; }
+    else if (b.ble && b.ble.conn) { name = b.ble.host || '셋톱박스'; live = true; }
+  } else {
+    live = !!(S.code && RT.pcOk && Date.now() - RT.pcOk < 9000);
+    if (live) name = RT.pcName || 'PC';
+  }
+  box.classList.toggle('ok', live);
+  if (useBt() && live && !(BT_ST && BT_ST.conn)) { $('stat').className = 'stat ok'; $('statTxt').textContent = name + ' 연결됨'; }   // BLE 연결도 상단 칩에 표시
+  l.textContent = live ? '연결된 기기' : '연결 안 됨';
+  t.textContent = live ? name : (useBt() ? '기기를 연결해 주세요' : (S.code ? '연결하는 중…' : '연결 코드를 입력해 주세요'));
+}
+{ const _ss = setStat; setStat = function () { _ss(); paintDev(); }; }
+/* 리모컨: 화면 크기에 맞춰 스크롤 없이 한 화면에 배치 */
+function fitRemote() {
+  if (!document.body.classList.contains('rcmode')) return;
+  const r = document.querySelector('.remote'), pn = document.querySelector('.panel'), tb = $('tabs');
+  if (!r || !pn) return;
+  r.style.zoom = 1;
+  const cs = getComputedStyle(pn), gap = parseFloat(cs.rowGap) || 0;
+  const availH = pn.clientHeight - tb.offsetHeight - gap - 6, availW = pn.clientWidth - 8;
+  const k = Math.min(availH / r.offsetHeight, availW / r.offsetWidth, 1.6);
+  r.style.zoom = Math.max(0.35, k).toFixed(3);
+}
+window.addEventListener('resize', fitRemote);
+window.addEventListener('orientationchange', () => setTimeout(fitRemote, 200));
+if (window.ResizeObserver) new ResizeObserver(fitRemote).observe(document.querySelector('.panel'));
+setInterval(() => { try { paintDev(); } catch (e) {} }, 3000);   // PC 연결 상태가 시간이 지나 바뀌는 경우
 function rtSendRaw(o) { if (RT.ws && RT.ws.readyState === 1) { RT.ws.send(JSON.stringify(o)); return true; } return false; }
 function rtOpen() {
   rtClose(true);
@@ -539,7 +588,7 @@ $('tabs').addEventListener('click', e => {
   const b = e.target.closest('button[data-t]'); if (!b) return;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.tabbody').forEach(x => x.classList.toggle('on', x.id === 't-' + b.dataset.t));
-  document.body.classList.toggle('rcmode', b.dataset.t === 'rc');   // 리모컨 탭: 터치패드를 숨기고 리모컨을 크게
+  document.body.classList.toggle('rcmode', b.dataset.t === 'rc'); fitRemote();   // 리모컨 탭: 터치패드를 숨기고 리모컨을 크게
 });
 
 /* ── 키보드 입력 (폰 키보드 → PC) ──

@@ -286,26 +286,35 @@ class BleHid {
     }
 
     // ───────────────── 리포트 전송 ─────────────────
-    /** @return 보냈으면 true */
+    /**
+     * 리포트 한 개를 알림으로 보낸다. "키를 뗐다"는 리포트가 유실되면 호스트가 키가 계속 눌린 것으로 보고
+     * 자동 반복(주르륵)하므로, 이전 알림이 끝날 때까지 기다리고 실패하면 여러 번 다시 보낸다.
+     * @return 보냈으면 true
+     */
     boolean send(int id, byte[] data) {
-        BluetoothDevice h = host; BluetoothGattServer s = server;
-        if (h == null || s == null || id < 1 || id > 3 || in[id] == null) return false;
-        BluetoothGattCharacteristic c = in[id];
-        if (!subs.contains(key(h, c))) return false;        // 호스트가 아직 알림을 켜지 않음
-        try {
-            if (!notifySlot.tryAcquire(80, TimeUnit.MILLISECONDS)) { notifySlot.drainPermits(); notifySlot.release(); }
-            boolean ok;
-            if (Build.VERSION.SDK_INT >= 33) {
-                ok = s.notifyCharacteristicChanged(h, c, false, data) == BluetoothGatt.GATT_SUCCESS;
-            } else {
-                c.setValue(data);
-                ok = s.notifyCharacteristicChanged(h, c, false);
+        if (id < 1 || id > 3) return false;
+        for (int attempt = 0; attempt < 10; attempt++) {
+            BluetoothDevice h = host; BluetoothGattServer s = server;
+            if (h == null || s == null || in[id] == null) return false;
+            BluetoothGattCharacteristic c = in[id];
+            if (!subs.contains(key(h, c))) return false;       // 호스트가 아직 알림을 켜지 않음
+            try {
+                if (!notifySlot.tryAcquire(400, TimeUnit.MILLISECONDS)) { notifySlot.drainPermits(); notifySlot.release(); notifySlot.tryAcquire(); }
+                boolean ok;
+                if (Build.VERSION.SDK_INT >= 33) {
+                    ok = s.notifyCharacteristicChanged(h, c, false, data) == BluetoothGatt.GATT_SUCCESS;
+                } else {
+                    c.setValue(data);
+                    ok = s.notifyCharacteristicChanged(h, c, false);
+                }
+                if (ok) return true;                            // 허가는 onNotificationSent 에서 반납
+                notifySlot.release();
+                Thread.sleep(15);
+            } catch (Exception e) {
+                notifySlot.release();
+                try { Thread.sleep(15); } catch (InterruptedException ie) { return false; }
             }
-            if (!ok) notifySlot.release();
-            return ok;
-        } catch (Exception e) {
-            notifySlot.release();
-            return false;
         }
+        return false;
     }
 }

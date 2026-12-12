@@ -389,7 +389,7 @@ public class HidController {
             }
             case "k": {                                   // 키 하나
                 String k = p.optString("k"), a = p.optString("a", "p");
-                if ("d".equals(a)) press(k); else if ("u".equals(a)) release(k); else { press(k); Thread.sleep(10); release(k); }
+                if ("d".equals(a)) press(k); else if ("u".equals(a)) release(k); else { press(k); Thread.sleep(viaBle() ? 45 : 10); release(k); if (viaBle() && !CONS.containsKey(k)) { Thread.sleep(60); sendKeys(); } }
                 break;
             }
             case "c": {                                   // 조합키
@@ -429,8 +429,13 @@ public class HidController {
 
     private void consumer(int usage) {
         send(3, new byte[]{(byte) (usage & 0xFF), (byte) (usage >> 8)});
+        if (viaBle()) { try { Thread.sleep(45); } catch (InterruptedException e) { /* 무시 */ } }
         send(3, new byte[]{0, 0});
+        if (viaBle()) { try { Thread.sleep(40); } catch (InterruptedException e) { /* 무시 */ } send(3, new byte[]{0, 0}); }   // 뗌 신호 한 번 더 (유실 대비)
     }
+
+    /** 지금 BLE 로 보내는 중인가 (클래식 호스트가 없고 BLE 호스트가 연결됨) */
+    private boolean viaBle() { return host == null && ble.ready(); }
 
     private void send(int id, byte[] data) {
         BluetoothDevice h = host; BluetoothHidDevice d = hid;

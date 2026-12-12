@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private TtsBridge tts;
     private Installer installer;
     private TvBridge tv;
+    private EdgeTtsBridge edge;
     private PermissionRequest pendingMedia;
     private boolean usedLocal = false;
 
@@ -88,6 +89,8 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(fileBridge, "SimFile");
         tv = new TvBridge(this, web);
         web.addJavascriptInterface(tv, "SimTv");
+        edge = new EdgeTtsBridge(this, web);
+        web.addJavascriptInterface(edge, "SimEdge");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -283,6 +286,7 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
                     try { setSpeaker(false); } catch (Throwable t) { /* 무시 */ }
+                    try { edge.destroy(); } catch (Throwable t) { /* 무시 */ }
                     try { tv.destroy(); } catch (Throwable t) { /* 무시 */ }
                     try { stt.destroy(); } catch (Throwable t) { /* 무시 */ }
                     try { tts.destroy(); } catch (Throwable t) { /* 무시 */ }
@@ -357,6 +361,7 @@ public class MainActivity extends Activity {
         routeOn = false; routeH.removeCallbacks(routeTick);
         if (installer != null) installer.destroy();
         if (tv != null) tv.destroy();
+        if (edge != null) edge.destroy();
         if (stt != null) stt.destroy();
         if (tts != null) tts.destroy();
         if (web != null) { web.removeJavascriptInterface("SimStt"); web.destroy(); }

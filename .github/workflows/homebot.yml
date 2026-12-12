@@ -33,6 +33,12 @@ jobs:
         run: |
           mkdir -p android/homebot/src/main/assets
           cp homebot.html android/homebot/src/main/assets/
+      - name: Edge TTS 실제 연결 점검 (실패해도 앱은 기기 음성으로 동작하므로 빌드는 계속)
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/edge
+          javac -encoding utf-8 -d /tmp/edge android/homebot/src/main/java/kr/simtools/homebot/EdgeTts.java android/homebot/smoke/EdgeSmoke.java
+          java -cp /tmp/edge kr.simtools.homebot.EdgeSmoke
       - name: 홈봇 APK 빌드
         run: >
           gradle -p android :homebot:assembleDebug --no-daemon --stacktrace

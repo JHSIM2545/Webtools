@@ -845,6 +845,10 @@ function parseVoice(raw) {
     if (/(줄|낮|내려|작게|작아|내리|down)/.test(t)) return Object.assign({ label: '볼륨 −' + (n > 1 ? ' ×' + n : '') }, rep('volDown', n));
     if (/(올|키워|높|크게|커|up)/.test(t)) return Object.assign({ label: '볼륨 +' + (n > 1 ? ' ×' + n : '') }, rep('volUp', n));
   }
+  if (!/(볼륨|소리|음량)/.test(t)) {   // 채널 번호: "채널 7", "11번 틀어줘", "7번으로 돌려"
+    const m = t.match(/채널(\d{1,4})|(\d{1,4})번(채널)?(으?로)?(틀|돌|켜|가|이동|보여)/);
+    if (m) { const d = m[1] || m[2]; return { label: '채널 ' + d + '번', keys: d.split('') }; }
+  }
   if (/채널|다음채널|이전채널/.test(t)) {
     if (/(올|다음|위)/.test(t)) return Object.assign({ label: '채널 +' + (n > 1 ? ' ×' + n : '') }, rep('chUp', n));
     if (/(내려|내리|이전|아래|전)/.test(t)) return Object.assign({ label: '채널 −' + (n > 1 ? ' ×' + n : '') }, rep('chDown', n));

@@ -148,7 +148,7 @@ b.q{color:var(--accent);font-weight:800}
   #cook .page{flex-direction:row;align-items:flex-start}
   #cook .page .pic{max-height:none;width:42%;flex:none}
 }
-</style>
+.cvp{display:flex;flex-direction:column;gap:8px}.cvr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cvr>input[type=range]{flex:1;min-width:120px}.cvr>select{width:auto;flex:1;min-width:120px}.cvr input[type=color]{width:46px;height:34px;padding:2px;flex:none}.cvr input[type=checkbox]{width:auto}.cvsw{display:flex;gap:5px;flex-wrap:wrap}.cvsw i{width:22px;height:22px;border-radius:50%;border:2px solid #fff3;cursor:pointer}</style>
 </head>
 <body>
 <header>
@@ -200,19 +200,50 @@ b.q{color:var(--accent);font-weight:800}
   <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="bgmDuck"> 음성 안내가 나올 때 배경음악 살짝 낮추기</label>
   <div class="row"><button id="bgmClose" class="pri">닫기</button></div>
 </div></div>
-<div class="ov" id="covov" hidden style="z-index:92"><div class="box" style="max-height:92vh;overflow:auto">
+<div class="ov" id="covov" hidden style="z-index:92"><div class="box" style="max-height:94vh;overflow:auto">
   <h3>🖼 대표 이미지 편집</h3>
-  <canvas id="covCv" style="width:100%;border-radius:12px;background:#222;display:block"></canvas>
+  <canvas id="covCv" style="width:100%;border-radius:12px;background:#222;display:block;touch-action:none;cursor:grab"></canvas>
   <div class="tag" id="covHint"></div>
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button id="covUp">📷 사진 올리기</button><button id="covStepBtn">🍳 레시피 사진에서</button><button id="covAi">🤖 AI로 만들기</button></div>
   <div id="covStrip" style="display:flex;gap:6px;overflow-x:auto" hidden></div>
   <input id="covTitle" placeholder="제목" maxlength="40"><input id="covSub" placeholder="작은 글씨 (선택)" maxlength="40">
-  <div id="covLay" style="display:flex;gap:6px;flex-wrap:wrap"><button data-l="bottom">아래</button><button data-l="top">위</button><button data-l="center">가운데</button><button data-l="box">상자</button></div>
-  <div id="covCol" style="display:flex;gap:6px;flex-wrap:wrap"><button data-c="#ffffff">흰색</button><button data-c="#ffe066">노랑</button><button data-c="#ff8a6b">주황</button><button data-c="#8ce99a">연두</button></div>
-  <label style="display:flex;align-items:center;gap:8px">글자 크기 <input type="range" id="covSize" min="60" max="140" step="2" style="flex:1"></label>
-  <label style="display:flex;align-items:center;gap:8px">배경 어둡기 <input type="range" id="covDark" min="0" max="90" step="2" style="flex:1"></label>
+  <div class="tag">꾸밈 모음 (누르면 한 번에 적용돼요)</div>
+  <div id="covPre" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px"></div>
+  <div id="covTabs" style="display:flex;gap:6px"><button data-t="t1" class="pri">글자</button><button data-t="t2">꾸밈</button><button data-t="t3">배경</button><button data-t="t4">위치</button></div>
+  <div class="cvp" id="t1">
+    <label class="cvr">글꼴 <select data-k="font"><option value="sans">고딕</option><option value="serif">명조</option><option value="hand">손글씨</option><option value="mono">타자기</option></select></label>
+    <label class="cvr">글자 색 <input type="color" data-k="color"><span id="covSw" class="cvsw"></span></label>
+    <label class="cvr">크기 <input type="range" data-k="size" data-s="100" min="40" max="190" step="2"></label>
+    <label class="cvr">글자 간격 <input type="range" data-k="space" min="-3" max="24" step="1"></label>
+    <label class="cvr">기울기 <input type="range" data-k="rot" min="-45" max="45" step="1"></label>
+    <div class="cvr"><label><input type="checkbox" data-k="bold"> 굵게</label><label><input type="checkbox" data-k="italic"> 기울임</label>
+      <select data-k="align"><option value="left">왼쪽 정렬</option><option value="center">가운데 정렬</option><option value="right">오른쪽 정렬</option></select></div>
+  </div>
+  <div class="cvp" id="t2" hidden>
+    <div class="cvr"><label><input type="checkbox" data-k="grad"> 그라데이션 글자</label><input type="color" data-k="color2"></div>
+    <label class="cvr">그라데이션 각도 <input type="range" data-k="gang" min="0" max="360" step="5"></label>
+    <div class="cvr"><label><input type="checkbox" data-k="stroke"> 외곽선</label><input type="color" data-k="scolor"></div>
+    <label class="cvr">외곽선 두께 <input type="range" data-k="swidth" min="1" max="24" step="1"></label>
+    <div class="cvr"><label><input type="checkbox" data-k="shadow"> 그림자</label><input type="color" data-k="shcolor"></div>
+    <label class="cvr">그림자 흐림 <input type="range" data-k="shblur" min="0" max="40" step="1"></label>
+    <label class="cvr">그림자 거리 <input type="range" data-k="shdist" min="0" max="24" step="1"></label>
+    <div class="cvr"><label><input type="checkbox" data-k="glow"> 네온 빛(발광)</label><input type="color" data-k="gcolor"></div>
+    <label class="cvr">발광 크기 <input type="range" data-k="gsize" min="2" max="60" step="2"></label>
+  </div>
+  <div class="cvp" id="t3" hidden>
+    <label class="cvr">사진 어둡게 <select data-k="scrim"><option value="none">없음</option><option value="bottom">아래쪽</option><option value="top">위쪽</option><option value="full">전체</option></select></label>
+    <label class="cvr">어둡기 <input type="range" data-k="dark" data-s="100" min="0" max="90" step="2"></label>
+    <div class="cvr"><label><input type="checkbox" data-k="box"> 글자 뒤 상자</label><input type="color" data-k="bcolor"></div>
+    <label class="cvr">상자 진하기 <input type="range" data-k="balpha" data-s="100" min="5" max="100" step="5"></label>
+  </div>
+  <div class="cvp" id="t4" hidden>
+    <div class="tag">미리보기에서 글씨를 손가락으로 끌어 옮길 수 있어요</div>
+    <div class="cvr"><button data-pos="top">위</button><button data-pos="mid">가운데</button><button data-pos="bot">아래</button><button data-pos="l">왼쪽</button><button data-pos="c">중앙</button><button data-pos="r">오른쪽</button></div>
+    <label class="cvr">가로 <input type="range" data-k="x" data-s="100" min="0" max="100" step="1"></label>
+    <label class="cvr">세로 <input type="range" data-k="y" data-s="100" min="0" max="100" step="1"></label>
+  </div>
   <input type="file" id="covFile" accept="image/*" hidden>
-  <div class="row"><button id="covCancel">취소</button><div class="spacer"></div><button id="covSave" class="pri">저장</button></div>
+  <div class="row"><button id="covCancel">취소</button><button id="covReset">꾸밈 초기화</button><div class="spacer"></div><button id="covSave" class="pri">저장</button></div>
 </div></div>
 <input type="file" id="fPhoto" accept="image/*" multiple hidden>
 <input type="file" id="fSrc" accept="application/pdf,image/*" multiple hidden>
@@ -1175,7 +1206,25 @@ $('vClose').onclick = () => { $('voiceov').hidden = true; cancelSpeech(); };
 
 /* ═══════ 대표 이미지(타이틀 이미지) 편집: 원본 사진 + 제목 글씨 → 새 대표 사진 ═══════ */
 const COVFONT = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo","Nanum Gothic",sans-serif';
-const COV0 = { layout: 'bottom', color: '#ffffff', size: 1, dark: .6, sub: '' };
+const FX0 = { x: .5, y: .84, align: 'center', size: 1, font: 'sans', bold: true, italic: false, space: 0, rot: 0, color: '#ffffff', grad: false, color2: '#ffb347', gang: 90, stroke: false, scolor: '#000000', swidth: 6, shadow: true, shcolor: '#000000', shblur: 14, shdist: 4, glow: false, gcolor: '#ff4fd8', gsize: 24, box: false, bcolor: '#000000', balpha: .55, scrim: 'bottom', dark: .6 };
+const COV0 = FX0;
+const FONTS = { sans: COVFONT, serif: '"Noto Serif KR","Nanum Myeongjo","Batang","Apple Myungjo",serif', hand: '"Nanum Pen Script","Gamja Flower","Comic Sans MS",cursive', mono: '"D2Coding","Nanum Gothic Coding",monospace' };
+const COVPRE = [
+  ['기본', {}],
+  ['방송 자막', { color: '#ffe14d', stroke: true, scolor: '#000000', swidth: 9, shadow: true, shblur: 6, shdist: 5, scrim: 'bottom', dark: .35, y: .86 }],
+  ['불꽃 그라데이션', { grad: true, color: '#fff176', color2: '#ff5722', gang: 90, stroke: true, scolor: '#3b0a00', swidth: 7, shadow: true, shblur: 10, shdist: 5, scrim: 'bottom', dark: .5, size: 1.1 }],
+  ['네온', { color: '#ffffff', glow: true, gcolor: '#ff4fd8', gsize: 30, shadow: false, scrim: 'full', dark: .55, y: .5, size: 1.1 }],
+  ['하늘 그라데이션', { grad: true, color: '#ffffff', color2: '#7dd3fc', gang: 90, shadow: true, shblur: 16, shdist: 4, scrim: 'full', dark: .4, y: .5 }],
+  ['상자', { box: true, bcolor: '#000000', balpha: .6, shadow: false, scrim: 'none', y: .8 }],
+  ['명조 고급', { font: 'serif', bold: false, color: '#fff3d6', space: 5, shadow: true, shblur: 12, shdist: 3, scrim: 'full', dark: .45, y: .5 }],
+  ['손글씨', { font: 'hand', size: 1.25, color: '#ffffff', stroke: true, scolor: '#c2410c', swidth: 6, shadow: true, shblur: 8, shdist: 4, scrim: 'bottom', dark: .35, rot: -4 }],
+  ['굵은 외곽선', { color: '#ffffff', stroke: true, scolor: '#e03131', swidth: 12, shadow: true, shblur: 0, shdist: 8, shcolor: '#000000', scrim: 'none', y: .5, size: 1.2 }],
+];
+function fxFrom(old) {   // 예전 저장(layout/color/size/dark)도 열리게
+  const f = Object.assign({}, FX0, old || {});
+  if (old && old.layout) { const m = { bottom: { y: .84, scrim: 'bottom' }, top: { y: .16, scrim: 'top' }, center: { y: .5, scrim: 'full' }, box: { y: .8, scrim: 'none', box: true, shadow: false, balpha: Math.min(.85, (old.dark || .6) + .15) } }[old.layout]; Object.assign(f, m); delete f.layout; }
+  return f;
+}
 async function bitmapFrom(url) {   // 브라우저가 직접 못 받는 사진(유튜브 썸네일 등)은 서버가 대신 받아 준다
   if (!url) return null;
   try { const r = await fetch(url, { referrerPolicy: 'no-referrer' }); if (r.ok) return await createImageBitmap(await r.blob()); } catch (e) {}
@@ -1197,47 +1246,81 @@ function wrapCov(g, text, maxW) {
     if (line.trim()) out.push(line.trim());
   }); return out;
 }
-function composeCover(cv, bm, o) {
-  const W = 1280, H = 800; cv.width = W; cv.height = H; const g = cv.getContext('2d');
+function composeCover(cv, bm, o, guide) {
+  o = Object.assign({}, FX0, o); const W = 1280, H = 800; cv.width = W; cv.height = H; const g = cv.getContext('2d');
   g.fillStyle = '#2b2b2b'; g.fillRect(0, 0, W, H);
   if (bm) { const k = Math.max(W / bm.width, H / bm.height), w = bm.width * k, h = bm.height * k; g.drawImage(bm, (W - w) / 2, (H - h) / 2, w, h); }
-  const title = String(o.title || '').trim(), sub = String(o.sub || '').trim(); if (!title && !sub) return;
-  const M = 80, pad = o.layout === 'box' ? 44 : 0, maxW = W - M * 2 - pad * 2; let px = Math.round(104 * o.size), lines = [];
-  for (; px > 36; px -= 4) { g.font = '800 ' + px + 'px ' + COVFONT; lines = wrapCov(g, title, maxW); if (lines.length <= 3 && lines.every(l => g.measureText(l).width <= maxW)) break; }
-  const spx = Math.max(30, Math.round(px * .38)), lh = Math.round(px * 1.2), bh = lines.length * lh + (sub ? Math.round(spx * 1.5) + 10 : 0);
-  const center = o.layout === 'center' || o.layout === 'box', al = center ? 'center' : 'left', tx = center ? W / 2 : M;
-  let y0;
-  if (o.layout === 'bottom') { y0 = H - M - bh; const gr = g.createLinearGradient(0, y0 - 220, 0, H); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.55, 'rgba(0,0,0,' + o.dark * .8 + ')'); gr.addColorStop(1, 'rgba(0,0,0,' + o.dark + ')'); g.fillStyle = gr; g.fillRect(0, y0 - 220, W, H - y0 + 220); }
-  else if (o.layout === 'top') { y0 = M; const gr = g.createLinearGradient(0, 0, 0, y0 + bh + 220); gr.addColorStop(0, 'rgba(0,0,0,' + o.dark + ')'); gr.addColorStop(.45, 'rgba(0,0,0,' + o.dark * .8 + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, y0 + bh + 220); }
-  else if (o.layout === 'center') { y0 = (H - bh) / 2; g.fillStyle = 'rgba(0,0,0,' + o.dark * .8 + ')'; g.fillRect(0, 0, W, H); }
-  else { y0 = H - M - bh - pad; g.fillStyle = 'rgba(0,0,0,' + Math.min(.85, o.dark + .15) + ')'; g.beginPath(); g.roundRect(M, y0 - pad, W - M * 2, bh + pad * 2, 28); g.fill(); y0 += 0; }
-  g.textAlign = al; g.textBaseline = 'top'; g.shadowColor = 'rgba(0,0,0,.65)'; g.shadowBlur = 14; g.shadowOffsetY = 3; g.fillStyle = o.color;
-  g.font = '800 ' + px + 'px ' + COVFONT; let y = y0; lines.forEach(l => { g.fillText(l, tx, y); y += lh; });
-  if (sub) { g.font = '600 ' + spx + 'px ' + COVFONT; g.fillStyle = 'rgba(255,255,255,.92)'; g.fillText(sub, tx, y + 8); }
-  g.shadowColor = 'transparent';
+  const dk = o.dark;
+  if (o.scrim === 'bottom') { const gr = g.createLinearGradient(0, H * .4, 0, H); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,' + dk + ')'); g.fillStyle = gr; g.fillRect(0, H * .4, W, H * .6); }
+  else if (o.scrim === 'top') { const gr = g.createLinearGradient(0, 0, 0, H * .6); gr.addColorStop(0, 'rgba(0,0,0,' + dk + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H * .6); }
+  else if (o.scrim === 'full') { g.fillStyle = 'rgba(0,0,0,' + dk * .85 + ')'; g.fillRect(0, 0, W, H); }
+  const title = String(o.title || '').trim(), sub = String(o.sub || '').trim(); if (!title && !sub) return null;
+  const fam = FONTS[o.font] || FONTS.sans, wt = o.bold ? '800' : '500', it = o.italic ? 'italic ' : '', maxW = W * .84; let px = Math.round(104 * o.size), lines = [];
+  const setF = (p, w) => { g.font = it + (w || wt) + ' ' + p + 'px ' + fam; if ('letterSpacing' in g) g.letterSpacing = (o.space || 0) + 'px'; };
+  for (; px > 30; px -= 4) { setF(px); lines = wrapCov(g, title, maxW); if (lines.length <= 4 && lines.every(l => g.measureText(l).width <= maxW)) break; }
+  setF(px); const lw = lines.map(l => g.measureText(l).width); const spx = Math.max(28, Math.round(px * .38)); setF(spx, '600'); const sw = sub ? g.measureText(sub).width : 0;
+  const bw = Math.max(1, ...lw, sw), lh = Math.round(px * 1.2), bh = lines.length * lh + (sub ? Math.round(spx * 1.5) + 10 : 0);
+  g.save(); g.translate(o.x * W, o.y * H); g.rotate((o.rot || 0) * Math.PI / 180);
+  const L = -bw / 2, T = -bh / 2, pad = 38;
+  if (o.box) { g.fillStyle = hexA(o.bcolor, o.balpha); g.beginPath(); g.roundRect(L - pad, T - pad * .7, bw + pad * 2, bh + pad * 1.4, 26); g.fill(); }
+  const ang = (o.gang || 0) * Math.PI / 180, R = Math.abs(Math.cos(ang)) * bw / 2 + Math.abs(Math.sin(ang)) * bh / 2;
+  const fillS = () => { if (!o.grad) return o.color; const gr = g.createLinearGradient(-Math.cos(ang) * R, -Math.sin(ang) * R, Math.cos(ang) * R, Math.sin(ang) * R); gr.addColorStop(0, o.color); gr.addColorStop(1, o.color2); return gr; };
+  g.textAlign = o.align; g.textBaseline = 'top'; g.lineJoin = 'round'; g.miterLimit = 2;
+  const tx = o.align === 'left' ? L : o.align === 'right' ? -L : 0;
+  const draw = (t, y, p, w, solid) => {
+    setF(p, w); const fs = solid || fillS();
+    if (o.shadow) { g.save(); g.shadowColor = o.shcolor; g.shadowBlur = o.shblur; g.shadowOffsetX = g.shadowOffsetY = o.shdist; if (o.stroke) { g.lineWidth = o.swidth * 2; g.strokeStyle = o.scolor; g.strokeText(t, tx, y); } else { g.fillStyle = o.color; g.fillText(t, tx, y); } g.restore(); }
+    if (o.glow) { g.save(); g.shadowColor = o.gcolor; g.shadowBlur = o.gsize; g.fillStyle = o.gcolor; g.fillText(t, tx, y); g.fillText(t, tx, y); g.restore(); }
+    if (o.stroke) { g.lineWidth = o.swidth * 2; g.strokeStyle = o.scolor; g.strokeText(t, tx, y); }
+    g.fillStyle = fs; g.fillText(t, tx, y);
+  };
+  lines.forEach((l, i) => draw(l, T + i * lh, px, wt));
+  if (sub) draw(sub, T + lines.length * lh + 6, spx, '600', o.grad ? o.color2 : o.color);
+  if (guide) { g.shadowColor = 'transparent'; g.setLineDash([14, 10]); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.75)'; g.strokeRect(L - 14, T - 10, bw + 28, bh + 20); }
+  g.restore(); if ('letterSpacing' in g) g.letterSpacing = '0px'; g.shadowColor = 'transparent';
+  return { x: o.x * W, y: o.y * H };
 }
-const CVS = { bm: null, rawUrl: '', rawBlob: null, ...COV0 };
-function covRender() {
-  const o = { title: $('covTitle').value, sub: $('covSub').value, layout: CVS.layout, color: CVS.color, size: CVS.size, dark: CVS.dark };
-  composeCover($('covCv'), CVS.bm, o);
-  $('covLay').querySelectorAll('button').forEach(b => b.classList.toggle('pri', b.dataset.l === CVS.layout));
-  $('covCol').querySelectorAll('button').forEach(b => b.classList.toggle('pri', b.dataset.c === CVS.color));
+function hexA(h, a) { const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})/i.exec(h || '#000000') || [0, '00', '00', '00']; return 'rgba(' + parseInt(m[1], 16) + ',' + parseInt(m[2], 16) + ',' + parseInt(m[3], 16) + ',' + a + ')'; }
+const CVS = { bm: null, rawUrl: '', rawBlob: null, fx: Object.assign({}, FX0) };
+const SW = ['#ffffff', '#ffe14d', '#ff8a3d', '#ff4d4d', '#ff7ac8', '#a78bfa', '#4dabf7', '#38d9a9', '#a9e34b', '#000000'];
+function covRender(guide) {
+  const o = Object.assign({}, CVS.fx, { title: $('covTitle').value, sub: $('covSub').value });
+  composeCover($('covCv'), CVS.bm, o, guide !== false);
 }
+function covFill() {   // 값 → 입력칸
+  $('covov').querySelectorAll('[data-k]').forEach(el => { const k = el.dataset.k, v = CVS.fx[k], sc = +el.dataset.s || 1; if (el.type === 'checkbox') el.checked = !!v; else el.value = el.type === 'range' ? Math.round(v * sc) : v; });
+  $('covSw').innerHTML = SW.map(c => '<i data-c="' + c + '" style="background:' + c + '"></i>').join('');
+}
+$('covov').addEventListener('input', e => {
+  const el = e.target.closest('[data-k]'); if (!el) return; const k = el.dataset.k;
+  CVS.fx[k] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value / (+el.dataset.s || 1) : el.value; covRender();
+});
+$('covov').addEventListener('change', e => { const el = e.target.closest('[data-k]'); if (el && el.tagName === 'SELECT') { CVS.fx[el.dataset.k] = el.value; covRender(); } });
+$('covSw').onclick = e => { const i = e.target.closest('i[data-c]'); if (!i) return; CVS.fx.color = i.dataset.c; covFill(); covRender(); };
+$('covPre').innerHTML = COVPRE.map((p, i) => '<button data-p="' + i + '" style="flex:none">' + p[0] + '</button>').join('');
+$('covPre').onclick = e => { const b = e.target.closest('button[data-p]'); if (!b) return; const keep = { x: CVS.fx.x, y: CVS.fx.y }; CVS.fx = Object.assign({}, FX0, keep, COVPRE[+b.dataset.p][1]); if (COVPRE[+b.dataset.p][1].y == null) CVS.fx.y = FX0.y; covFill(); covRender(); };
+$('covTabs').onclick = e => { const b = e.target.closest('button[data-t]'); if (!b) return; $('covTabs').querySelectorAll('button').forEach(x => x.classList.toggle('pri', x === b)); ['t1', 't2', 't3', 't4'].forEach(t => { $(t).hidden = t !== b.dataset.t; }); };
+$('t4').addEventListener('click', e => { const b = e.target.closest('button[data-pos]'); if (!b) return; const f = CVS.fx, m = { top: ['y', .16], mid: ['y', .5], bot: ['y', .84], l: ['x', .25], c: ['x', .5], r: ['x', .75] }[b.dataset.pos]; f[m[0]] = m[1]; covFill(); covRender(); });
+$('covReset').onclick = () => { CVS.fx = Object.assign({}, FX0); covFill(); covRender(); };
+(() => {   // 글씨를 손가락으로 끌어 옮기기
+  const cv = $('covCv'); let d = null;
+  const pt = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
+  cv.addEventListener('pointerdown', e => { const p = pt(e); d = { dx: CVS.fx.x - p.x, dy: CVS.fx.y - p.y }; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; });
+  cv.addEventListener('pointermove', e => { if (!d) return; const p = pt(e); CVS.fx.x = Math.max(0, Math.min(1, p.x + d.dx)); CVS.fx.y = Math.max(0, Math.min(1, p.y + d.dy)); covFill(); covRender(); });
+  const end = () => { d = null; cv.style.cursor = 'grab'; covRender(); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+})();
 function covSetBm(bm, rawUrl, rawBlob) { CVS.bm = bm; CVS.rawUrl = rawUrl || ''; CVS.rawBlob = rawBlob || null; $('covHint').textContent = bm ? '' : '이 사진은 불러올 수 없어요. 사진을 올리거나 AI로 만들어 보세요'; covRender(); }
 async function openCover() {
-  const row = S.row; if (!row || S.ro) return; const d = row.data, fx = Object.assign({}, COV0, d.coverFx || {});
-  Object.assign(CVS, fx, { bm: null, rawUrl: '', rawBlob: null });
-  $('covTitle').value = fx.title || d.title || ''; $('covSub').value = fx.sub || ''; $('covSize').value = Math.round(CVS.size * 100); $('covDark').value = Math.round(CVS.dark * 100);
+  const row = S.row; if (!row || S.ro) return; const d = row.data, saved = d.coverFx || {}, fx = fxFrom(saved);
+  Object.assign(CVS, { fx, bm: null, rawUrl: '', rawBlob: null });
+  $('covTitle').value = saved.title || d.title || ''; $('covSub').value = saved.sub || ''; covFill();
   $('covStrip').hidden = true; $('covov').hidden = false; $('covHint').textContent = '사진 불러오는 중…'; covRender();
   const cands = [d.coverRaw, d.cover, d.coverAlt, d.source && d.source.cover2].filter((x, i, a) => x && a.indexOf(x) === i);
   for (const u of cands) { const bm = await bitmapFrom(u); if ($('covov').hidden) return; if (bm) { covSetBm(bm, u); return; } }
   covSetBm(null);
 }
 $('covTitle').oninput = $('covSub').oninput = covRender;
-$('covLay').onclick = e => { const b = e.target.closest('button[data-l]'); if (b) { CVS.layout = b.dataset.l; covRender(); } };
-$('covCol').onclick = e => { const b = e.target.closest('button[data-c]'); if (b) { CVS.color = b.dataset.c; covRender(); } };
-$('covSize').oninput = e => { CVS.size = +e.target.value / 100; covRender(); };
-$('covDark').oninput = e => { CVS.dark = +e.target.value / 100; covRender(); };
 $('covUp').onclick = () => $('covFile').click();
 $('covFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { covSetBm(await createImageBitmap(f), '', f); } catch (x) { toast('사진을 열지 못했어요'); } };
 $('covStepBtn').onclick = () => {
@@ -1259,11 +1342,11 @@ $('covSave').onclick = async () => {
   if (!CVS.bm) { toast('먼저 사진을 골라 주세요'); return; }
   $('covSave').disabled = true; busy(true, '대표 이미지 저장 중…');
   try {
-    const blob = await new Promise(r => $('covCv').toBlob(r, 'image/jpeg', .88));
+    covRender(false); const blob = await new Promise(r => $('covCv').toBlob(r, 'image/jpeg', .9));
     const url = await upload(blob); let raw = CVS.rawUrl;
     if (!raw && CVS.rawBlob) raw = await upload(await toJpeg(CVS.rawBlob, 1600, .85));
     const oldCover = d.cover, oldRaw = d.coverRaw;
-    d.cover = url; d.coverAlt = ''; d.coverRaw = raw || ''; d.coverFx = { layout: CVS.layout, color: CVS.color, size: CVS.size, dark: CVS.dark, sub: $('covSub').value.trim() };
+    d.cover = url; d.coverAlt = ''; d.coverRaw = raw || ''; d.coverFx = Object.assign({}, CVS.fx, { sub: $('covSub').value.trim() });
     if (d.title !== $('covTitle').value.trim()) d.coverFx.title = $('covTitle').value.trim();
     persist(row); paintImg(row, 'cover');
     const del = []; if (oldCover && oldCover !== d.coverRaw && oldCover !== url) del.push(oldCover); if (oldRaw && oldRaw !== d.coverRaw && oldRaw !== oldCover) del.push(oldRaw);
@@ -1275,9 +1358,9 @@ async function autoTitleCover(row) {   // 유튜브·웹에서 가져온 사진�
   const d = row.data, t = d.source && d.source.type; if (S.ro || !(t === 'youtube' || t === 'web') || !d.cover || pathOf(d.cover) || d.coverRaw) return;
   let bm = null, rawUrl = ''; for (const u of [d.cover, d.coverAlt]) { if (!u) continue; bm = await bitmapFrom(u); if (bm) { rawUrl = u; break; } }
   if (!bm) return;
-  const cv = document.createElement('canvas'); composeCover(cv, bm, Object.assign({ title: d.title }, COV0));
+  const cv = document.createElement('canvas'); composeCover(cv, bm, Object.assign({ title: d.title }, FX0));
   const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .88)); const url = await upload(blob);
-  d.coverRaw = rawUrl; d.cover = url; d.coverAlt = ''; d.coverFx = Object.assign({}, COV0); persist(row); paintImg(row, 'cover');
+  d.coverRaw = rawUrl; d.cover = url; d.coverAlt = ''; d.coverFx = Object.assign({}, FX0); persist(row); paintImg(row, 'cover');
 }
 $('cX').onclick = () => closeCook(false);
 $('cPrev').onclick = () => goto(G.i - 1, true);

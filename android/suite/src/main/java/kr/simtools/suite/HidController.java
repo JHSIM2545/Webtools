@@ -31,7 +31,7 @@ import java.util.concurrent.Executors;
 public class HidController {
     interface Listener { void onChange(); }
 
-    private static final int[] DESC = {
+    static final int[] DESC = {
         // ── 키보드 (Report ID 1)
         0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x85, 0x01,
         0x05, 0x07, 0x19, 0xE0, 0x29, 0xE7, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x08, 0x81, 0x02,
@@ -143,7 +143,13 @@ public class HidController {
     private final int[] keys = new int[6];
     private double wAcc = 0, pAcc = 0;
 
-    HidController(Context c, Listener l) { ctx = c; listener = l; }
+    /** 폰을 BLE 키보드·리모컨으로 보이게 하는 경로 (애플 TV·셋톱박스용) */
+    final BleHid ble;
+
+    HidController(Context c, Listener l) {
+        ctx = c; listener = l;
+        ble = new BleHid(c, l, this::releaseAll);
+    }
 
     // ───────────────── 시작·종료 ─────────────────
     synchronized void start() {
@@ -175,6 +181,7 @@ public class HidController {
     }
 
     synchronized void stop() {
+        try { ble.stop(); } catch (Exception e) { /* 무시 */ }
         try { stopScan(); if (rxOn) { ctx.unregisterReceiver(rx); rxOn = false; } } catch (Exception e) { /* 무시 */ }
         try {
             if (hid != null) { hid.unregisterApp(); if (adapter != null) adapter.closeProfileProxy(BluetoothProfile.HID_DEVICE, hid); }
@@ -285,6 +292,7 @@ public class HidController {
                 }
             }
             o.put("hosts", arr);
+            ble.fill(o);
             o.put("scan", scanning);
             boolean disc = false; String nm = "";
             try {
@@ -352,7 +360,7 @@ public class HidController {
     }
 
     private void run(String ev, JSONObject p) throws Exception {
-        if (host == null || hid == null) return;
+        if (!(host != null && hid != null) && !ble.ready()) return;
         switch (ev) {
             case "f": {                                   // 이동·스크롤·확대 묶음
                 int x = p.optInt("x"), y = p.optInt("y");
@@ -426,8 +434,11 @@ public class HidController {
 
     private void send(int id, byte[] data) {
         BluetoothDevice h = host; BluetoothHidDevice d = hid;
-        if (h == null || d == null) return;
-        try { d.sendReport(h, id, data); } catch (Exception e) { /* 무시 */ }
+        if (h != null && d != null) {
+            try { d.sendReport(h, id, data); } catch (Exception e) { /* 무시 */ }
+            return;
+        }
+        ble.send(id, data);
     }
 
     private void releaseAll() {

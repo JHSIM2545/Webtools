@@ -303,6 +303,15 @@ a.apk:hover{border-color:var(--accent)}
   <h2>연결 <button class="ibtn" data-close>✕</button></h2>
   <div class="tabs" id="modeTabs" style="display:none"><button data-md="bt">차량 (블루투스)</button><button data-md="pc">PC (연결 코드)</button></div>
   <div id="btPart" class="fld">
+  <h3>애플 TV · 셋톱박스 (BLE 리모컨)</h3>
+  <div class="note"><ol>
+    <li>아래 <b>BLE 리모컨으로 등록</b>을 누릅니다.</li>
+    <li>애플 TV <b>설정 → 리모컨 및 기기 → Bluetooth</b> 의 "기타 기기"에서 <b>이 폰 이름</b>을 선택합니다.</li>
+    <li>폰의 페어링 요청을 승인하고, 연결되면 <b>리모컨 탭</b>으로 조작합니다.</li>
+  </ol></div>
+  <button class="pri" id="bleBtn">BLE 리모컨으로 등록</button>
+  <div class="note" id="bleStat"></div>
+  <h3>차량 · PC (일반 블루투스)</h3>
   <div class="note"><ol>
     <li>차량 블루투스 화면을 <b>마우스·키보드 등 주변 기기 연결</b> 모드로 둡니다.</li>
     <li>아래 <b>주변 기기 검색</b>을 눌러 차량 이름(예: G80CAR)을 찾고 <b>페어링</b>을 누릅니다.</li>
@@ -663,7 +672,20 @@ function renderDiag() {
     + (t.reg ? '' : '<br>HID 서비스 ' + ok(t.proxy) + (t.proxyMsg ? ' · ' + escH(t.proxyMsg) : '') + (t.rxErr ? '<br>수신기 오류: ' + escH(t.rxErr) : '') + (t.regErr ? '<br>⚠ ' + escH(t.regErr) : '') + '<br>시도 ' + (t.regTry || 0) + '회');
   const rb = $('btRereg'); if (rb) rb.style.display = t.reg ? 'none' : '';
 }
-function btRefresh() { try { BT_ST = JSON.parse(window.SimPadBT.state()); } catch (e) {} setStat(); renderBt(); renderDiag(); }
+function renderBle() {
+  const b = BT_ST.ble, btn = $('bleBtn'), st = $('bleStat');
+  if (!btn) return;
+  if (!b) { btn.style.display = 'none'; st.textContent = '이 앱 버전은 BLE 리모컨을 지원하지 않습니다. 앱을 업데이트해 주세요.'; return; }
+  btn.style.display = '';
+  btn.textContent = b.want ? 'BLE 리모컨 등록 중지' : 'BLE 리모컨으로 등록';
+  const ok = v => v ? '✅' : '❌';
+  st.innerHTML = b.want
+    ? '서비스 ' + ok(b.svc) + ' · 폰 찾기 신호 ' + ok(b.adv) + ' · 연결 ' + ok(b.conn) + (b.conn ? ' (' + escH(b.host) + ')' : '')
+      + (b.step ? '<br>' + escH(b.step) : '') + (b.err ? '<br>⚠ ' + escH(b.err) : '')
+      + (b.adv ? '<br>이제 애플 TV 블루투스 화면에서 <b>' + escH(BT_ST.name || '이 폰') + '</b> 을 찾아 선택하세요.' : '')
+    : '';
+}
+function btRefresh() { try { BT_ST = JSON.parse(window.SimPadBT.state()); } catch (e) {} setStat(); renderBt(); renderDiag(); renderBle(); }
 function paintMode() {
   const bt = useBt();
   $('modeTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.md === (bt ? 'bt' : 'pc')));
@@ -686,6 +708,7 @@ if (BT) {
   $('bCode').onclick = () => { close('ovSet'); paintMode(); if (useBt()) btRefresh(); open('ovBt'); };
   $('bApk').style.display = 'none';
   $('btDisc').onclick = () => { try { window.SimPadBT.discoverable(); } catch (e) { toast('요청 실패: ' + e); } setTimeout(btRefresh, 800); };
+  $('bleBtn').onclick = () => { try { (BT_ST.ble && BT_ST.ble.want) ? window.SimPadBT.bleStop() : window.SimPadBT.bleStart(); } catch (e) { toast('실패: ' + e); } setTimeout(btRefresh, 600); setTimeout(btRefresh, 2000); };
   $('btRereg').onclick = () => { try { window.SimPadBT.reregister(); } catch (e) { toast('실패: ' + e); } toast('다시 등록하는 중…'); setTimeout(btRefresh, 1500); };
   window.__btDisc = r => {
     toast(r === 'ok' ? '5분간 차량에서 이 폰이 보입니다' : r === 'denied' ? '허용 창에서 거부됨 — 다시 눌러 "허용"을 선택하세요'

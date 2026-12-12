@@ -163,6 +163,18 @@ public class PadActivity extends Activity {
             });
         }
         @JavascriptInterface public void stopScan() { hid.stopScan(); }
+        /** 애플 TV·셋톱박스용: 폰을 BLE 키보드·리모컨으로 광고 */
+        @JavascriptInterface public void bleStart() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 31 && (checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) != PackageManager.PERMISSION_GRANTED
+                        || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)) {
+                    requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_SCAN}, 1);
+                    return;
+                }
+                hid.ble.start();
+            });
+        }
+        @JavascriptInterface public void bleStop() { hid.ble.stop(); }
         @JavascriptInterface public void reregister() { hid.reRegister(); }
         @JavascriptInterface public void pair(String addr) { hid.pair(addr); }
         @JavascriptInterface public boolean unpair(String addr) { return hid.unpair(addr); }

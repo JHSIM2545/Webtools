@@ -65,7 +65,7 @@ main{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:
 .rcmode .panel{overflow:hidden}
 .rcmode #t-rc{flex:1;min-height:0;align-items:center;justify-content:center}
 /* 리모컨 */
-.remote{align-self:center;flex:none;width:300px;display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px;border-radius:34px;background:linear-gradient(180deg,#23221d,#16150f);border:1px solid #3a382f;box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07)}
+.remote{align-self:center;flex:none;width:360px;display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px;border-radius:34px;background:linear-gradient(180deg,#23221d,#16150f);border:1px solid #3a382f;box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07)}
 .remote button{font-family:inherit;color:#e7e3d2;-webkit-tap-highlight-color:transparent;transition:transform .06s,filter .06s}
 .remote button:active:not(:disabled){transform:scale(.93);filter:brightness(1.4)}
 .rb{border-radius:50%;border:1px solid #403d33;background:linear-gradient(180deg,#34322a,#24231d);box-shadow:0 2px 4px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)}
@@ -75,17 +75,18 @@ main{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:
 .rb.pwr{width:50px;height:50px;font-size:22px;color:#ff8a80;border-color:#6b3a37;background:linear-gradient(180deg,#4a2a28,#311c1a)}
 .rcL,.rcR{display:contents}
 .rc-top{display:flex;justify-content:space-between;align-items:center}
-.ring{position:relative;width:200px;height:200px;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 50% 35%,#3a382f,#1d1c16);border:1px solid #46433a;box-shadow:0 4px 10px rgba(0,0,0,.55),inset 0 2px 6px rgba(255,255,255,.07)}
+.ring{position:relative;width:188px;height:188px;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 50% 35%,#3a382f,#1d1c16);border:1px solid #46433a;box-shadow:0 4px 10px rgba(0,0,0,.55),inset 0 2px 6px rgba(255,255,255,.07)}
 .rd{position:absolute;width:64px;height:64px;background:transparent;border:0;font-size:20px;color:#cfcab4;border-radius:50%}
-.rd.u{top:4px;left:68px}.rd.d{bottom:4px;left:68px}.rd.l{left:4px;top:68px}.rd.r{right:4px;top:68px}
-.okb{position:absolute;left:60px;top:60px;width:80px;height:80px;border-radius:50%;font-size:17px;font-weight:800;letter-spacing:1px;color:#fff;border:1px solid var(--accent)!important;background:linear-gradient(180deg,#8d8873,#5c5842);box-shadow:0 2px 6px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.25)}
+.rd.u{top:3px;left:62px}.rd.d{bottom:3px;left:62px}.rd.l{left:3px;top:62px}.rd.r{right:3px;top:62px}
+.okb{position:absolute;left:56px;top:56px;width:76px;height:76px;border-radius:50%;font-size:17px;font-weight:800;letter-spacing:1px;color:#fff;border:1px solid var(--accent)!important;background:linear-gradient(180deg,#8d8873,#5c5842);box-shadow:0 2px 6px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.25)}
 .rc-nav,.rc-media{display:flex;justify-content:space-around;align-items:center}
 .rc-mid{display:flex;justify-content:space-around;align-items:center}
-.rock{width:56px;height:108px;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;border-radius:30px;background:linear-gradient(180deg,#2c2a23,#1d1c16);border:1px solid #403d33;box-shadow:0 2px 5px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07);overflow:hidden}
+.rock{width:58px;height:132px;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;border-radius:30px;background:linear-gradient(180deg,#2c2a23,#1d1c16);border:1px solid #403d33;box-shadow:0 2px 5px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07);overflow:hidden}
 .rock button{min-height:0;padding:0;line-height:1;background:transparent;border:0;font-size:22px;font-weight:700}
 .rock span{text-align:center;font-size:10px;letter-spacing:2px;color:var(--sub);font-weight:700;padding:1px 0}
-.rc-num{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 12px;padding:0 6px}
-.rc-num button{height:38px;border-radius:19px;font-size:19px;font-weight:700;border:1px solid #403d33;background:linear-gradient(180deg,#34322a,#24231d);box-shadow:0 2px 3px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07)}
+.rc-core{display:flex;align-items:center;justify-content:space-between;padding:0 2px}
+.rc-num{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:0 2px}
+.rc-num button{height:40px;border-radius:20px;font-size:19px;font-weight:700;border:1px solid #403d33;background:linear-gradient(180deg,#34322a,#24231d);box-shadow:0 2px 3px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07)}
 .rc-num button.ghost{visibility:hidden}
 .rc-col{display:flex;gap:10px;padding:0 4px}
 .rc-col button{flex:1;height:10px;border-radius:5px;border:0;background:var(--c);box-shadow:0 1px 3px rgba(0,0,0,.5);padding:0}
@@ -141,7 +142,7 @@ a.apk:hover{border-color:var(--accent)}
   header{padding:6px 12px;padding-top:calc(6px + env(safe-area-inset-top))}
   .panel{overflow-y:auto;scrollbar-width:none}
   .rcmode main{grid-template-columns:minmax(0,1fr)}
-  .remote{width:620px;flex-direction:row;gap:18px;align-items:center}
+  .remote{width:700px;flex-direction:row;gap:20px;align-items:center}
   .rcL,.rcR{display:flex;flex-direction:column;gap:10px;flex:1;min-width:0}
   .rcmode .panel{overflow:hidden}
   .devname{padding:3px 12px 2px;flex-direction:row;gap:10px;justify-content:center;align-items:baseline}
@@ -239,32 +240,32 @@ a.apk:hover{border-color:var(--accent)}
           <button class="rb sm" data-k="search"><i>⌕</i><small>검색</small></button>
           <button class="rb sm" data-k="info"><i>ⓘ</i><small>정보</small></button>
         </div>
-        <div class="ring">
+        <div class="rc-core">
+          <div class="rock">
+            <button data-k="volUp" aria-label="볼륨 올리기">＋</button>
+            <span>VOL</span>
+            <button data-k="volDown" aria-label="볼륨 내리기">－</button>
+          </div>
+          <div class="ring">
           <button class="rd u" data-k="up" aria-label="위">▲</button>
           <button class="rd l" data-k="left" aria-label="왼쪽">◀</button>
           <button class="rd r" data-k="right" aria-label="오른쪽">▶</button>
           <button class="rd d" data-k="down" aria-label="아래">▼</button>
           <button class="okb" data-k="enter">OK</button>
         </div>
-        <div class="rc-nav">
-          <button class="rb sm" data-k="acBack"><i>↩</i><small>뒤로</small></button>
-          <button class="rb sm" data-k="acHome"><i>⌂</i><small>홈</small></button>
-          <button class="rb sm" data-k="menu"><i>☰</i><small>메뉴</small></button>
-        </div>
-       </div>
-       <div class="rcR">
-        <div class="rc-mid">
-          <div class="rock">
-            <button data-k="volUp" aria-label="볼륨 올리기">＋</button>
-            <span>VOL</span>
-            <button data-k="volDown" aria-label="볼륨 내리기">－</button>
-          </div>
-          <button class="rb sm mute" data-k="mute"><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke-width="1.4"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg></i><small>음소거</small></button>
           <div class="rock">
             <button data-k="chUp" aria-label="채널 올리기">＋</button>
             <span>CH</span>
             <button data-k="chDown" aria-label="채널 내리기">－</button>
           </div>
+        </div>
+       </div>
+       <div class="rcR">
+        <div class="rc-nav">
+          <button class="rb sm" data-k="acBack"><i>↩</i><small>뒤로</small></button>
+          <button class="rb sm" data-k="acHome"><i>⌂</i><small>홈</small></button>
+          <button class="rb sm" data-k="menu"><i>☰</i><small>메뉴</small></button>
+          <button class="rb sm" data-k="mute"><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke-width="1.4"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg></i><small>음소거</small></button>
         </div>
         <div class="rc-media">
           <button class="rb sm" data-k="rew" aria-label="되감기"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M11 6v12l-8.5-6zM21 6v12l-8.5-6z"/></svg></button>
@@ -272,10 +273,7 @@ a.apk:hover{border-color:var(--accent)}
           <button class="rb sm" data-k="ff" aria-label="빨리감기"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M13 6v12l8.5-6zM3 6v12l8.5-6z"/></svg></button>
         </div>
         <div class="rc-num">
-          <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
-          <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
-          <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
-          <button class="ghost" disabled></button><button data-k="0">0</button><button class="ghost" disabled></button>
+          <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="0">0</button>
         </div>
         <div class="rc-col">
           <button data-k="red" style="--c:#d9534f" aria-label="빨강"></button>

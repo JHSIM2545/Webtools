@@ -394,6 +394,14 @@ public class HidController {
             }
             case "k": {                                   // 키 하나
                 String k = p.optString("k"), a = p.optString("a", "p");
+                final Integer nav = viaBle() ? NAV.get(k) : null;
+                if (nav != null && !"d".equals(a) && !"u".equals(a)) {   // Apple TV: 순정 리모컨처럼 메뉴 이동 사용 코드로 보낸다
+                    long gap = 200 - (System.currentTimeMillis() - lastTapEnd);
+                    if (gap > 0) Thread.sleep(gap);
+                    consumer(nav);
+                    lastTapEnd = System.currentTimeMillis();
+                    break;
+                }
                 if ("d".equals(a)) press(k); else if ("u".equals(a)) release(k); else {
                     if (viaBle()) {                      // 연타해도 호스트가 '누른 채'로 보지 않도록 탭 사이 간격 확보
                         long gap = 200 - (System.currentTimeMillis() - lastTapEnd);
@@ -444,7 +452,7 @@ public class HidController {
 
     private void consumer(int usage) {
         send(3, new byte[]{(byte) (usage & 0xFF), (byte) (usage >> 8)});
-        if (viaBle()) { try { Thread.sleep(45); } catch (InterruptedException e) { /* 무시 */ } }
+        if (viaBle()) { try { Thread.sleep(90); } catch (InterruptedException e) { /* 무시 */ } }
         send(3, new byte[]{0, 0});
         if (viaBle()) { try { Thread.sleep(40); } catch (InterruptedException e) { /* 무시 */ } send(3, new byte[]{0, 0}); }   // 뗌 신호 한 번 더 (유실 대비)
     }
@@ -470,6 +478,7 @@ public class HidController {
     private static final Map<String, Integer> MOD = new HashMap<>();
     private static final Map<String, Integer> KEY = new HashMap<>();
     private static final Map<String, Integer> CONS = new HashMap<>();
+    private static final Map<String, Integer> NAV = new HashMap<>();   // 방향키·확인 → Consumer 메뉴 사용 코드
     static {
         MOD.put("ctrl", 0x01); MOD.put("shift", 0x02); MOD.put("alt", 0x04); MOD.put("win", 0x08);
         for (int i = 0; i < 26; i++) KEY.put(String.valueOf((char) ('a' + i)), 0x04 + i);
@@ -485,6 +494,7 @@ public class HidController {
         CONS.put("next", 0xB5); CONS.put("prev", 0xB6); CONS.put("stop", 0xB7);
         CONS.put("acHome", 0x223); CONS.put("acBack", 0x224);
         // 셋톱박스 리모컨용 (HID Consumer 사용 코드)
+        NAV.put("up", 0x42); NAV.put("down", 0x43); NAV.put("left", 0x44); NAV.put("right", 0x45);
         CONS.put("power", 0x30); CONS.put("menu", 0x40); CONS.put("guide", 0x8D);
         CONS.put("chUp", 0x9C); CONS.put("chDown", 0x9D);
         CONS.put("ff", 0xB3); CONS.put("rew", 0xB4); CONS.put("info", 0x1BD); CONS.put("search", 0x221);

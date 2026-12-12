@@ -238,6 +238,15 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #clock,body.scr-clock.mode
 .tvapps{margin-top:12px}.tvapps .row{gap:8px;margin-top:6px}.tvapps button{padding:8px 12px;border-radius:10px;border:1px solid #403d33;background:#24231d;color:#eee}
 .nk{display:inline-flex;gap:6px;align-items:center;margin:4px 6px 0 0;padding:4px 10px;border-radius:99px;border:1px solid var(--line);font-size:12px}
 .nk button{border:0;background:none;color:#ffb3b3;font-size:13px;padding:0}
+#talkBadge{position:absolute;left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));z-index:6;pointer-events:none;display:flex;flex-direction:column;gap:2px;max-width:70%;padding:.45em .8em;border-radius:16px;border:2px solid #4b5563;background:rgba(17,24,32,.92);color:#fff;font-size:clamp(26px,7.4vmin,44px);line-height:1.15;box-shadow:0 2px 10px rgba(0,0,0,.45)}
+#talkBadge b{white-space:nowrap}
+#talkBadge small{font-size:.55em;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#talkBadge[data-s=wait]{border-color:#22c55e}
+#talkBadge[data-s=listening]{background:#1d4ed8;border-color:#93c5fd}
+#talkBadge[data-s=thinking]{background:#b45309;border-color:#fcd34d}
+#talkBadge[data-s=speaking],#talkBadge[data-s=talk]{background:#7e22ce;border-color:#d8b4fe}
+#talkBadge[data-s=alert]{background:#b91c1c;border-color:#fca5a5}
+body.scr-clock.mode-robot #clock{margin-top:clamp(66px,19vmin,112px)}
 </style>
 </head>
 <body class="mode-robot">
@@ -254,6 +263,7 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #clock,body.scr-clock.mode
   </header>
   <div id="alertBar" hidden><span id="alertText"></span><button id="btnAck">확인</button></div>
   <main id="stage">
+    <div id="talkBadge" role="status" data-s="off"><b>⏹ 정지</b><small></small></div>
     <div id="cam"><video id="video" playsinline muted autoplay></video><canvas id="ov"></canvas></div>
     <section id="robot">
       <svg id="face" viewBox="0 0 240 180" data-state="sleepy" aria-label="홈봇 얼굴">
@@ -601,6 +611,23 @@ function leaveStandby(){ standby=false; clearTimeout(scanT); gz(0,0); }
 function setFace(s){
   if(standby&&s!=='standby') leaveStandby();
   face.dataset.state=s; $('#stateLabel').textContent=LABEL[s]||s;
+  paintBadge();
+}
+// 좌측 상단 큰 표시: 지금 부르면 되는 때(호출 대기)인지, 대화 중(듣기·생각·말하기)인지
+let badgeKey='';
+function paintBadge(){
+  const e=$('#talkBadge'), st=face.dataset.state, nick=(S.nick||'').trim();
+  let k,t,sub='';
+  if(alertActive){ k='alert'; t='⚠ 경고'; sub='확인이 필요해요'; }
+  else if(st==='listening'){ k='listening'; t='🎙 대화 중'; sub='듣는 중 · 말씀하세요'; }
+  else if(st==='thinking'){ k='thinking'; t='💭 대화 중'; sub='생각 중'; }
+  else if(speaking||st==='speaking'){ k='speaking'; t='🔊 대화 중'; sub='말하는 중'; }
+  else if(!running){ k='off'; t='⏹ 정지'; sub='▶ 시작을 누르세요'; }
+  else if(convOn){ k='talk'; t='💬 대화 중'; }
+  else if(wakeOn&&nick){ k='wait'; t='👂 호출 대기'; sub='"'+nick+'" 하고 부르세요'; }
+  else { k='off'; t='✋ 터치 대기'; sub=nick?'호출어 꺼짐':'애칭 없음 · 화면을 터치하세요'; }
+  if(badgeKey===k+t+sub) return; badgeKey=k+t+sub;
+  e.dataset.s=k; e.querySelector('b').textContent=t; e.querySelector('small').textContent=sub;
 }
 function say(text, who){
   $('#say').textContent = (who==='user'?'🧑 ':'🤖 ')+text;
@@ -3046,7 +3073,7 @@ $('#bNick').onclick=()=>{
 };
 applyScreen();
 
-setFace('sleepy');
+setFace('sleepy'); setInterval(paintBadge,200);
 log('홈봇 프로토타입 v0.1 준비됨','info');
 </script>
 </body>

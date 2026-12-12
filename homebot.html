@@ -212,6 +212,8 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #clock,body.scr-clock.mode
 @keyframes flT{0%{opacity:1;transform:rotateX(0)}100%{opacity:1;transform:rotateX(-90deg)}}
 @keyframes flB{0%{opacity:1;transform:rotateX(90deg)}100%{opacity:1;transform:rotateX(0)}}
 .fl-ap{position:absolute;left:8px;bottom:6px;z-index:3;font-size:calc(var(--w) * .11);font-weight:700;color:var(--cfg)}
+.c-dow{color:var(--cdow,var(--cfg));fill:var(--cdow,var(--cfg))}
+.c-date{color:var(--cdate,var(--cfg));fill:var(--cdate,var(--cfg))}
 .fl-date{margin-top:2cqh;color:var(--cfg);font-size:min(5cqw,6cqh);font-weight:600}
 /* ---- 화면 꾸미기 / 리모컨 시트 ---- */
 .full{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:12;display:flex;align-items:flex-end}
@@ -268,7 +270,7 @@ body.scr-clock.mode-robot #clock{margin-top:calc(var(--hb) * 2 + 14px)}
 @keyframes wfWave{0%{opacity:.18}12%,56%{opacity:1}74%,100%{opacity:.18}}
 body.mode-robot #cam{top:calc(var(--hb) + 14px + env(safe-area-inset-top))}
 /* ---- 시계 아래 날씨 ---- */
-#wx{display:none;flex:none;align-items:center;justify-content:center;gap:8px;color:var(--cfg);text-shadow:0 0 6px var(--cbg);font-size:calc(var(--hb) * .34);white-space:nowrap}
+#wx{display:none;flex:none;align-items:center;justify-content:center;gap:8px;color:var(--cwx,var(--cfg));text-shadow:0 0 6px var(--cbg);font-size:calc(var(--hb) * .34);white-space:nowrap}
 #wx[hidden]{display:none!important}
 #wx{position:absolute;height:var(--hb);top:calc(var(--hb) + 14px);left:50%;transform:translateX(-50%);z-index:4;pointer-events:none}      /* 세로 위치는 placeWx() 가 시계 숫자 바로 위로 */
 body.scr-clock.mode-robot #wx{display:flex}
@@ -384,7 +386,7 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
       <label class="lbl">색상 조합</label>
       <div class="seg" id="segTheme"></div>
       <label class="lbl">색 직접 고르기</label>
-      <div class="seg" id="segTarget"><button data-v="fg">글자색</button><button data-v="bg">배경색</button><button data-v="plate">판 색(문자판·카드)</button></div>
+      <div class="seg" id="segTarget"><button data-v="fg">시각색</button><button data-v="dowC">요일색</button><button data-v="dateC">날짜색</button><button data-v="wxC">날씨색</button><button data-v="bg">배경색</button><button data-v="plate">판 색(문자판·카드)</button></div>
       <div class="sw" id="swatches"></div>
       <label class="lbl">색상</label><input type="range" id="rHue" min="0" max="359" step="1">
       <label class="lbl">밝기</label><input type="range" id="rLight" min="0" max="100" step="1">
@@ -2976,12 +2978,15 @@ async function fetchWx(){
   wxBusy=true; const want=CLK.city;
   try{
     let c=want==='auto'?await herePos():null, place=c?await placeName(c):'';
+    const located=!!c;
+    if(located){ CLK.lastPos={c,name:place}; store('homebot.settings',S); }
+    else if(want==='auto'&&CLK.lastPos){ c=CLK.lastPos.c; place=CLK.lastPos.name; }
     if(!c){ const n=want==='auto'?CLK.fallbackCity||'서울':want; c=CITY[n]||CITY['서울']; place=want==='auto'?n+' (위치 확인 안 됨)':n; }
     const j=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c[0]}&longitude=${c[1]}&current=temperature_2m,weather_code,is_day`)).json();
     const cur=j&&j.current; if(!cur||typeof cur.temperature_2m!=='number') throw new Error('날씨 응답 없음');
     if(want!==CLK.city) return;
     wx={temp:Math.round(cur.temperature_2m),code:Number(cur.weather_code)||0,day:cur.is_day!==0,place};
-    wxAt=Date.now(); paintWx();
+    wxAt=want==='auto'&&!located?Date.now()-13*60e3:Date.now(); paintWx();
   }catch{ wxAt=Date.now()-13*60e3; }      // 실패하면 2분 뒤 다시
   finally{ wxBusy=false; }
 }
@@ -2996,14 +3001,14 @@ function sevenTime(t,x,y){      // HH:MM (폭 290 × 높이 100)
 function svgDigital(t,wide){
   const small=[t.ap,CLK.sec?':'+t.s:''].join(' ').trim();
   const txt=(x,y,size,str,anchor='middle',w=700)=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="${w}" text-anchor="${anchor}">${str}</text>`;
-  if(wide) return `<svg class="ck-svg" viewBox="0 0 470 140"><g fill="${CLK.fg}">${sevenTime(t,10,20)}${txt(392,48,24,t.dow)}<rect x="326" y="66" width="132" height="2"/>${txt(392,100,24,t.md)}${txt(300,136,15,small,'end')}</g></svg>`;
-  return `<svg class="ck-svg" viewBox="0 0 310 230"><g fill="${CLK.fg}">${sevenTime(t,10,30)}${txt(300,154,18,small,'end')}<rect x="10" y="166" width="290" height="2"/>${txt(10,200,26,t.md+' '+t.dow[0],'start')}</g></svg>`;
+  if(wide) return `<svg class="ck-svg" viewBox="0 0 470 140"><g fill="${CLK.fg}">${sevenTime(t,10,20)}${txt(392,48,24,`<tspan class="c-dow">${t.dow}</tspan>`)}<rect x="326" y="66" width="132" height="2"/>${txt(392,100,24,`<tspan class="c-date">${t.md}</tspan>`)}${txt(300,136,15,small,'end')}</g></svg>`;
+  return `<svg class="ck-svg" viewBox="0 0 310 230"><g fill="${CLK.fg}">${sevenTime(t,10,30)}${txt(300,154,18,small,'end')}<rect x="10" y="166" width="290" height="2"/>${txt(10,200,26,`<tspan class="c-date">${t.md}</tspan> <tspan class="c-dow">${t.dow[0]}</tspan>`,'start')}</g></svg>`;
 }
 function svgBig(t,wide){
   const extra=[t.ap,CLK.sec?t.s+'초':''].join(' ').trim();
   const T=(x,y,size,str,w)=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="${w}" text-anchor="middle">${str}</text>`;
-  if(wide) return `<svg class="ck-svg" viewBox="0 0 400 180"><g fill="${CLK.fg}">${T(200,128,128,t.h.trim()+':'+t.m,800)}${T(200,164,19,`${t.md} ${t.dow} ${extra}`,500)}</g></svg>`;
-  return `<svg class="ck-svg" viewBox="0 0 220 330"><g fill="${CLK.fg}">${T(110,132,150,t.h.trim(),800)}${T(110,270,150,t.m,200)}${T(110,312,18,`${t.md} ${t.dow} ${extra}`,500)}</g></svg>`;
+  if(wide) return `<svg class="ck-svg" viewBox="0 0 400 180"><g fill="${CLK.fg}">${T(200,128,128,t.h.trim()+':'+t.m,800)}${T(200,164,19,`<tspan class="c-date">${t.md}</tspan> <tspan class="c-dow">${t.dow}</tspan> ${extra}`,500)}</g></svg>`;
+  return `<svg class="ck-svg" viewBox="0 0 220 330"><g fill="${CLK.fg}">${T(110,132,150,t.h.trim(),800)}${T(110,270,150,t.m,200)}${T(110,312,18,`<tspan class="c-date">${t.md}</tspan> <tspan class="c-dow">${t.dow}</tspan> ${extra}`,500)}</g></svg>`;
 }
 const ROMAN=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
 function svgAnalog(t,d){
@@ -3018,7 +3023,7 @@ function svgAnalog(t,d){
   const m=d.getMinutes()+d.getSeconds()/60, h=d.getHours()%12+m/60;
   const hand=(deg,len,w,c)=>`<line x1="100" y1="112" x2="100" y2="${100-len}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" transform="rotate(${deg.toFixed(1)} 100 100)"/>`;
   const rim=f==='minimal'?'':`<circle cx="100" cy="100" r="96" fill="none" stroke="${CLK.fg}" stroke-opacity=".8" stroke-width="${f==='dots'?1:3}"/>`;
-  return `<svg class="ck-svg" viewBox="0 0 200 224"><circle cx="100" cy="100" r="97" fill="${CLK.plate}"/>${rim}${marks}${hand(h*30,48,f==='minimal'?5:7,CLK.fg)}${hand(m*6,70,f==='minimal'?3:4.5,CLK.fg)}${CLK.sec?hand(d.getSeconds()*6,76,1.4,'#ff5b5b'):''}<circle cx="100" cy="100" r="5" fill="${CLK.sec?'#ff5b5b':CLK.fg}"/><text x="100" y="217" fill="${CLK.fg}" font-size="12" font-weight="600" text-anchor="middle">${t.md} ${t.dow}${t.ap?' · '+t.ap:''}</text></svg>`;
+  return `<svg class="ck-svg" viewBox="0 0 200 224"><circle cx="100" cy="100" r="97" fill="${CLK.plate}"/>${rim}${marks}${hand(h*30,48,f==='minimal'?5:7,CLK.fg)}${hand(m*6,70,f==='minimal'?3:4.5,CLK.fg)}${CLK.sec?hand(d.getSeconds()*6,76,1.4,'#ff5b5b'):''}<circle cx="100" cy="100" r="5" fill="${CLK.sec?'#ff5b5b':CLK.fg}"/><text x="100" y="217" fill="${CLK.fg}" font-size="12" font-weight="600" text-anchor="middle"><tspan class="c-date">${t.md}</tspan> <tspan class="c-dow">${t.dow}</tspan>${t.ap?' · '+t.ap:''}</text></svg>`;
 }
 /* 플립 시계: 값이 바뀐 카드만 넘긴다 */
 const flHalf=(cls,v)=>`<div class="fl-half ${cls}"><b>${v}</b></div>`;
@@ -3038,7 +3043,7 @@ function drawFlip(box,t){
   }
   const c=box.querySelectorAll('.fl-card'); setCard(c[0],t.h.trim()); setCard(c[1],t.m); if(c[2]) setCard(c[2],t.s);
   let ap=c[0].parentNode.querySelector('.fl-ap'); if(!ap){ ap=document.createElement('span'); ap.className='fl-ap'; c[0].parentNode.appendChild(ap); } ap.textContent=t.ap;
-  box.querySelector('.fl-date').textContent=`${t.md} ${t.dow}`;
+  const dt=`<span class="c-date">${t.md}</span> <span class="c-dow">${t.dow}</span>`, fd=box.querySelector('.fl-date'); if(fd._h!==dt){ fd._h=dt; fd.innerHTML=dt; }
 }
 function drawClock(box){
   const r=box.getBoundingClientRect(); if(r.width<10||r.height<10) return;
@@ -3047,11 +3052,17 @@ function drawClock(box){
   const html=CLK.style==='analog'?svgAnalog(t,CLK.sec?d:new Date(d-d.getSeconds()*1000)):CLK.style==='big'?svgBig(t,wide):svgDigital(t,wide);
   if(box.dataset.kind!=='svg'||box._h!==html){ box.dataset.kind='svg'; box._h=html; box.innerHTML=html; }
 }
-function placeWx(){      // 날씨를 시계 숫자 바로 위(상단 로고 줄 아래)에
-  const w=$('#wx'); if(w.hidden||!w.offsetHeight) return;
-  let top=Infinity; for(const e of $('#clock').querySelectorAll('svg > *, .fl-row, .fl-date')){ const r=e.getBoundingClientRect(); if(r.height) top=Math.min(top,r.top); }
-  if(top===Infinity) return;
-  const y=Math.max($('#talkBadge').offsetHeight+14, top-$('#stage').getBoundingClientRect().top-w.offsetHeight-12)+'px';
+function placeWx(){      // 날씨 + 시계를 한 덩어리로 화면 가운데에 (상단 로고 줄과는 겹치지 않게)
+  const box=$('#clock'), w=$('#wx'); if(!box.offsetHeight) return;
+  const cur=+box.dataset.dy||0;
+  let cT=Infinity, cB=-Infinity; for(const e of box.querySelectorAll('svg > *, .fl-row, .fl-base, .fl-date')){ const r=e.getBoundingClientRect(); if(r.height){ cT=Math.min(cT,r.top-cur); cB=Math.max(cB,r.bottom-cur); } }
+  if(cT===Infinity) return;
+  const low=matchMedia('(orientation:landscape) and (max-height:500px)').matches;     // 낮은 화면은 날씨가 맨 윗줄
+  const wh=!low&&!w.hidden&&w.offsetHeight?w.offsetHeight+12:0, G=wh+cB-cT;
+  const row=$('#talkBadge').getBoundingClientRect().bottom+8, end=box.getBoundingClientRect().bottom-cur;
+  const top=Math.max(row,Math.min(innerHeight/2-G/2,end-G)), dy=Math.round(top+wh-cT);
+  if(Math.abs(dy-cur)>1){ box.dataset.dy=dy; box.style.transform=`translateY(${dy}px)`; }
+  const y=low?'':Math.round(top-$('#stage').getBoundingClientRect().top)+'px';
   if(w.style.top!==y) w.style.top=y;
 }
 function renderClocks(){
@@ -3072,6 +3083,7 @@ function applyScreen(){
   const b=document.body, st=document.documentElement.style;
   b.classList.toggle('scr-clock',S.screen==='clock'); b.classList.toggle('talkface',!!CLK.talkFace); b.dataset.fs=face.dataset.state;
   st.setProperty('--cfg',CLK.fg); st.setProperty('--cbg',CLK.bg); st.setProperty('--cpl',CLK.plate);
+  for(const [k,v] of [['dowC','--cdow'],['dateC','--cdate'],['wxC','--cwx']]) CLK[k]?st.setProperty(v,CLK[k]):st.removeProperty(v);     // 비어 있으면 시각색과 같게
   $('#btnScreen').textContent=S.screen==='clock'?'🙂 얼굴':'🕒 시계';
   for(const el of [$('#clock'),$('#scrPrev')]){ el.dataset.kind=''; el.innerHTML=''; el._h=''; }
   if(S.screen!=='clock') $('#scrPrev').innerHTML='<div class="face-note">🙂</div>';
@@ -3085,8 +3097,8 @@ function paintScr(){
   const on=(id,v)=>$(id).querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   on('#segScr',S.screen); on('#segStyle',CLK.style); on('#segFace',CLK.face); on('#segTarget',colorKey);
   $('#clkOpts').hidden=S.screen!=='clock'; $('#faceWrap').hidden=CLK.style!=='analog';
-  $('#swatches').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.c===CLK[colorKey]));
-  const [h,,l]=hexToHsl(CLK[colorKey]); if(document.activeElement!==$('#rHue')) $('#rHue').value=h; if(document.activeElement!==$('#rLight')) $('#rLight').value=l;
+  $('#swatches').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.c===(CLK[colorKey]||CLK.fg)));
+  const [h,,l]=hexToHsl(CLK[colorKey]||CLK.fg); if(document.activeElement!==$('#rHue')) $('#rHue').value=h; if(document.activeElement!==$('#rLight')) $('#rLight').value=l;
   $('#cH24').checked=CLK.h24; $('#cSec').checked=CLK.sec; $('#cTalkFace').checked=CLK.talkFace; $('#sCity').value=CLK.city;
 }
 $('#segTheme').innerHTML=THEMES.map((t,i)=>`<button data-i="${i}" style="background:${t[2]};color:${t[1]}">${t[0]}</button>`).join('');
@@ -3096,12 +3108,12 @@ const pick=(id,fn)=>$(id).addEventListener('click',e=>{ const b=e.target.closest
 pick('#segScr',b=>{ S.screen=b.dataset.v; });
 pick('#segStyle',b=>{ CLK.style=b.dataset.v; });
 pick('#segFace',b=>{ CLK.face=b.dataset.v; });
-pick('#segTheme',b=>{ const t=THEMES[+b.dataset.i]; CLK.fg=t[1]; CLK.bg=t[2]; CLK.plate=t[3]; });
+pick('#segTheme',b=>{ const t=THEMES[+b.dataset.i]; CLK.fg=t[1]; CLK.bg=t[2]; CLK.plate=t[3]; CLK.dowC=CLK.dateC=CLK.wxC=''; });
 pick('#segTarget',b=>{ colorKey=b.dataset.v; });
 pick('#swatches',b=>{ CLK[colorKey]=b.dataset.c; });
-const slide=()=>{ const s0=hexToHsl(CLK[colorKey])[1]; CLK[colorKey]=hslToHex(+$('#rHue').value,s0<20?80:s0,+$('#rLight').value); saveScreen(); };
+const slide=()=>{ const s0=hexToHsl(CLK[colorKey]||CLK.fg)[1]; CLK[colorKey]=hslToHex(+$('#rHue').value,s0<20?80:s0,+$('#rLight').value); saveScreen(); };
 $('#rHue').oninput=()=>{ const l=+$('#rLight').value; if(l<15||l>90) $('#rLight').value=60; slide(); };      // 흰색·검정에서 색상을 움직이면 색이 보이도록
-$('#rLight').oninput=()=>{ const [h,s]=hexToHsl(CLK[colorKey]); CLK[colorKey]=hslToHex(h,s,+$('#rLight').value); saveScreen(); };
+$('#rLight').oninput=()=>{ const [h,s]=hexToHsl(CLK[colorKey]||CLK.fg); CLK[colorKey]=hslToHex(h,s,+$('#rLight').value); saveScreen(); };
 $('#cH24').onchange=e=>{ CLK.h24=e.target.checked; saveScreen(); };
 $('#cSec').onchange=e=>{ CLK.sec=e.target.checked; saveScreen(); };
 $('#cTalkFace').onchange=e=>{ CLK.talkFace=e.target.checked; saveScreen(); };

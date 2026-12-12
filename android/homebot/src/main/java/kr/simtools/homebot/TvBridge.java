@@ -103,16 +103,38 @@ final class TvBridge {
         final long queued = System.currentTimeMillis();
         out.execute(() -> {
             if (System.currentTimeMillis() - queued > 2500) return;      // 밀린 낡은 입력은 버린다
+            try { tap(usage); } catch (InterruptedException e) { /* 종료 중 */ }
+        });
+    }
+
+    /** 여러 키를 순서대로 누른다 ("acHome,wait,right,ok"). wait = 화면 전환 대기. */
+    @JavascriptInterface
+    public void seq(String names) {
+        if (names == null) return;
+        final String[] list = names.split(",");
+        if (list.length > 30) return;
+        final long queued = System.currentTimeMillis();
+        out.execute(() -> {
+            if (System.currentTimeMillis() - queued > 8000) return;
             try {
-                long gap = 420 - (System.currentTimeMillis() - lastTapEnd);   // 애플 TV 가 연속 입력을 무시하는 것을 방지
-                if (gap > 0) Thread.sleep(gap);
-                ble.send(3, new byte[]{(byte) (usage & 0xFF), (byte) (usage >> 8)});
-                Thread.sleep(90);
-                ble.send(3, new byte[]{0, 0});
-                Thread.sleep(40);
-                ble.send(3, new byte[]{0, 0});                            // 뗌 신호 한 번 더 (유실 대비)
-                lastTapEnd = System.currentTimeMillis();
+                for (String n : list) {
+                    if (!ble.ready()) return;                            // 중간에 끊기면 그만둔다
+                    Integer usage = CONS.get(n);
+                    if ("wait".equals(n)) Thread.sleep(700);
+                    else if (usage != null) tap(usage);
+                }
             } catch (InterruptedException e) { /* 종료 중 */ }
         });
+    }
+
+    private void tap(int usage) throws InterruptedException {
+        long gap = 420 - (System.currentTimeMillis() - lastTapEnd);   // 애플 TV 가 연속 입력을 무시하는 것을 방지
+        if (gap > 0) Thread.sleep(gap);
+        ble.send(3, new byte[]{(byte) (usage & 0xFF), (byte) (usage >> 8)});
+        Thread.sleep(90);
+        ble.send(3, new byte[]{0, 0});
+        Thread.sleep(40);
+        ble.send(3, new byte[]{0, 0});                                // 뗌 신호 한 번 더 (유실 대비)
+        lastTapEnd = System.currentTimeMillis();
     }
 }

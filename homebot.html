@@ -235,6 +235,7 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #clock,body.scr-clock.mode
 .tvpad button.ok{background:#5c5842;font-weight:800}
 .tvpad button.pw{color:#ff8a80}
 .tvpad.off{opacity:.4;pointer-events:none}
+.tvapps{margin-top:12px}.tvapps .row{gap:8px;margin-top:6px}.tvapps button{padding:8px 12px;border-radius:10px;border:1px solid #403d33;background:#24231d;color:#eee}
 .nk{display:inline-flex;gap:6px;align-items:center;margin:4px 6px 0 0;padding:4px 10px;border-radius:99px;border:1px solid var(--line);font-size:12px}
 .nk button{border:0;background:none;color:#ffb3b3;font-size:13px;padding:0}
 </style>
@@ -343,7 +344,11 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #clock,body.scr-clock.mode
       <button data-tv="volDown">음량 −</button><button data-tv="mute">음소거</button><button data-tv="volUp">음량 +</button>
       <button data-tv="menu">☰ 메뉴</button>
     </div>
-    <div class="hint">처음 한 번만: ① 위 등록 버튼 → ② 애플 TV <b>설정 → 리모컨 및 기기 → Bluetooth</b> 의 "기타 기기"에서 이 폰 이름 선택 → ③ 페어링 승인.<br>SIM Control 로 이미 등록했던 폰이 연결만 되고 버튼이 안 먹으면, 애플 TV에서 그 기기를 제거한 뒤 여기서 다시 등록하세요.<br>말로도 조작할 수 있어요: "하루야, 티비 소리 줄여", "티비 재생해".</div>
+    <div class="hint">처음 한 번만: ① 위 등록 버튼 → ② 애플 TV <b>설정 → 리모컨 및 기기 → Bluetooth</b> 의 "기타 기기"에서 이 폰 이름 선택 → ③ 페어링 승인.<br>SIM Control 로 이미 등록했던 폰이 연결만 되고 버튼이 안 먹으면, 애플 TV에서 그 기기를 제거한 뒤 여기서 다시 등록하세요.<br>말로도 조작할 수 있어요: "뒤로 가", "볼륨 올려", "오른쪽 두 번", "선택", "넷플릭스 열어", "티비 켜 줘".</div>
+    <details class="tvapps"><summary>앱 바로 열기 설정 (홈 화면 맨 윗줄의 몇 번째 칸인지)</summary>
+      <div id="tvAppRows"></div>
+      <div class="hint">애플 TV 홈에서 앱을 <b>맨 윗줄</b>로 옮겨 두고 왼쪽부터 몇 번째인지 고르세요. 블루투스 리모컨에는 앱을 바로 실행하는 키가 없어 "홈 → 그 칸 → 선택"으로 흉내냅니다. 홈에서 선택 위치가 아랫줄에 남아 있으면 다른 앱이 열릴 수 있어요.</div>
+    </details>
     <div class="btns"><button id="tvClose">닫기</button></div>
   </div>
 </div>
@@ -1449,7 +1454,7 @@ async function think(text,sp=null,imgs=[]){
     if(n){ notes.push(n); store('homebot.notes',notes); ltmSaveSoon(); return '알겠어요. 기억해 둘게요.'; }
   }
   { const fi=faceUpdateIntent(text); if(fi) return fi; }
-  { const ti=tvIntent(text); if(ti) return ti; }
+  { const ti=await tvIntent(text); if(ti) return ti; }
   { const pi=phoneIntent(text); if(pi) return pi; }
   if(S.cal!==false){ const si=scheduleIntent(text); if(si) return si; }
   const li=localIntent(text); if(li) return li;
@@ -2920,13 +2925,68 @@ function tvSend(k,times=1){
   for(let i=0;i<Math.max(1,Math.min(5,times));i++) SimTv.key(k);
   return true;
 }
-// 말로 조작: "티비/애플TV/셋톱"을 함께 말한 경우에만 (생활 대화에 반응하지 않게)
-function tvIntent(t){
-  if(!window.SimTv||!/(티비|티브이|TV|텔레비전|셋톱)/i.test(t)) return null;
-  const C=[[/(소리|볼륨|음량).*(올려|크게|키워|높여)/,'volUp',2,'TV 소리를 키웠어요.'],[/(소리|볼륨|음량).*(내려|줄여|작게|낮춰)/,'volDown',2,'TV 소리를 줄였어요.'],[/음소거|조용히/,'mute',1,'TV 음소거를 눌렀어요.'],
-    [/(켜 ?줘|켜$|꺼 ?줘|꺼$|전원)/,'power',1,'TV 전원을 눌렀어요.'],[/(재생|일시 ?정지|멈춰|정지)/,'play',1,'재생 버튼을 눌렀어요.'],[/홈 ?(화면)?(으로| 눌)/,'acHome',1,'TV 홈 화면으로 갔어요.'],[/(뒤로|이전 화면)/,'acBack',1,'뒤로 갔어요.']];
-  for(const [re,k,n,msg] of C) if(re.test(t)) return tvSend(k,n)?msg:'TV 리모컨이 아직 연결되지 않았어요. 리모컨 버튼을 눌러 등록해 주세요.';
+/* ---- 말로 조작 ----
+   짧고 분명한 말("뒤로 가", "볼륨 올려")은 AI 없이 바로 누르고, 그 밖의 표현은 대화 AI(Groq)가 의도를 판정한다.
+   블루투스 리모컨에는 '앱 실행' 키가 없으므로 앱 열기는 홈 → 맨 윗줄의 지정한 칸 → 선택 으로 흉내낸다. */
+const TV_APPS={netflix:['넷플릭스','넷플릭스|넷플'],youtube:['유튜브','유튜브|유투브|youtube'],tving:['티빙','티빙'],disney:['디즈니+','디즈니(플러스|\\+)?'],wavve:['웨이브','웨이브'],coupang:['쿠팡플레이','쿠팡(플레이)?']};
+const TV_WORD=/(애플(티비|tv|티브이)|티비|티브이|tv|텔레비전|셋톱(박스)?)/i;
+const TV_SAY={power:'전원을 눌렀어요.',play:'재생·일시정지를 눌렀어요.',acBack:'뒤로 갔어요.',acHome:'홈으로 갔어요.',volUp:'볼륨을 올렸어요.',volDown:'볼륨을 내렸어요.',mute:'음소거를 눌렀어요.',up:'위로 옮겼어요.',down:'아래로 옮겼어요.',left:'왼쪽으로 옮겼어요.',right:'오른쪽으로 옮겼어요.',ok:'선택했어요.',ff:'앞으로 감았어요.',rew:'뒤로 감았어요.',menu:'메뉴를 눌렀어요.',search:'검색을 눌렀어요.'};
+let tvLastAt=-1e9;
+const tvNum=s=>{ const m=/(한|하나|두|둘|세|셋|네|넷|다섯|[1-5])(번|칸)/.exec(s); return m?({한:1,하나:1,두:2,둘:2,세:3,셋:3,네:4,넷:4,다섯:5}[m[1]]||+m[1]):0; };
+function tvQuick(text){      // → {key,times} | {app} | null
+  let s=String(text).toLowerCase().replace(/[\s.,!?~]/g,'');
+  const named=TV_WORD.test(s); s=s.replace(new RegExp('^'+TV_WORD.source+'(에서|의|에|는|좀)?','i'),'');
+  for(const k in TV_APPS) if(new RegExp('^('+TV_APPS[k][1]+')(앱)?(좀)?(열어|틀어|켜|실행해?|들어가|보여)(줘|줘요|주세요|줄래)?$','i').test(s)) return {app:k};
+  const n=tvNum(s); s=s.replace(/(한|하나|두|둘|세|셋|네|넷|다섯|[1-5])(번|칸)(만|더)?/,'').replace(/(좀|조금|한번|더|많이)/g,'');
+  const E='(해|해줘|해줘요|해주세요|해줄래|줘|줘요|주세요|눌러|눌러줘|눌러주세요|가|가줘|가요|가주세요|가자|이동|이동해|이동해줘)?';
+  const Q=[['play','(일시정지|일시중지|정지|멈춰|재생|플레이)'+E],['acBack','(뒤로|이전화면(으로)?)'+E],['acHome','(홈|홈화면)(으로)?'+E],
+    ['volUp','(볼륨|소리|음량)(올려|키워|크게|높여)'+E],['volDown','(볼륨|소리|음량)(내려|줄여|작게|낮춰)'+E],['mute','음소거(해제)?'+E],
+    ['up','(위로(가|가줘)?|위쪽(으로)?'+E+')'],['down','(아래로|아래|아래쪽(으로)?|밑으로)'+E],['left','(왼쪽(으로)?|좌로)'+E],['right','(오른쪽(으로)?|우로)'+E],
+    ['ok','(선택|확인버튼|ok버튼|오케이버튼)'+E],['ff','(빨리감기|앞으로감기|빨리감아)'+E],['rew','(되감기|뒤로감기|되감아)'+E],['menu','메뉴(눌러|눌러줘|열어|열어줘)']];
+  for(const [k,re] of Q) if(new RegExp('^'+re+'$').test(s)){
+    const vol=k==='volUp'||k==='volDown', much=/많이/.test(text);
+    return {key:k,times:n||(vol?(much?4:/조금/.test(text)?1:2):1)};
+  }
+  if(named&&/^(전원)?(켜|꺼|켜줘|꺼줘|전원|전원켜줘|전원꺼줘|전원눌러줘)$/.test(s)) return {key:'power',times:1};
   return null;
+}
+function tvMaybe(t){         // AI 에게 물어볼 만한 말인지 (생활 대화까지 보내지 않게)
+  if(TV_WORD.test(t)) return true;
+  if(Object.values(TV_APPS).some(a=>new RegExp(a[1],'i').test(t))) return true;
+  if(/(볼륨|음량|음소거|일시 ?정지|되감|빨리 ?감|소리.{0,8}(크|작|줄|키|올|내|낮|높))/.test(t)) return true;
+  return performance.now()-tvLastAt<45000&&t.length<=25&&/(위|아래|밑|왼|오른|뒤|홈|선택|눌러|넘겨|멈|재생|정지|한 ?번 ?더|다시)/.test(t);
+}
+async function tvAsk(t){
+  const sys='너는 한국어 발화를 애플 TV 리모컨 명령으로 분류한다. JSON 한 줄만 출력한다: {"action":"key|app|none","key":"","times":1,"app":""}. key 는 power, up, down, left, right, ok, acBack(뒤로), acHome(홈), menu, play(재생·일시정지), ff, rew, volUp, volDown, mute 중 하나. app 은 '+Object.keys(TV_APPS).join(', ')+' 중 하나. times 는 1~5. 사용자가 지금 TV 를 조작해 달라고 분명히 요청한 경우에만 key 나 app 이고, 질문·감상·잡담은 none.'+(performance.now()-tvLastAt<45000?' 방금 전에도 TV 를 조작했다.':'');
+  const out=await askLLM(sys,[{role:'user',content:t}],{maxTokens:600});
+  const j=JSON.parse((/\{[^{}]*\}/.exec(out)||['{}'])[0]);
+  if(j.action==='key'&&TV_SAY[j.key]) return {key:j.key,times:Math.max(1,Math.min(5,Number(j.times)||1))};
+  if(j.action==='app'&&TV_APPS[j.app]) return {app:j.app};
+  return null;
+}
+function tvRun(c){
+  const st=tvState();
+  if(!st) return null;
+  if(!st.want){ openTv(); return '애플 TV 리모컨이 아직 등록되지 않았어요. 지금 연 화면에서 "블루투스 리모컨으로 등록"을 먼저 눌러 주세요.'; }
+  if(!st.conn){ openTv(); return '애플 TV와 연결돼 있지 않아요. 애플 TV를 켜고, 설정의 리모컨 및 기기, 블루투스에서 이 폰을 확인해 주세요.'; }
+  tvLastAt=performance.now();
+  if(c.app){
+    const name=TV_APPS[c.app][0], col=+((S.tvApps||{})[c.app]||0);
+    if(!col){ tvSend('acHome'); return name+' 위치가 설정되지 않아 홈으로만 갔어요. 리모컨 화면에서 위치를 정하거나, 오른쪽, 선택처럼 말씀해 주세요.'; }
+    SimTv.seq(['acHome','wait','wait',...Array(6).fill('left'),...Array(col-1).fill('right'),'ok'].join(','));
+    return name+' 자리로 가서 선택할게요.';
+  }
+  if(c.times>1) SimTv.seq(Array(c.times).fill(c.key).join(',')); else tvSend(c.key);
+  return TV_SAY[c.key]||'눌렀어요.';
+}
+async function tvIntent(t){
+  if(!window.SimTv) return null;
+  let c=tvQuick(t);
+  if(!c){
+    if(!tvMaybe(t)||!hasLLM()) return null;
+    try{ c=await tvAsk(t); }catch(e){ log('TV 명령 판정 실패: '+e.message,'warn'); return TV_WORD.test(t)?'지금은 TV 명령을 알아듣지 못했어요. 뒤로 가, 볼륨 올려처럼 짧게 말씀해 주세요.':null; }
+  }
+  return c?tvRun(c):null;
 }
 if(window.SimTv) LIVE_TOOLS[0].functionDeclarations.push({name:'tv_control',description:'사용자가 TV·애플TV·셋톱박스 조작을 분명히 요청했을 때만 리모컨 버튼을 누른다.',parameters:{type:'OBJECT',properties:{key:{type:'STRING',description:'power, up, down, left, right, ok, acBack(뒤로), acHome(홈), menu, search, rew, play(재생/일시정지), ff, volUp, volDown, mute'},times:{type:'INTEGER',description:'누를 횟수(1~5)'}},required:['key']}});
 function paintTv(){
@@ -2943,6 +3003,9 @@ const openTv=()=>{ $('#tvSheet').hidden=false; paintTv(); };
 $('#btnTv').onclick=openTv; $('#mTv').onclick=openTv;
 $('#tvClose').onclick=()=>{ $('#tvSheet').hidden=true; };
 $('#tvReg').onclick=()=>{ const st=tvState(); if(!st) return; st.want?SimTv.stop():SimTv.start(); setTimeout(paintTv,500); };
+$('#tvAppRows').innerHTML=Object.entries(TV_APPS).map(([k,v])=>`<div class="row"><span style="flex:1">${v[0]}</span><select data-app="${k}" style="width:auto"><option value="0">설정 안 함</option>${[1,2,3,4,5,6].map(i=>`<option value="${i}">${i}번째</option>`).join('')}</select><button data-try="${k}">시험</button></div>`).join('');
+for(const e of document.querySelectorAll('#tvAppRows select')){ e.value=String((S.tvApps||{})[e.dataset.app]||0); e.onchange=()=>{ S.tvApps={...(S.tvApps||{}),[e.dataset.app]:+e.value}; store('homebot.settings',S); }; }
+$('#tvAppRows').addEventListener('click',e=>{ const b=e.target.closest('[data-try]'); if(!b) return; const m=tvRun({app:b.dataset.try}); if(m) log(m,'info'); });
 $('#tvPad').addEventListener('click',e=>{ const b=e.target.closest('[data-tv]'); if(!b) return; tvSend(b.dataset.tv); try{ navigator.vibrate&&navigator.vibrate(8); }catch{} });
 
 $('#tVoice').onclick=async()=>{

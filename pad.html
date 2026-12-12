@@ -828,12 +828,6 @@ document.addEventListener('visibilitychange', () => { wake(); if (!useBt() && do
 paint(); setStat(); wake(); setInterval(setStat, 1500);
 if (BT && useBt()) { btRefresh(); setTimeout(() => { btRefresh(); if (useBt() && !BT_ST.conn) { paintMode(); open('ovBt'); } }, 1200); } else if (S.code) rtOpen(); else if (BT) { paintMode(); open('ovBt'); } else open('ovCode');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__pad = { S, G, RT, send, flush };   // 점검용
-})();
-</script>
-<script src="ui-guard.js" defer></script>
-<script src="appmenu.js" defer></script>
-<script src="sync.js?bg=1" defer>
 /* ───── 음성 명령 (앱 안에서만): "티비 꺼줘", "볼륨 줄여", "채널 올려" … ───── */
 const NUMW = { '한': 1, '하나': 1, '두': 2, '둘': 2, '세': 3, '셋': 3, '네': 4, '넷': 4, '다섯': 5, '여섯': 6, '일곱': 7, '여덟': 8, '아홉': 9, '열': 10 };
 function voiceCount(t) {
@@ -902,6 +896,12 @@ window.__voice = json => {
   mb.addEventListener('pointerup', up);
   mb.addEventListener('pointercancel', up);
 })();
+window.__pad = { S, G, RT, send, flush };   // 점검용
+})();
+
 </script>
+<script src="ui-guard.js" defer></script>
+<script src="appmenu.js" defer></script>
+<script src="sync.js?bg=1" defer></script>
 </body>
 </html>

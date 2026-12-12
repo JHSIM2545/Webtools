@@ -37,6 +37,9 @@ public class MainActivity extends Activity {
     private static final String URL = HOST + "Webtools/homebot.html?app=apk";
     private static final String LOCAL = "file:///android_asset/homebot.html?app=apk";   // 인터넷이 안 될 때 쓰는 앱 내장 사본
     private static final int REQ_PERM = 91;
+    private static final int REQ_GEO = 96;
+    private android.webkit.GeolocationPermissions.Callback geoCb;
+    private String geoOrigin;
 
     private WebView web;
     private FileBridge fileBridge;
@@ -124,6 +127,15 @@ public class MainActivity extends Activity {
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback cb) {
+                // 홈봇 화면(GitHub Pages·앱 내장 사본)에만 허용
+                if (!(origin.startsWith("https://jhsim2545.github.io") || origin.startsWith("file:"))) { cb.invoke(origin, false, false); return; }
+                if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) { cb.invoke(origin, true, false); return; }
+                geoOrigin = origin; geoCb = cb;
+                requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_GEO);
+            }
+
+            @Override
             public void onPermissionRequest(final PermissionRequest req) {
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
@@ -163,6 +175,11 @@ public class MainActivity extends Activity {
         }
         if (code == PhoneBridge.REQ_PHONE) {
             web.post(new Runnable() { @Override public void run() { web.evaluateJavascript("window.__simPhonePerm&&window.__simPhonePerm()", null); } });
+            return;
+        }
+        if (code == REQ_GEO) {
+            if (geoCb != null) geoCb.invoke(geoOrigin, res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED, false);
+            geoCb = null;
             return;
         }
         if (code == TvBridge.REQ_BT) { if (tv != null) tv.onPermission(); return; }

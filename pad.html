@@ -341,7 +341,7 @@ a.apk:hover{border-color:var(--accent)}
   <button class="pri" id="bleBtn">BLE 리모컨으로 등록</button>
   <div class="note" id="bleStat"></div>
   <h3>음성으로 앱 실행 (Apple TV 홈 기준)</h3>
-  <div class="note">"유튜브 틀어줘"처럼 말하면 <b>홈 → 맨 왼쪽 → 오른쪽 N칸 → 선택</b> 순서로 눌러 실행합니다. 아래에 <b>홈 화면 첫 줄에서 앱이 왼쪽부터 몇 번째인지</b>(맨 왼쪽=1)를 적으세요. 비워 두면 그 앱은 쓰지 않아요. 앱 위치를 옮기면 숫자도 바꿔 주세요.</div>
+  <div class="note">"유튜브 틀어줘"처럼 말하면 앱마다 <b>누를 버튼 순서</b>를 적어 두면 그대로 눌러 실행합니다. 예) <b>메뉴 ▼▼ 확인</b> (쓸 수 있는 말: 홈 · 메뉴 · 뒤로 · 확인 · ▲▼◀▶ · 대기). <b>숫자만</b> 적으면 홈 화면 첫 줄에서 왼쪽부터 그 번째 앱을 엽니다. 비워 두면 그 앱은 쓰지 않아요.</div>
   <div id="vApps" class="fld"></div>
   <h3>차량 · PC (일반 블루투스)</h3>
   <div class="note"><ol>
@@ -884,23 +884,35 @@ const VAPPS = [
   ['쿠팡플레이', /쿠팡/],
   ['Btv', /비티비|btv|b티비|엠티비/]
 ];
-S.vapps = S.vapps || { '유튜브': 1 };
+S.vapps = S.vapps || {};
+if (S.vappsV !== 2) { S.vapps['유튜브'] = '메뉴 ▼▼ 확인'; S.vappsV = 2; save(); }
 function renderVApps() {
   const box = $('vApps'); if (!box) return;
-  box.innerHTML = VAPPS.map(a => '<label style="display:flex;align-items:center;gap:8px;margin:4px 0"><span style="flex:1">' + a[0] + '</span><input type="number" min="1" max="12" inputmode="numeric" data-va="' + a[0] + '" value="' + (S.vapps[a[0]] || '') + '" placeholder="미사용" style="width:84px"></label>').join('');
-  box.querySelectorAll('input').forEach(i => i.addEventListener('input', () => { const v = parseInt(i.value, 10); if (v > 0) S.vapps[i.dataset.va] = Math.min(v, 12); else delete S.vapps[i.dataset.va]; save(); }));
+  box.innerHTML = VAPPS.map(a => '<label style="display:flex;align-items:center;gap:8px;margin:4px 0"><span style="width:84px">' + a[0] + '</span><input type="text" data-va="' + a[0] + '" value="' + (S.vapps[a[0]] || '') + '" placeholder="미사용" style="flex:1;min-width:0"></label>').join('');
+  box.querySelectorAll('input').forEach(i => i.addEventListener('input', () => { const v = i.value.trim(); if (v) S.vapps[i.dataset.va] = v; else delete S.vapps[i.dataset.va]; save(); }));
 }
 renderVApps();
+const VTOK = { '홈': 'acHome', '메뉴': 'menu', '뒤로': 'acBack', '확인': 'ok', '▲': 'up', '▼': 'down', '◀': 'left', '▶': 'right' };
+function vappKeys(def) {   // 숫자 = 홈 첫 줄 N번째, 아니면 "메뉴 ▼▼ 확인" 같은 버튼 순서
+  const keys = [];
+  if (/^\d+$/.test(def)) {
+    keys.push('acHome', 'WAIT');
+    for (let i = 0; i < 6; i++) keys.push('left');
+    for (let i = 1; i < +def; i++) keys.push('right');
+    keys.push('ok'); return keys;
+  }
+  (def.match(/홈|메뉴|뒤로|확인|대기|[▲▼◀▶]/g) || []).forEach(t => {
+    if (t === '대기') keys.push('WAIT');
+    else { keys.push(VTOK[t]); if (t === '홈' || t === '메뉴') keys.push('WAIT'); }
+  });
+  return keys;
+}
 function vappMacro(t) {
   if (!/(틀어|켜|실행|열어|보여|가자|들어가)/.test(t)) return null;
   for (const a of VAPPS) if (a[1].test(t)) {
-    const pos = S.vapps[a[0]];
-    if (!pos) return { label: a[0] + ' — 위치 미설정 (연결 설정에서 입력)', keys: [] };
-    const keys = ['acHome', 'WAIT'];
-    for (let i = 0; i < 6; i++) keys.push('left');
-    for (let i = 1; i < pos; i++) keys.push('right');
-    keys.push('ok');
-    return { label: a[0] + ' 실행', keys };
+    const def = S.vapps[a[0]];
+    if (!def) return { label: a[0] + ' — 순서 미설정 (연결 설정에서 입력)', keys: [] };
+    return { label: a[0] + ' 실행', keys: vappKeys(String(def)) };
   }
   return null;
 }

@@ -396,7 +396,7 @@ public class HidController {
                 String k = p.optString("k"), a = p.optString("a", "p");
                 final Integer nav = viaBle() ? NAV.get(k) : null;
                 if (nav != null && !"d".equals(a) && !"u".equals(a)) {   // Apple TV: 순정 리모컨처럼 메뉴 이동 사용 코드로 보낸다
-                    long gap = 200 - (System.currentTimeMillis() - lastTapEnd);
+                    long gap = 420 - (System.currentTimeMillis() - lastTapEnd);   // 앱이 포커스 이동 중에 온 연속 입력을 무시하는 경우 대비
                     if (gap > 0) Thread.sleep(gap);
                     consumer(nav);
                     lastTapEnd = System.currentTimeMillis();

@@ -920,7 +920,7 @@ function rcSendKeys(list) {
   let at = 0;
   list.forEach(k => {
     if (k === 'WAIT') { at += 900; return; }
-    const when = at; at += 320;
+    const when = at; at += 480;
     setTimeout(() => {
       if (k === 'ok') k = (BT_ST && BT_ST.ble && BT_ST.ble.conn) ? 'ok' : 'enter';
       key(k); vib(8);

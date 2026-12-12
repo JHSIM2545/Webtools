@@ -353,8 +353,13 @@ public class HidController {
     }
 
     // ───────────────── pad.html 신호 → HID ─────────────────
+    private long lastTapEnd = 0;   // 직전 키 탭이 끝난 시각 (BLE 에서 연타 간격 확보용)
+
     void handle(final String ev, final String json) {
+        final long queued = System.currentTimeMillis();
         out.execute(() -> {
+            // BLE 가 느려 쌓인 낡은 키 입력은 한꺼번에 쏟아내지 않고 버린다 (주르륵 방지)
+            if ("k".equals(ev) && viaBle() && System.currentTimeMillis() - queued > 700 && !json.contains("\"u\"")) return;
             try { run(ev, new JSONObject(json)); } catch (Exception e) { /* 잘못된 신호는 무시 */ }
         });
     }
@@ -389,7 +394,17 @@ public class HidController {
             }
             case "k": {                                   // 키 하나
                 String k = p.optString("k"), a = p.optString("a", "p");
-                if ("d".equals(a)) press(k); else if ("u".equals(a)) release(k); else { press(k); Thread.sleep(viaBle() ? 45 : 10); release(k); if (viaBle() && !CONS.containsKey(k)) { Thread.sleep(60); sendKeys(); } }
+                if ("d".equals(a)) press(k); else if ("u".equals(a)) release(k); else {
+                    if (viaBle()) {                      // 연타해도 호스트가 '누른 채'로 보지 않도록 탭 사이 간격 확보
+                        long gap = 140 - (System.currentTimeMillis() - lastTapEnd);
+                        if (gap > 0) Thread.sleep(gap);
+                    }
+                    press(k); Thread.sleep(viaBle() ? 45 : 10); release(k);
+                    if (viaBle()) {
+                        if (!CONS.containsKey(k)) { Thread.sleep(35); sendKeys(); Thread.sleep(35); sendKeys(); }   // 뗌 신호 반복
+                        lastTapEnd = System.currentTimeMillis();
+                    }
+                }
                 break;
             }
             case "c": {                                   // 조합키

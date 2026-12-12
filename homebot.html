@@ -956,6 +956,7 @@ function startWake(){
       for(let i=e.resultIndex;i<e.results.length;i++){
         if(!e.results[i].isFinal) continue;
         const t=e.results[i][0].transcript.trim(), rest=wakeRest(t);
+        if(ringing&&STOP_RE.test(t)){ log('알람 끄기: '+t,'info'); stopRing(); speak('네, 알람을 끌게요.'); return; }     // 알람이 울릴 때는 애칭 없이도 끔
         if(rest===null) continue;            // 애칭 없이 한 말은 무시
         log('호출어 감지: '+t,'info'); abortWake(); shotNow(); lastListenEnd=performance.now();
         converse(rest?null:'네.',{heard:rest||null,listen:!rest,pre:standby?'wake':null,preMs:1,wake:true}); return;

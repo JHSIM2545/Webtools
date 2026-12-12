@@ -81,8 +81,8 @@ main{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:
 .okb{position:absolute;left:60px;top:60px;width:80px;height:80px;border-radius:50%;font-size:17px;font-weight:800;letter-spacing:1px;color:#fff;border:1px solid var(--accent)!important;background:linear-gradient(180deg,#8d8873,#5c5842);box-shadow:0 2px 6px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.25)}
 .rc-nav,.rc-media{display:flex;justify-content:space-around;align-items:center}
 .rc-mid{display:flex;justify-content:space-around;align-items:center}
-.rock{width:56px;height:108px;display:flex;flex-direction:column;align-items:stretch;border-radius:30px;background:linear-gradient(180deg,#2c2a23,#1d1c16);border:1px solid #403d33;box-shadow:0 2px 5px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07);overflow:hidden}
-.rock button{flex:1;background:transparent;border:0;font-size:22px;font-weight:700}
+.rock{width:56px;height:108px;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;border-radius:30px;background:linear-gradient(180deg,#2c2a23,#1d1c16);border:1px solid #403d33;box-shadow:0 2px 5px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07);overflow:hidden}
+.rock button{min-height:0;padding:0;line-height:1;background:transparent;border:0;font-size:22px;font-weight:700}
 .rock span{text-align:center;font-size:10px;letter-spacing:2px;color:var(--sub);font-weight:700;padding:1px 0}
 .rc-num{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 12px;padding:0 6px}
 .rc-num button{height:38px;border-radius:19px;font-size:19px;font-weight:700;border:1px solid #403d33;background:linear-gradient(180deg,#34322a,#24231d);box-shadow:0 2px 3px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07)}

@@ -238,7 +238,7 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #clock,body.scr-clock.mode
 .tvapps{margin-top:12px}.tvapps .row{gap:8px;margin-top:6px}.tvapps button{padding:8px 12px;border-radius:10px;border:1px solid #403d33;background:#24231d;color:#eee}
 .nk{display:inline-flex;gap:6px;align-items:center;margin:4px 6px 0 0;padding:4px 10px;border-radius:99px;border:1px solid var(--line);font-size:12px}
 .nk button{border:0;background:none;color:#ffb3b3;font-size:13px;padding:0}
-:root{--hb:clamp(56px,13vmin,96px);--wb:calc(var(--hb) * 1.274)}
+:root{--hb:clamp(56px,13vmin,96px);--hi:calc(var(--hb) * .52);--wb:calc(var(--hi) * 1.274)}
 #talkBadge{box-sizing:border-box;height:var(--hb);justify-content:center;position:absolute;left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));z-index:6;pointer-events:none;display:flex;flex-direction:column;gap:0;max-width:55%;padding:0 .7em;border-radius:16px;border:2px solid #4b5563;background:rgba(17,24,32,.92);color:#fff;font-size:calc(var(--hb) * .36);line-height:1.15;box-shadow:0 2px 10px rgba(0,0,0,.45)}
 #talkBadge b{white-space:nowrap}
 #talkBadge small{font-size:.55em;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -253,7 +253,7 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #clock,body.scr-clock.mode
 body.scr-clock.mode-robot #clock{margin-top:calc(var(--hb) + 14px)}
 /* ---- 인터넷 상태(우측 상단) ---- */
 #netBadge[hidden]{display:none}
-#netBadge{position:absolute;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));width:var(--wb);height:var(--hb);z-index:6;pointer-events:none}
+#netBadge{position:absolute;top:calc(8px + (var(--hb) - var(--hi)) / 2 + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:var(--wb);height:var(--hi);z-index:6;pointer-events:none}
 #netBadge img{position:absolute;inset:0;width:100%;height:100%}
 #netBadge .wf{opacity:.18;animation:wfWave 2.2s ease-in-out infinite}
 #netBadge .wf:nth-of-type(2){animation-delay:.25s}
@@ -287,7 +287,7 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
 @keyframes wxFlake{0%{transform:translate(0,-5px);opacity:0}30%{opacity:1}100%{transform:translate(3px,10px);opacity:0}}
 @keyframes wxBolt{0%,55%,70%{opacity:1}60%,80%{opacity:.15}}
 /* ---- 알람 ---- */
-#alarmBadge{position:absolute;top:calc(8px + env(safe-area-inset-top));right:calc(16px + var(--wb) + env(safe-area-inset-right));width:var(--wb);height:var(--hb);z-index:6;padding:0;margin:0;border:0;background:none;line-height:0}
+#alarmBadge{position:absolute;top:calc(8px + (var(--hb) - var(--hi)) / 2 - 6px + env(safe-area-inset-top));right:calc(14px + var(--wb) + env(safe-area-inset-right));box-sizing:content-box;width:var(--wb);height:var(--hi);z-index:6;padding:6px;margin:0;border:0;background:none;line-height:0}
 #alarmBadge img{display:block;width:100%;height:100%;object-fit:contain}
 .al b{display:block;font-size:20px}.al small{color:var(--dim)}.al.dim>div{opacity:.5}
 .al button{padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:#0a1117;color:var(--fg)}
@@ -308,7 +308,7 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
     <span class="chip" id="chipPerson">사람 없음</span>
     <span class="chip" id="chipIdle">무동작 0:00</span>
     <span class="chip" id="chipFace">얼굴 모델 대기</span>
-    <span class="chip" id="chipWake">호출어 꺼짐</span>
+    <span class="chip" id="chipWake">호출 준비 중</span>
     <span class="chip" id="chipSound">소리 감시 꺼짐</span>
   </header>
   <div id="alertBar" hidden><span id="alertText"></span><button id="btnAck">확인</button></div>
@@ -690,8 +690,7 @@ function paintBadge(){
   else if(!running){ k='off'; t='⏹ 정지'; sub='▶ 시작을 누르세요'; }
   else if(navigator.onLine===false||aiLost()){ k='lost'; t='연결 끊김'; sub=navigator.onLine===false?'인터넷을 확인하세요':!hasLLM()?'AI 연결 설정이 필요해요':srvDown?'AI 서버에 연결할 수 없어요':'AI 오류'; }
   else if(convOn){ if(['listening','thinking','speaking'].includes(e.dataset.s)) return; k='listening'; t='🎙 대화 중'; sub='듣는 중'; }     // 말 사이 틈에는 직전 로고를 유지
-  else if(wakeOn&&nick){ k='wait'; t='👂 호출 대기'; sub='"'+nick+'" 하고 부르세요'; }
-  else { k='off'; t='✋ 터치 대기'; sub=nick?'호출어 꺼짐':'애칭 없음 · 화면을 터치하세요'; }
+  else { k='wait'; t='👂 호출 대기'; sub='"'+(nick||'홈봇')+'" 하고 부르세요'; }
   if(badgeKey===k+t+sub) return; badgeKey=k+t+sub;
   e.dataset.s=k;
   const pic=BADGE_IMG[k==='thinking'?'listening':k], im=e.querySelector('img');   // 그림이 없는 상태(정지·터치 대기·경고)는 글자 표시
@@ -912,7 +911,7 @@ function listenOnce(waitMs){
         const ep=(OPEN_END.test(cur)&&!CLOSED_END.test(cur))?L.ep*2:L.ep;
         if(now-lastChange>ep){ got=cur; fin(); return; }
       }
-      if(!speechAt&&now-t0>WAIT) fin(); else if(speechAt&&now-speechAt>L.speech) fin();
+      if((!speechAt&&now-t0>WAIT)||(!interim&&!part&&now-t0>WAIT+3000)) fin(); else if(speechAt&&now-speechAt>L.speech) fin();
     },100);
     start();
   });
@@ -941,17 +940,18 @@ function wakeRest(t){
   }
   return null;
 }
-let wakeRec=null, wakeOn=false, wakeGen=0;
+let wakeRec=null, wakeOn=false, wakeGen=0, wakeAt=0, wakeHold=false, wakeBlocked=false;
 let needAck=false;                                   // 호출어와 함께 말한 요청: AI 답 전에 "네"부터
 const ackPrefetch=()=>ttsPrefetch(['네.','네, 알아볼게요.']);   // 바로 나오도록 음성을 미리 받아 둠
 function abortWake(){ try{ wakeRec&&wakeRec.abort(); }catch{} wakeRec=null; }
 function startWake(){
-  if(!SR||!running||wakeOn||!(S.nick||'').trim()) return;
+  if(!SR||!running||wakeOn||wakeHold) return;
+  if(!(S.nick||'').trim()){ S.nick='홈봇'; store('homebot.settings',S); }     // 호출 대기를 끌 수 없으므로 애칭이 비면 '홈봇'
   wakeOn=true; const gen=++wakeGen; ackPrefetch(); chip('#chipWake',(nickMode()?'애칭모드: ':'호출어: ')+S.nick,'on');
   const loop=()=>{
     if(!wakeOn||gen!==wakeGen||!running) return;
     if(busy||speaking||registering||wakeRec){ setTimeout(loop,500); return; }
-    const r=new SR(); wakeRec=r; r.lang='ko-KR'; r.continuous=true; r.interimResults=false; r.maxAlternatives=1;
+    const r=new SR(); wakeRec=r; wakeAt=performance.now(); r.lang='ko-KR'; r.continuous=true; r.interimResults=false; r.maxAlternatives=1;
     r.onresult=e=>{
       for(let i=e.resultIndex;i<e.results.length;i++){
         if(!e.results[i].isFinal) continue;
@@ -961,13 +961,19 @@ function startWake(){
         converse(rest?null:'네.',{heard:rest||null,listen:!rest,pre:standby?'wake':null,preMs:1,wake:true}); return;
       }
     };
-    r.onerror=ev=>{ if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){ wakeOn=false; chip('#chipWake','호출어 권한 없음','warn'); log('호출어 대기 불가: 마이크 권한을 확인하세요','warn'); } };
-    r.onend=()=>{ if(wakeRec===r) wakeRec=null; setTimeout(loop,300); };
+    r.onerror=ev=>{ if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){ if(!wakeBlocked) log('호출어 대기 불가: 마이크 권한을 확인하세요','warn'); wakeBlocked=true; chip('#chipWake','마이크 권한 필요','warn'); } };
+    r.onend=()=>{ if(wakeRec===r) wakeRec=null; setTimeout(loop,wakeBlocked?5000:300); };
     try{ r.start(); }catch{ wakeRec=null; setTimeout(loop,1000); }
   };
   loop();
 }
-function stopWake(){ wakeOn=false; wakeGen++; abortWake(); chip('#chipWake','호출어 꺼짐',''); }
+function stopWake(){ wakeOn=false; wakeGen++; abortWake(); chip('#chipWake','호출 준비 중',''); }
+// 음성인식이 멈춰 버리면 다시 켜기 (대화·말하기 중에는 건드리지 않음)
+setInterval(()=>{
+  if(!running||wakeHold) return;
+  if(!wakeOn) startWake();
+  else if(!busy&&!speaking&&!registering&&performance.now()-wakeAt>45000){ stopWake(); startWake(); }
+},5000);
 
 /* ============ 이상음 감시 (WebAudio RMS) ============ */
 let aStream=null, aCtx=null, analyser=null, aBuf=null, baseline=0.01;
@@ -1889,7 +1895,7 @@ async function dialog(first, opts={}){
     const once=nickMode(), mayAsk=!once||opts.listen||opts.manual;   // 애칭 모드: 부른 말 한 번만 처리하고 다시 호출 대기
     for(let i=0;i<20;i++){
       if(myGen!==GEN||!running) break;
-      const heard=pre||(mayAsk||alarmAsk?await listenOnce():null); pre=null;
+      const heard=pre||(mayAsk||alarmAsk?await listenOnce(once&&!alarmAsk?8000:undefined):null); pre=null;
       if(!heard||myGen!==GEN||!running) break;
       lastActivity=performance.now();
       if(pendingSwitch) break;
@@ -2548,6 +2554,9 @@ function autoStart(){
   if(window.SimPerm){ try{ const p=JSON.parse(SimPerm.perms()); if(!p.camera||!p.mic){ autoWait=true; return; } }catch{} }     // 처음 설치: 권한을 허용하면 이어서 시작
   start();
 }
+setInterval(()=>{ $('#btnStart').hidden=!!(window.SimStt||window.SimApp)&&running; },500);
+// 카메라 실패 등으로 꺼져 있으면 다시 시작 (종료 중이거나 업그레이드 직후 3분은 제외)
+setInterval(()=>{ if(!running&&!window.__exit&&!document.hidden&&!$('#btnStart').disabled&&!(window.__updAt&&Date.now()-window.__updAt<180000)) autoStart(); },10000);
 window.__simPerm=()=>{ refreshPerms(); if(autoWait){ autoWait=false; autoStart(); } };
 const askNative=()=>{ try{ SimPerm.request(); }catch{} };      // 앱: 이미 허용이면 그대로, 막혀 있으면 앱 설정 화면을 열어 줌
 $('#rCam').onclick=()=>window.SimPerm?askNative():requestMedia('cam');
@@ -2894,7 +2903,7 @@ async function doUpgrade(){
   if(newer){
     $('#say').textContent='🔄 새 앱 build '+newer.n+' 이(가) 있어요';
     if(confirm('새 버전(build '+newer.n+')이 있습니다. 지금 내려받아 바로 설치할까요?')){
-      if(APP.install){ try{ stop(); }catch{} $('#say').textContent='⬇ 내려받는 중…'; try{ APP.install(newer.url); return; }catch{} }
+      if(APP.install){ window.__updAt=Date.now(); try{ stop(); }catch{} $('#say').textContent='⬇ 내려받는 중…'; try{ APP.install(newer.url); return; }catch{} }
       try{ APP.openUrl(newer.url); }catch{ window.open(newer.url,'_blank'); } return; }
   }
   // 화면(웹) 쪽은 항상 최신 파일로 다시 불러오기
@@ -3199,7 +3208,7 @@ $('#bNick').onclick=()=>{
   const msg=$('#nickMsg');
   if(!SR){ msg.textContent='이 기기는 음성인식을 지원하지 않아요.'; return; }
   if(busy){ msg.textContent='대화가 끝난 뒤 눌러 주세요.'; return; }
-  stopWake(); pauseAudio();
+  wakeHold=true; stopWake(); pauseAudio();
   let got='', done=false; const r=new SR(); r.lang='ko-KR'; r.interimResults=false; r.continuous=false;
   const fin=()=>{
     if(done) return; done=true; clearTimeout(to); try{ r.abort(); }catch{}
@@ -3210,7 +3219,7 @@ $('#bNick').onclick=()=>{
       else if(w!==$('#sNick').value.replace(/\s/g,'')&&!nickDraft.includes(w)) nickDraft.push(w);
       msg.textContent=`"${w}" 로 인식했어요. 저장을 누르면 적용됩니다. 2~3번 반복하면 더 잘 알아들어요.`; paintNicks();
     }
-    resumeAudio(); if(running) startWake();
+    wakeHold=false; resumeAudio(); if(running) startWake();
   };
   const to=setTimeout(fin,7000);
   r.onresult=e=>{ got=e.results[e.results.length-1][0].transcript.trim(); fin(); }; r.onerror=fin; r.onend=fin;

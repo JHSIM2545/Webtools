@@ -160,6 +160,7 @@ public class MainActivity extends Activity {
         });
 
         List<String> need = missing();
+        if (TvCore.get(this).want()) need.addAll(TvCore.missingPerms(this));              // TV 리모컨 자동 연결용 (근처 기기·알림)
         if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), REQ_PERM);   // 처음 실행: 카메라·마이크를 한 번에 요청
         web.loadUrl(online() ? URL : LOCAL);
         usedLocal = !online();
@@ -215,6 +216,7 @@ public class MainActivity extends Activity {
             if (missingFor(r).isEmpty()) r.grant(r.getResources()); else r.deny();
         }
         notifyPerm();
+        if (tv != null) tv.onPermission();
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
             Toast.makeText(this, "마이크 권한이 있어야 홈봇이 들을 수 있어요 (설정 > 앱 > 홈봇 > 권한)", Toast.LENGTH_LONG).show();
     }
@@ -350,7 +352,7 @@ public class MainActivity extends Activity {
                 @Override public void run() {
                     try { setSpeaker(false); } catch (Throwable t) { /* 무시 */ }
                     try { edge.destroy(); } catch (Throwable t) { /* 무시 */ }
-                    try { tv.destroy(); } catch (Throwable t) { /* 무시 */ }
+                    try { tv.quit(); } catch (Throwable t) { /* 무시 */ }
                     try { stt.destroy(); } catch (Throwable t) { /* 무시 */ }
                     try { tts.destroy(); } catch (Throwable t) { /* 무시 */ }
                     finishAndRemoveTask();

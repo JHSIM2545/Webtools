@@ -39,6 +39,10 @@ class BleHid {
     private final Context ctx;
     private final HidController.Listener listener;
     private final Runnable onDisconnected;
+    private final Peer peer;
+
+    /** 연결된 상대를 알려 준다. hidHost = 리포트 알림을 켠 기기(리모컨으로 쓰는 쪽) */
+    interface Peer { void seen(BluetoothDevice d, boolean hidHost); }
 
     private BluetoothAdapter adapter;
     private BluetoothGattServer server;
@@ -54,8 +58,8 @@ class BleHid {
     private final ArrayDeque<BluetoothGattService> pending = new ArrayDeque<>();
     private final Semaphore notifySlot = new Semaphore(1);
 
-    BleHid(Context c, HidController.Listener l, Runnable onDisconnected) {
-        ctx = c; listener = l; this.onDisconnected = onDisconnected;
+    BleHid(Context c, HidController.Listener l, Runnable onDisconnected, Peer peer) {
+        ctx = c; listener = l; this.onDisconnected = onDisconnected; this.peer = peer;
     }
 
     static UUID u(int s16) { return UUID.fromString(String.format("%08x-0000-1000-8000-00805f9b34fb", s16)); }
@@ -89,14 +93,31 @@ class BleHid {
 
     synchronized void stop() {
         wanted = false;
+        close();
+        changed();
+    }
+
+    /** GATT 서버·광고를 닫는다. 다음 start() 가 처음부터 다시 만든다. */
+    synchronized void reset() { reset(""); }
+
+    synchronized void reset(String why) {
+        close();
+        err = why; step = "연결 끊김";
+        changed();
+    }
+
+    private void close() {
         try { if (advertiser != null && advertising) advertiser.stopAdvertising(advCb); } catch (Exception e) { /* 무시 */ }
         advertising = false;
         try { if (server != null) { server.close(); } } catch (Exception e) { /* 무시 */ }
         server = null; host = null; svcReady = false; subs.clear(); pending.clear();
-        changed();
     }
 
     boolean ready() { return host != null && server != null; }
+
+    boolean advertising() { return advertising; }
+
+    String lastError() { return err; }
 
     private static boolean bonded(BluetoothDevice d) {
         try { return d.getBondState() == BluetoothDevice.BOND_BONDED; } catch (SecurityException e) { return false; }
@@ -201,7 +222,7 @@ class BleHid {
 
     // ───────────────── 광고 ─────────────────
     private void startAdv() {
-        if (!wanted || advertiser == null || advertising) return;
+        if (!wanted || advertiser == null || advertising || host != null) return;
         try {
             AdvertiseSettings s = new AdvertiseSettings.Builder()
                     .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
@@ -244,11 +265,16 @@ class BleHid {
                 host = d; step = "연결됨";
                 try { if (advertiser != null && advertising) advertiser.stopAdvertising(advCb); } catch (Exception e) { /* 무시 */ }
                 advertising = false;
+                peer.seen(d, false);
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                if (host != null && d != null && host.getAddress().equals(d.getAddress())) host = null;
-                subs.clear(); step = "연결 끊김";
-                try { onDisconnected.run(); } catch (Exception e) { /* 무시 */ }
-                if (wanted && svcReady) startAdv();
+                if (host != null && d != null && host.getAddress().equals(d.getAddress())) {
+                    peer.seen(d, false);                  // 마지막 연결 시각
+                    host = null;
+                }
+                if (host == null) {
+                    subs.clear(); step = "연결 끊김";
+                    try { onDisconnected.run(); } catch (Exception e) { /* 무시 */ }     // TvCore 가 백오프로 다시 광고
+                }
             }
             changed();
         }
@@ -271,7 +297,7 @@ class BleHid {
         @Override public void onDescriptorWriteRequest(BluetoothDevice d, int req, BluetoothGattDescriptor desc, boolean prep, boolean resp, int off, byte[] value) {
             if (CCCD.equals(desc.getUuid()) && value != null && value.length >= 1) {
                 String k = key(d, desc.getCharacteristic());
-                if ((value[0] & 1) != 0) subs.add(k); else subs.remove(k);
+                if ((value[0] & 1) != 0) { subs.add(k); peer.seen(d, true); } else subs.remove(k);
                 changed();
             }
             if (resp) { try { server.sendResponse(d, req, BluetoothGatt.GATT_SUCCESS, off, value); } catch (Exception e) { /* 무시 */ } }

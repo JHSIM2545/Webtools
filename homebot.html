@@ -369,6 +369,26 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
 @keyframes wxDrop{0%{transform:translateY(-5px);opacity:0}30%{opacity:1}100%{transform:translateY(10px);opacity:0}}
 @keyframes wxFlake{0%{transform:translate(0,-5px);opacity:0}30%{opacity:1}100%{transform:translate(3px,10px);opacity:0}}
 @keyframes wxBolt{0%,55%,70%{opacity:1}60%,80%{opacity:.15}}
+/* ---- TV 연결 (알람 왼쪽) ---- */
+#tvBadge{position:absolute;top:calc(8px + (var(--hb) - var(--hi)) / 2 - 6px + env(safe-area-inset-top));right:calc(30px + var(--wb) * 2 + env(safe-area-inset-right));box-sizing:content-box;width:var(--wb);height:var(--hi);z-index:6;padding:6px;margin:0;border:0;background:none;line-height:0;color:#6b7280;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#tvBadge svg{display:block;width:100%;height:100%;overflow:visible}
+#tvBadge .t-on,#tvBadge .t-x{display:none}
+#tvBadge[data-s=on]{color:#22c55e}
+#tvBadge[data-s=on] .t-on{display:inline}
+#tvBadge[data-s=busy]{color:#f59e0b}
+#tvBadge[data-s=busy] svg{animation:tvPulse 1.1s ease-in-out infinite}
+#tvBadge[data-s=off] .t-x{display:inline}
+#tvBadge[data-s=err]{color:#ef4444}
+#tvBadge[data-s=err] .t-x{display:inline}
+@keyframes tvPulse{50%{opacity:.4}}
+#tvLabel{position:absolute;right:100%;top:50%;transform:translateY(-50%);font-size:10px;line-height:1.2;white-space:nowrap;color:inherit;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
+#tvLabel[hidden],#tvNote[hidden]{display:none}
+#tvNote{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(var(--hb) + 14px + env(safe-area-inset-top));z-index:7;max-width:min(78vw,360px);padding:5px 12px;border-radius:12px;background:rgba(10,20,30,.92);border:1px solid #3b82f6;color:#fff;font-size:13px;line-height:1.45;pointer-events:none}
+#talkBadge{max-width:min(55%,calc(100% - var(--wb) * 3 - 52px))}
+@media (max-width:600px){      /* 좁은 화면: 오른쪽 아이콘 간격을 줄이고 상태 글자는 아이콘 아래 */
+  #tvBadge{right:calc(28px + var(--wb) * 2 + env(safe-area-inset-right));padding:6px 2px}
+  #tvLabel{right:auto;left:50%;top:calc(100% - 5px);transform:translateX(-50%);font-size:9px}
+}
 /* ---- 알람 ---- */
 #alarmBadge{position:absolute;top:calc(8px + (var(--hb) - var(--hi)) / 2 - 6px + env(safe-area-inset-top));right:calc(14px + var(--wb) + env(safe-area-inset-right));box-sizing:content-box;width:var(--wb);height:var(--hi);z-index:6;padding:6px;margin:0;border:0;background:none;line-height:0}
 #alarmBadge img{display:block;width:100%;height:100%;object-fit:contain}
@@ -399,6 +419,8 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
     <div id="sttTag" role="status" hidden></div>
       <button type="button" id="voiceBadge" aria-label="음성 출력 설정">🎙️ 선희</button><div id="talkBadge" role="status" data-s="off"><img alt="" width="480" height="228" hidden><b>⏹ 정지</b><small></small></div>
     <div id="netBadge" role="img" aria-label="인터넷 확인 중" hidden></div>
+    <button type="button" id="tvBadge" data-s="web" aria-label="TV 리모컨"><svg viewBox="0 0 40 31" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="28" height="19" rx="3"/><path d="M11 29h12"/><g class="t-on"><circle cx="11" cy="19.5" r="2.4" fill="currentColor" stroke="none"/><path d="M11 14.5a5 5 0 0 1 5 5M11 10.5a9 9 0 0 1 9 9"/></g><g class="t-x" stroke-width="3"><path d="M29 2l8 8M37 2l-8 8"/></g></svg><span id="tvLabel">웹 버전</span></button>
+    <div id="tvNote" role="status" hidden></div>
     <button id="alarmBadge" aria-label="알람 목록"><img id="alarmImg" alt="" width="200" height="157"></button>
     <div id="cam"><video id="video" playsinline muted autoplay></video><canvas id="ov"></canvas></div>
     <section id="robot">
@@ -605,6 +627,8 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
             <div class="fld"><div class="fl">연결 상태</div>
               <div class="sd" id="tvMini">확인 중…</div>
               <div class="btns"><button id="bTvOpen">📺 리모컨 열기</button></div>
+              <label class="row"><input type="checkbox" id="sTvLabel" checked><span>상단 TV 아이콘에 상태 글자 표시</span></label>
+              <div id="tvBattBox" hidden><div class="sd" id="tvBattStat"></div><div class="btns"><button id="bTvBatt">🔋 배터리 최적화 제외</button></div></div>
               <div class="sd">애플 TV·셋톱박스 옆에서 이 태블릿을 블루투스 리모컨으로 등록해 조작합니다.</div></div>
             <div class="fld"><div class="fl">앱 바로 열기 (홈 맨 윗줄 순서)</div>
               <div id="tvAppRows"></div>
@@ -3817,7 +3841,7 @@ const onTime=e=>e.target.closest('#clock')&&[...$('#clock').querySelectorAll('.c
 document.addEventListener('click',e=>{
   if(S.screen!=='clock') return;
   if(onTime(e)){ e.stopPropagation(); CLK.h24=!CLK.h24; store('homebot.settings',S); renderClocks(); paintScr(); return; }   // 시간을 누르면 12/24시간제 전환
-  if(document.body.classList.contains('hidebars')&&e.target.closest('#stage')&&!e.target.closest('#alarmBadge')){ e.stopPropagation(); e.preventDefault(); showBars(); return; }   // 첫 터치는 메뉴만 보이기
+  if(document.body.classList.contains('hidebars')&&e.target.closest('#stage')&&!e.target.closest('#alarmBadge,#tvBadge')){ e.stopPropagation(); e.preventDefault(); showBars(); return; }   // 첫 터치는 메뉴만 보이기
   showBars();
 },true);
 new MutationObserver(()=>{ document.body.dataset.fs=face.dataset.state; }).observe(face,{attributes:true,attributeFilter:['data-state']});
@@ -3865,7 +3889,14 @@ $('#btnScreen').onclick=()=>{ if(document.body.classList.contains('mode-monitor'
 window.addEventListener('resize',renderClocks);
 
 /* ============ 애플 TV·셋톱박스 리모컨 (앱의 블루투스 HID) ============ */
-const tvState=()=>{ try{ return window.SimTv?JSON.parse(SimTv.state()):null; }catch{ return null; } };
+/* 상태 판정은 여기 한 곳: s = on(연결됨) | busy(검색·연결 중) | off(꺼짐·끊김) | err(오류). 웹이거나 읽지 못하면 null */
+const tvState=()=>{
+  if(!window.SimTv) return null;
+  let st; try{ st=JSON.parse(SimTv.state()); }catch{ return null; }
+  const starting=st.want!==false&&st.perm!==false&&/^(시작|광고|서비스)/.test(st.step||'');
+  st.s=st.conn?'on':st.want===false?'off':st.err?'err':(st.adv||starting)?'busy':'off';
+  return st;
+};
 function tvSend(k,times=1){
   const st=tvState(); if(!st||!st.conn) return false;
   if(!['power','up','down','left','right','ok','acBack','acHome','menu','search','rew','play','ff','volUp','volDown','mute'].includes(k)) return false;
@@ -3947,14 +3978,56 @@ function paintTv(){
   const st=tvState(), stat=$('#tvStat'), reg=$('#tvReg');
   if(!st){ stat.textContent='리모컨은 최신 홈봇 APK에서만 동작합니다(브라우저·이전 버전 앱은 블루투스 리모컨이 될 수 없어요). ⋮ → 업그레이드로 새 버전을 설치해 주세요.'; reg.hidden=true; $('#tvPad').classList.add('off'); return; }
   reg.hidden=false; reg.textContent=st.want?'리모컨 등록·연결 끄기':'블루투스 리모컨으로 등록';
-  stat.textContent=st.err?'⚠ '+st.err:st.conn?'✅ 연결됨: '+(st.host||'TV'):st.adv?'📡 검색 대기 중 — 애플 TV에서 이 폰("'+(st.name||'')+'")을 선택하세요':st.want?'준비 중… '+(st.step||''):'꺼져 있음';
+  stat.textContent=st.err?'⚠ '+st.err:st.conn?'✅ 연결됨: '+(st.host||'TV'):st.adv?'📡 검색 대기 중 — 애플 TV에서 이 폰("'+(st.name||'')+'")을 선택하세요':st.want?(st.perm===false?'블루투스(근처 기기) 권한이 필요해요 — 상단 TV 아이콘을 눌러 허용해 주세요':'준비 중… '+(st.step||'')):'꺼져 있음';
+  if(tvLast(st)) stat.textContent+=' · '+tvLast(st);
   $('#tvPad').classList.toggle('off',!st.conn);
 }
 setInterval(paintTv,1000);
-window.__tvUpdate=paintTv;
+window.__tvUpdate=()=>{ paintTv(); paintTvIcon(); };
 const openTv=()=>{ $('#tvSheet').hidden=false; paintTv(); };
 $('#btnTv').onclick=openTv; $('#mTv').onclick=openTv;
 $('#tvClose').onclick=()=>{ $('#tvSheet').hidden=true; };
+/* ---- 상단 TV 연결 아이콘 ----
+   BLE HID 에서 폰은 peripheral 이라 TV 로 먼저 connect 할 수 없다. 광고를 유지하면 페어링한 TV 가 다시 찾아온다. */
+const TV_LABEL={web:'웹 버전',on:'연결됨',busy:'검색 중',off:'끊김',err:'오류'};
+function tvLast(st){       // "마지막 연결: Apple TV · 오늘 21:14"
+  const l=st&&st.last; if(!l||!l.at) return '';
+  const d=new Date(l.at), day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(), ago=Math.round((day(new Date())-day(d))/864e5);
+  return '마지막 연결: '+(l.name||l.addr||'TV')+' · '+(ago===0?'오늘':ago===1?'어제':(d.getMonth()+1)+'월 '+d.getDate()+'일')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+let tvNoteT=0;
+function tvNote(msg,ms=3500){ const e=$('#tvNote'); e.textContent=msg; e.hidden=false; clearTimeout(tvNoteT); tvNoteT=setTimeout(()=>{ e.hidden=true; },ms); }
+function paintTvIcon(){
+  const st=tvState(), s=!window.SimTv?'web':st?st.s:'off';
+  const b=$('#tvBadge'), lb=$('#tvLabel'), text=s==='off'&&st&&st.want===false?'꺼짐':TV_LABEL[s];
+  if(b.dataset.s!==s) b.dataset.s=s;
+  if(lb.textContent!==text) lb.textContent=text;
+  lb.hidden=S.tvLabel===false;
+  const a='TV 리모컨 '+text; if(b.getAttribute('aria-label')!==a) b.setAttribute('aria-label',a);
+  const box=$('#tvBattBox'); box.hidden=!(window.SimTv&&SimTv.battery&&st);
+  if(!box.hidden){ const t=st.batt?'배터리 최적화: 제외됨 (백그라운드 유지에 유리)':'배터리 최적화: 적용 중 — 오래 켜 두면 시스템이 연결을 끊을 수 있어요'; if($('#tvBattStat').textContent!==t) $('#tvBattStat').textContent=t; $('#bTvBatt').hidden=!!st.batt; }
+}
+function tvTap(){
+  if(!window.SimTv){ tvNote('리모컨은 APK 앱에서만 동작합니다'); return; }
+  const st=tvState(), s=st?st.s:'off';
+  if(s==='on'){ openTv(); return; }
+  if(s==='busy'){ tvNote('연결 중…'+(tvLast(st)?' · '+tvLast(st):'')); return; }
+  SimTv.start(); tvNote('리모컨 등록·연결을 시도합니다…'); setTimeout(paintTvIcon,600);
+}
+window.__tvPerm=ok=>{ tvNote(ok?'권한 허용됨 — 리모컨 연결을 시작합니다':'블루투스(근처 기기) 권한이 거부됐어요. 설정 > 앱 > 홈봇 > 권한에서 허용해 주세요', 6000); paintTvIcon(); };
+{ const b=$('#tvBadge'); let hold=0, held=false, x=0, y=0;
+  const end=()=>clearTimeout(hold);
+  b.addEventListener('pointerdown',e=>{ held=false; x=e.clientX; y=e.clientY; end(); if(window.SimTv) hold=setTimeout(()=>{ held=true; openTv(); },600); });
+  b.addEventListener('pointermove',e=>{ if(Math.hypot(e.clientX-x,e.clientY-y)>12) end(); });
+  for(const ev of ['pointerup','pointercancel','pointerleave']) b.addEventListener(ev,end);
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+  b.addEventListener('click',()=>{ if(held){ held=false; return; } tvTap(); });
+}
+$('#sTvLabel').checked=S.tvLabel!==false;
+$('#sTvLabel').onchange=e=>{ S.tvLabel=e.target.checked; store('homebot.settings',S); paintTvIcon(); };
+$('#bTvBatt').onclick=()=>{ try{ SimTv.battery(); }catch{} };
+paintTvIcon(); setInterval(paintTvIcon,1000);
+{ const t=tvLast(tvState()); if(t){ log(t,'info'); tvNote(t,6000); } }
 $('#tvReg').onclick=()=>{ const st=tvState(); if(!st) return; st.want?SimTv.stop():SimTv.start(); setTimeout(paintTv,500); };
 $('#tvAppRows').innerHTML=Object.entries(TV_APPS).map(([k,v])=>`<div class="row"><span style="flex:1">${v[0]}</span><select data-app="${k}" style="width:auto"><option value="0">설정 안 함</option>${[1,2,3,4,5,6].map(i=>`<option value="${i}">${i}번째</option>`).join('')}</select><button data-try="${k}">시험</button></div>`).join('');
 for(const e of document.querySelectorAll('#tvAppRows select')){ e.value=String((S.tvApps||{})[e.dataset.app]||0); e.onchange=()=>{ S.tvApps={...(S.tvApps||{}),[e.dataset.app]:+e.value}; store('homebot.settings',S); }; }
@@ -4267,6 +4340,7 @@ function tvMiniText(){
   if(st.err) return ['⚠ '+st.err,'bad'];
   if(st.conn) return ['✅ 연결됨 · '+(st.host||'애플 TV'),'ok'];
   if(st.adv) return ['📡 검색 대기 — 애플 TV에서 이 태블릿을 선택하세요','warn'];
+  if(st.want&&st.perm===false) return ['블루투스(근처 기기) 권한 필요 — 상단 TV 아이콘을 눌러 허용','warn'];
   if(st.want) return ['준비 중… '+(st.step||''),'warn'];
   return ['꺼져 있음 — 아래 "리모컨 열기"에서 등록하세요','warn'];
 }
@@ -4285,7 +4359,7 @@ function paintSum(){
   const call=dv('#sCall',S.callMode), nick=dv('#sNick',S.nick);
   put('#sumNick', call==='nick'?(nick?'"'+nick+'" 로 부름':'"애칭" 필요'):'연속 대화', call==='nick'&&!nick?'warn':'dim');
   chip('#gvVoice', (STT_LB[stt]||'')+' · '+voiceName);
-  const tm=tvMiniText(); chip('#gvTv', tvChipShort()); const tme=$('#tvMini'); if(tme) tme.textContent=tm[0];
+  const tm=tvMiniText(); chip('#gvTv', tvChipShort()); const tme=$('#tvMini'); if(tme) tme.textContent=tm[0]+(window.SimTv&&tvLast(tvState())?' · '+tvLast(tvState()):'');
   let th='직접 지정';
   try{ const t=(typeof THEMES!=='undefined')?THEMES.find(x=>x[2]===CLK.bg):null; if(t) th=t[0]; }catch(_){ }
   chip('#gvScreen', (SCREEN_LB[S.screen]||'얼굴')+' · '+th);

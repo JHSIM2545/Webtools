@@ -11,7 +11,9 @@ import android.graphics.Color;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
+import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
+import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -98,6 +100,11 @@ public class MainActivity extends Activity {
 
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageFinished(WebView v, String url) {
+                v.evaluateJavascript("window.__hbAppReady&&window.__hbAppReady()", null);
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString();
                 if (u.startsWith(HOST) || u.startsWith("file:///android_asset/")) return false;
@@ -140,9 +147,13 @@ public class MainActivity extends Activity {
             public void onPermissionRequest(final PermissionRequest req) {
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
-                        List<String> need = missing();
+                        List<String> need = missingFor(req);     // 마이크만 요청하면 카메라가 없어도 허용
                         if (need.isEmpty()) req.grant(req.getResources());
-                        else { pendingMedia = req; requestPermissions(need.toArray(new String[0]), REQ_PERM); }
+                        else {
+                            if (pendingMedia != null) pendingMedia.deny();
+                            pendingMedia = req;
+                            requestPermissions(need.toArray(new String[0]), REQ_PERM);
+                        }
                     }
                 });
             }
@@ -158,6 +169,16 @@ public class MainActivity extends Activity {
         List<String> need = new ArrayList<>();
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.CAMERA);
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.RECORD_AUDIO);
+        return need;
+    }
+
+    private List<String> missingFor(PermissionRequest req) {
+        List<String> need = new ArrayList<>();
+        for (String res : req.getResources()) {
+            String p = PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res) ? Manifest.permission.CAMERA
+                    : PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res) ? Manifest.permission.RECORD_AUDIO : null;
+            if (p != null && checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) need.add(p);
+        }
         return need;
     }
 
@@ -191,10 +212,11 @@ public class MainActivity extends Activity {
         if (pendingMedia != null) {
             PermissionRequest r = pendingMedia;
             pendingMedia = null;
-            if (missing().isEmpty()) r.grant(r.getResources()); else r.deny();
+            if (missingFor(r).isEmpty()) r.grant(r.getResources()); else r.deny();
         }
         notifyPerm();
-        if (!missing().isEmpty()) Toast.makeText(this, "카메라·마이크 권한이 있어야 홈봇이 보고 들을 수 있어요 (설정 > 앱 > 홈봇 > 권한)", Toast.LENGTH_LONG).show();
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            Toast.makeText(this, "마이크 권한이 있어야 홈봇이 들을 수 있어요 (설정 > 앱 > 홈봇 > 권한)", Toast.LENGTH_LONG).show();
     }
 
     private boolean online() {
@@ -220,7 +242,30 @@ public class MainActivity extends Activity {
         }
     };
 
+    // ---- 오디오 포커스: 호출 대기 중에는 홈봇이 소리를 쓰는 앱 ----
+    private AudioFocusRequest focusReq;
+
+    private void requestFocus() {
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            if (am == null || focusReq != null) return;
+            focusReq = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(new AudioAttributes.Builder().setLegacyStreamType(AudioManager.STREAM_MUSIC).build())
+                    .build();
+            am.requestAudioFocus(focusReq);
+        } catch (Throwable ignore) { }
+    }
+
+    private void abandonFocus() {
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            if (am != null && focusReq != null) am.abandonAudioFocusRequest(focusReq);
+        } catch (Throwable ignore) { }
+        focusReq = null;
+    }
+
     private void setSpeaker(boolean on) {
+        if (on) requestFocus(); else abandonFocus();
         if (on == routeOn) { if (on) forceSpeaker(); return; }
         routeOn = on;
         routeH.removeCallbacks(routeTick);
@@ -381,11 +426,12 @@ public class MainActivity extends Activity {
         web.onResume();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);   // 동작 중에는 화면 꺼짐·화면보호기 방지
         web.setKeepScreenOn(true);
+        web.evaluateJavascript("window.__hbResume&&window.__hbResume()", null);
     }
 
     @Override
     protected void onDestroy() {
-        routeOn = false; routeH.removeCallbacks(routeTick);
+        routeOn = false; routeH.removeCallbacks(routeTick); abandonFocus();
         if (installer != null) installer.destroy();
         if (tv != null) tv.destroy();
         if (edge != null) edge.destroy();

@@ -325,6 +325,7 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #clock,body.scr-clock.mode
 #talkBadge[data-s=thinking]{background:#b45309;border-color:#fcd34d}
 #talkBadge[data-s=speaking],#talkBadge[data-s=talk]{background:#7e22ce;border-color:#d8b4fe}
 #talkBadge[data-s=alert]{background:#b91c1c;border-color:#fca5a5}
+#talkBadge[data-s=mic]{background:#b45309;border-color:#fcd34d;cursor:pointer}
 #talkBadge.logo{background:none;border:0;box-shadow:none;padding:0}
 #talkBadge img{display:block;height:var(--hb);width:auto}
 #talkBadge img[hidden],#talkBadge.logo b,#talkBadge.logo small{display:none}
@@ -433,6 +434,7 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
   </main>
   <footer id="foot">
     <button id="btnStart" class="primary">▶ 시작</button>
+    <script>if(window.SimStt||window.SimApp){ document.getElementById('btnStart').hidden=true; document.getElementById('say').textContent='호출 대기를 준비하고 있어요…'; document.getElementById('stateLabel').textContent='준비 중'; const b=document.getElementById('talkBadge'); b.querySelector('b').textContent='⏳ 준비 중'; b.querySelector('small').textContent='호출 대기를 준비하고 있어요'; }</script>
     <button id="btnScreen">🕒 시계</button>
     <button id="btnTv">📺 리모컨</button>
     <button id="btnMode">👁 모니터</button>
@@ -834,6 +836,8 @@ const gz=(x,y)=>{ const t=`translate(${(x*11).toFixed(1)}px,${(y*7).toFixed(1)}p
 const LABEL = {idle:'대기',listening:'듣는 중',thinking:'생각 중',speaking:'말하는 중',alert:'경고',sleepy:'정지',happy:'반가워요',standby:'대기 모드 · 감시 중',wake:'깨어남'};
 
 let running=false, busy=false, speaking=false, alertActive=false;
+const APPENV=!!(window.SimStt||window.SimApp);       // 앱(네이티브 브리지 있음)
+let userStopped=false, micNeed=false, gaveUp=false;   // 사용자가 직접 끔 · 마이크 권한 없음 · 자동 재시도 멈춤
 let GEN=0, liveCur=null, listenAbort=null; const micSet=new Set();     // GEN: 시작/중지마다 증가(이전 세션의 늦은 작업이 새 세션에 끼어들지 못하게), liveCur: 열려 있는 실시간 세션은 항상 1개
 let stream=null, pose=null, raf=0, wl=null;
 let lastDet=0, lastSeen=-1e9, personPresent=false, lastActivity=0, lastInteract=0, lastGreet=-1e9;
@@ -891,12 +895,18 @@ function paintBadge(){
   else if(st==='listening'){ k='listening'; t='🎙 대화 중'; sub='듣는 중 · 말씀하세요'; }
   else if(st==='thinking'){ k='thinking'; t='💭 대화 중'; sub='생각 중'; }
   else if(speaking||st==='speaking'){ k='speaking'; t='🔊 대화 중'; sub='말하는 중'; }
+  else if(!running&&APPENV){
+    if(userStopped){ k='off'; t='⏹ 정지'; sub='여기를 누르면 다시 시작'; }
+    else if(micNeed){ k='mic'; t='🎙 마이크 권한 필요'; sub=gaveUp?'자동 재시도 멈춤 · 눌러서 허용':'눌러서 허용해 주세요'; }
+    else { k='off'; t='⏳ 준비 중'; sub='호출 대기를 준비하고 있어요'; }
+  }
   else if(!running){ k='off'; t='⏹ 정지'; sub='▶ 시작을 누르세요'; }
   else if(navigator.onLine===false||aiLost()){ k='lost'; t='연결 끊김'; sub=navigator.onLine===false?'인터넷을 확인하세요':!hasLLM()?'AI 연결 설정이 필요해요':srvDown?'AI 서버에 연결할 수 없어요':'AI 오류'; }
   else if(convOn){ if(['listening','thinking','speaking'].includes(e.dataset.s)) return; k='listening'; t='🎙 대화 중'; sub='듣는 중'; }     // 말 사이 틈에는 직전 로고를 유지
   else { k='wait'; t='👂 호출 대기'; sub='"'+(nick||'홈봇')+'" 하고 부르세요'; }
   if(badgeKey===k+t+sub) return; badgeKey=k+t+sub;
   e.dataset.s=k;
+  e.style.pointerEvents=!running&&APPENV&&(micNeed||userStopped)?'auto':'';
   const pic=BADGE_IMG[k==='thinking'?'listening':k], im=e.querySelector('img');   // 그림이 없는 상태(정지·터치 대기·경고)는 글자 표시
   e.classList.toggle('logo',!!pic); im.hidden=!pic; if(pic) im.src=pic; im.alt=pic?t+' '+sub:'';
   e.querySelector('b').textContent=t; e.querySelector('small').textContent=sub;
@@ -2794,7 +2804,7 @@ async function runRegister(){
   if(registering) return;
   const name=$('#fName').value.trim().replace(/님$/,'');
   if(!name){ setFaceMsg('이름을 입력해 주세요'); return; }
-  if(!running){ setFaceMsg('먼저 카메라를 켜 주세요'); return; }
+  if(!running||!stream){ setFaceMsg('먼저 카메라를 켜 주세요'); return; }
   if(!(await loadFace())) return;
   registering=true; $('#fGo').disabled=true;
   try{
@@ -2984,7 +2994,7 @@ async function startOnboarding(manual,hint){
     if(done&&running) setTimeout(()=>converse('이제 편하게 이야기해 봐요. 오늘 하루는 어떠셨어요?',{pre:'happy',lead:true}),700);
   }
 }
-$('#fOnb').onclick=()=>{ if(!running){ setFaceMsg('먼저 카메라를 켜 주세요'); return; } closeFaceSheet(); startOnboarding(true); };
+$('#fOnb').onclick=()=>{ if(!running||!stream){ setFaceMsg('먼저 카메라를 켜 주세요'); return; } closeFaceSheet(); startOnboarding(true); };
 
 /* ============ 메인 루프 ============ */
 function updatePresence(now,present){
@@ -3084,38 +3094,53 @@ async function lockScreen(){
 }
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&running) lockScreen(); });
 
-async function start(){
-  GEN++;
-  if(running) return;
-  const b=$('#btnStart'); b.disabled=true; $('#say').textContent='카메라를 켜는 중…';
-  try{
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:S.camFacing,width:{ideal:1280},height:{ideal:720}},audio:false});
-  }catch(e){
-    log('카메라 실패: '+e.message+' (HTTPS 주소인지, 권한을 허용했는지 확인)','bad');
-    $('#say').textContent='카메라를 켤 수 없어요. 권한과 HTTPS 주소를 확인해 주세요.'; b.disabled=false; return;
-  }
-  video.srcObject=stream; await video.play().catch(()=>{});
-  if(!video.videoWidth) await new Promise(r=>video.addEventListener('loadedmetadata',r,{once:true}));
-  ov.width=video.videoWidth; ov.height=video.videoHeight;
-  cam.style.setProperty('--ar',`${video.videoWidth}/${video.videoHeight}`);
-  cam.classList.toggle('mirror',S.camFacing==='user');
-
-  if(!pose){
-    $('#say').textContent='사람 인식 모델을 불러오는 중…';
-    try{ await initPose(); }catch(e){ log('포즈 모델 로드 실패: '+e.message+' → 움직임 감지만 동작','bad'); }
-  }
-  if(S.faceRec) loadFace();
-  running=true; const now=performance.now();
+/* 음성(호출 대기)은 카메라 없이 바로 시작하고, 카메라는 뒤에서 따로 켠다 */
+function startVoice(){
+  GEN++; running=true; const now=performance.now();
   lastActivity=now; lastInteract=now; lastSeen=-1e9; personPresent=false; prevG=null;
-  chip('#chipCam','카메라 ON','on');
-  b.textContent='■ 정지'; b.disabled=false;
+  wakeBlocked=false; micNeed=false; userStopped=false; gaveUp=false;
+  const b=$('#btnStart'); b.textContent='■ 정지'; b.disabled=false; b.hidden=false;
   lockScreen(); startAudio(); try{ if(window.SimApp&&SimApp.speaker) SimApp.speaker(true); }catch{}     // 앱: 통화(수화기) 출력이 아니라 스피커폰으로
   if(!SR) log('이 브라우저는 음성인식을 지원하지 않습니다 (안드로이드 Chrome 권장)','warn');
-  tick(); startWake();
-  if(!hasLLM()){ log('AI 사용 번호가 없어 대화 AI에 연결할 수 없습니다 → 설정에서 번호를 입력하세요','warn'); openSheet(); setTimeout(()=>{ try{ const d=$('#sPhone').closest('details'); if(d) d.open=true; $('#sPhone').scrollIntoView({block:'center'}); $('#sPhone').focus(); }catch{} },300); }
-  setFace('idle');
+  tick(); startWake(); setFace('idle');
+  $('#say').textContent=`👂 "${(S.nick||'').trim()||'홈봇'}" 하고 불러 주세요`;
+  // 번호가 없으면 설정을 열어 주되, 호출 대기가 뜬 뒤에
+  if(!hasLLM()) setTimeout(()=>{ if(!running||hasLLM()||!sheet.hidden) return; log('AI 사용 번호가 없어 대화 AI에 연결할 수 없습니다 → 설정에서 번호를 입력하세요','warn'); openSheet(); setTimeout(()=>{ try{ const d=$('#sPhone').closest('details'); if(d) d.open=true; $('#sPhone').scrollIntoView({block:'center'}); $('#sPhone').focus(); }catch{} },300); },3000);
+}
+let camP=null, camGen=0;      // camGen: 정지할 때마다 증가(늦게 열린 카메라는 바로 닫음)
+function startCamera(){
+  if(camP) return camP;
+  if(!running||stream) return Promise.resolve(!!stream);
+  const g=camGen;
+  const p=(async()=>{
+    chip('#chipCam','카메라 켜는 중','');
+    try{
+      const m=await navigator.mediaDevices.getUserMedia({video:{facingMode:S.camFacing,width:{ideal:1280},height:{ideal:720}},audio:false});
+      if(g!==camGen){ m.getTracks().forEach(t=>t.stop()); return false; }
+      stream=m; video.srcObject=m; await video.play().catch(()=>{});
+      if(!video.videoWidth) await Promise.race([new Promise(r=>video.addEventListener('loadedmetadata',r,{once:true})),sleep(5000)]);
+      if(g!==camGen) return false;
+      ov.width=video.videoWidth; ov.height=video.videoHeight;
+      cam.style.setProperty('--ar',`${video.videoWidth}/${video.videoHeight}`);
+      cam.classList.toggle('mirror',S.camFacing==='user');
+      lastActivity=performance.now(); chip('#chipCam','카메라 ON','on');
+    }catch(e){
+      if(g===camGen){ chip('#chipCam','카메라 없음','warn'); log('카메라 없이 음성만 동작합니다: '+e.message,'warn'); }
+      return false;
+    }
+    if(!pose){ try{ await initPose(); }catch(e){ log('포즈 모델 로드 실패: '+e.message+' → 움직임 감지만 동작','bad'); } }
+    if(S.faceRec) loadFace();
+    return true;
+  })();
+  camP=p; p.finally(()=>{ if(camP===p) camP=null; });
+  return p;
+}
+function start(){
+  if(running) return;
+  startVoice(); startCamera();
 }
 function stop(){
+  camGen++; camP=null;
   GEN++; running=false;                                   // 이후 모든 대기 중인 대화·타이머는 무효
   try{ liveCur&&liveCur.finish('중지'); }catch{}          // 실시간 연결(WebSocket)·마이크·영상 전송 종료
   for(const m of [...micSet]){ try{ m.stop(); }catch{} }   // 남아 있는 마이크 전부 해제
@@ -3134,7 +3159,7 @@ function stop(){
 }
 
 /* ============ 이벤트 연결 ============ */
-$('#btnStart').onclick=()=>running?stop():start();
+$('#btnStart').onclick=()=>{ if(running){ userStopped=true; stop(); $('#btnStart').hidden=APPENV; paintBadge(); }else start(); };
 $('#btnMode').onclick=()=>{
   const m=document.body.classList.contains('mode-robot');
   document.body.classList.toggle('mode-robot',!m); document.body.classList.toggle('mode-monitor',m);
@@ -3174,16 +3199,34 @@ async function requestMedia(kind){
     log((kind==='cam'?'카메라':'마이크')+' 권한 요청 실패: '+e.name+' — 브라우저 사이트 설정에서 직접 허용 필요할 수 있음','warn'); return false;
   }finally{ refreshPerms(); }
 }
-let autoWait=false;
+/* 앱: 켜자마자 호출 대기. 마이크 권한만 본다. 실패하면 1·2·4·8·16·32초 뒤 다시(최대 6회) */
+let tries=0, retryT=0;
 function autoStart(){
-  if(running||!(window.SimStt||window.SimApp)) return;       // 앱에서만 (브라우저는 터치 없이 마이크·소리를 쓸 수 없음)
-  if(window.SimPerm){ try{ const p=JSON.parse(SimPerm.perms()); if(!p.camera||!p.mic){ autoWait=true; return; } }catch{} }     // 처음 설치: 권한을 허용하면 이어서 시작
-  start();
+  if(!APPENV||running||userStopped||window.__exit||(window.__updAt&&Date.now()-window.__updAt<180000)) return;   // 앱에서만 (브라우저는 터치 없이 마이크·소리를 쓸 수 없음)
+  let mic=true; if(window.SimPerm){ try{ mic=!!JSON.parse(SimPerm.perms()).mic; }catch{} }
+  if(mic){ try{ start(); clearTimeout(retryT); retryT=0; tries=0; return; }catch(e){ log('자동 시작 실패: '+e.message,'bad'); } }
+  else micNeed=true;
+  paintBadge();
+  if(retryT||gaveUp) return;
+  if(tries>=6){ gaveUp=true; log('마이크 권한이 없어 자동 재시도를 멈춥니다. 화면의 안내를 눌러 주세요','warn'); paintBadge(); return; }
+  retryT=setTimeout(()=>{ retryT=0; tries++; autoStart(); },1000<<tries);
 }
-setInterval(()=>{ $('#btnStart').hidden=!!(window.SimStt||window.SimApp)&&running; },500);
-// 카메라 실패 등으로 꺼져 있으면 다시 시작 (종료 중이거나 업그레이드 직후 3분은 제외)
-setInterval(()=>{ if(!running&&!window.__exit&&!document.hidden&&!$('#btnStart').disabled&&!(window.__updAt&&Date.now()-window.__updAt<180000)) autoStart(); },10000);
-window.__simPerm=()=>{ refreshPerms(); if(autoWait){ autoWait=false; autoStart(); } };
+function wakeUp(){ clearTimeout(retryT); retryT=0; tries=0; gaveUp=false; autoStart(); }      // 화면 복귀·탭: 백오프를 처음부터
+$('#btnStart').hidden=APPENV&&!running;
+setInterval(()=>{ $('#btnStart').hidden=APPENV&&!running; },500);
+// 혹시 꺼져 있으면 다시 시작 (재시도 대기 중이거나 멈춘 뒤에는 건드리지 않음)
+setInterval(()=>{ if(!document.hidden&&!retryT&&!gaveUp) autoStart(); },10000);
+window.__simPerm=()=>{ refreshPerms(); wakeUp(); };
+window.__hbAppReady=()=>autoStart();
+window.__hbResume=()=>wakeUp();
+addEventListener('pageshow',wakeUp); addEventListener('focus',wakeUp); addEventListener('online',()=>autoStart());
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) wakeUp(); });
+document.addEventListener('pointerdown',()=>{ if(APPENV&&!running) wakeUp(); },true);
+$('#talkBadge').addEventListener('click',()=>{
+  if(running||!APPENV) return;
+  if(userStopped){ userStopped=false; wakeUp(); paintBadge(); }
+  else if(micNeed) askNative();
+});
 const askNative=()=>{ try{ SimPerm.request(); }catch{} };      // 앱: 이미 허용이면 그대로, 막혀 있으면 앱 설정 화면을 열어 줌
 $('#rCam').onclick=()=>window.SimPerm?askNative():requestMedia('cam');
 $('#rMic').onclick=()=>window.SimPerm?askNative():requestMedia('mic');
@@ -3230,8 +3273,8 @@ $('#tLLM').onclick=async()=>{
   }catch(e){ out.textContent='❌ 실패: '+e.message; }
 };
 $('#tTalk').onclick=()=>{ sheet.hidden=true; converse('테스트입니다. 하고 싶은 말을 해 보세요.',{manual:true}); };
-$('#tFall').onclick=()=>{ sheet.hidden=true; if(!running){ log('먼저 ▶ 시작을 누르세요','warn'); return; } onFall(); };
-$('#tAlert').onclick=async()=>{ sheet.hidden=true; if(!running){ log('먼저 ▶ 시작을 누르세요','warn'); return; } await raiseAlert('테스트 알림'); };
+$('#tFall').onclick=()=>{ sheet.hidden=true; if(!running){ log(APPENV?'호출 대기 상태에서 눌러 주세요':'먼저 ▶ 시작을 누르세요','warn'); return; } onFall(); };
+$('#tAlert').onclick=async()=>{ sheet.hidden=true; if(!running){ log(APPENV?'호출 대기 상태에서 눌러 주세요':'먼저 ▶ 시작을 누르세요','warn'); return; } await raiseAlert('테스트 알림'); };
 
 
 let memTab='long', memView=[], memEditIdx=-1;
@@ -3553,7 +3596,7 @@ function doExit(){
 $('#mUpdate').onclick=doUpgrade; $('#mExit').onclick=doExit;
 $('#fClose').onclick=closeFaceSheet;
 $('#fGo').onclick=runRegister;
-$('#fCamOn').onclick=async()=>{ await start(); openFaceSheet(); };
+$('#fCamOn').onclick=async()=>{ start(); await startCamera(); openFaceSheet(); };
 
 /* ============ 화면 선택: 얼굴 / 탁상시계 ============ */
 const CLK=Object.assign({style:'digital',face:'classic',fg:'#ffffff',bg:'#000000',plate:'#17212b',h24:true,sec:false,city:'서울',talkFace:false},S.clk||{});
@@ -4124,7 +4167,7 @@ $('#alarmClose').onclick=()=>{ $('#alarmSheet').hidden=true; };
 $('#alarmList').onclick=e=>{ const b=e.target.closest('[data-al]'); if(!b) return; const a=alarms.find(x=>x.id===b.dataset.al); if(!a) return; if(b.dataset.act==='del') alarms=alarms.filter(x=>x!==a); else setOn(a,!a.on); saveAlarms(); };
 $('#ringStop').onclick=stopRing;
 paintAlarm(); checkAlarms(); setInterval(checkAlarms,1000);
-setFace('sleepy'); setTimeout(autoStart,300); setInterval(()=>{ pingServer(); paintBadge(); },200);
+setFace('sleepy'); if(APPENV) $('#stateLabel').textContent='준비 중'; setTimeout(autoStart,0); setTimeout(autoStart,300); addEventListener('load',()=>autoStart()); setInterval(()=>{ pingServer(); paintBadge(); },200);
 addEventListener('online',()=>{ pingAt=0; });
 log('홈봇 프로토타입 v0.1 준비됨','info');
 

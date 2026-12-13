@@ -5,6 +5,7 @@ on:
     paths:
       - 'android/homebot/smoke/phrases.tsv'
       - 'android/homebot/smoke/GenAudio.java'
+      - 'android/homebot/smoke/trim.sh'
       - '.github/workflows/homebot-audio.yml'
   workflow_dispatch:
 
@@ -25,6 +26,10 @@ jobs:
           mkdir -p /tmp/gen
           javac -encoding utf-8 -d /tmp/gen android/homebot/src/main/java/kr/simtools/homebot/EdgeTts.java android/homebot/smoke/GenAudio.java
           java -cp /tmp/gen GenAudio android/homebot/smoke/phrases.tsv android/homebot/src/main/assets/homebot-audio
+      - name: 새로 만든 파일의 앞뒤 무음 제거
+        run: |
+          command -v ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+          git ls-files --others --exclude-standard android/homebot/src/main/assets/homebot-audio | grep '\.mp3$' | xargs -r sh android/homebot/smoke/trim.sh
       - name: 저장소에 올리기
         run: |
           git config user.name "github-actions[bot]"

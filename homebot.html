@@ -251,11 +251,13 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #clock,body.scr-clock.mode
 :root{--hb:clamp(56px,13vmin,96px);--hi:calc(var(--hb) * .52);--wb:calc(var(--hi) * 1.274)}
 #talkBadge{box-sizing:border-box;height:var(--hb);justify-content:center;position:absolute;left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));z-index:6;pointer-events:none;display:flex;flex-direction:column;gap:0;max-width:55%;padding:0 .7em;border-radius:16px;border:2px solid #4b5563;background:rgba(17,24,32,.92);color:#fff;font-size:calc(var(--hb) * .36);line-height:1.15;box-shadow:0 2px 10px rgba(0,0,0,.45)}
 #talkBadge b{white-space:nowrap}
+#voiceBadge{position:absolute;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top));width:auto;margin:0;z-index:6;max-width:44vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px 10px;border-radius:999px;border:1px solid rgba(148,163,184,.35);background:rgba(17,24,32,.62);color:#e5e7eb;font-size:12px;line-height:1.4}
 #sttTag{position:absolute;left:calc(8px + env(safe-area-inset-left));top:calc(var(--hb) + 14px + env(safe-area-inset-top));z-index:6;max-width:70vw;padding:4px 12px;border-radius:999px;background:rgba(10,20,30,.85);border:1px solid #3b82f6;color:#fff;font-size:14px;pointer-events:none}
 #sttTag[hidden]{display:none}
 #sttTag[data-c=rec]{border-color:#ef4444;color:#ffb4b4}
 #sttTag[data-c=bad]{border-color:#f59e0b;color:#ffd58a;border-radius:12px}
 #talkBadge small{font-size:.55em;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:600px){#voiceBadge{top:calc(var(--hb) + 16px + env(safe-area-inset-top));max-width:52vw}}
 #talkBadge[data-s=wait]{border-color:#22c55e}
 #talkBadge[data-s=listening]{background:#1d4ed8;border-color:#93c5fd}
 #talkBadge[data-s=thinking]{background:#b45309;border-color:#fcd34d}
@@ -332,7 +334,7 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
   <div id="alertBar" hidden><span id="alertText"></span><button id="btnAck">확인</button></div>
   <main id="stage">
     <div id="sttTag" role="status" hidden></div>
-      <div id="talkBadge" role="status" data-s="off"><img alt="" width="480" height="228" hidden><b>⏹ 정지</b><small></small></div>
+      <button type="button" id="voiceBadge" aria-label="음성 출력 설정">🎙️ 선희</button><div id="talkBadge" role="status" data-s="off"><img alt="" width="480" height="228" hidden><b>⏹ 정지</b><small></small></div>
     <div id="netBadge" role="img" aria-label="인터넷 확인 중" hidden></div>
     <button id="alarmBadge" aria-label="알람 목록"><img id="alarmImg" alt="" width="200" height="157"></button>
     <div id="cam"><video id="video" playsinline muted autoplay></video><canvas id="ov"></canvas></div>
@@ -493,10 +495,26 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
     <div id="nickList"></div>
     <div class="hint" id="nickMsg"></div>
     <div class="hint">설정하면 이 이름을 부른 뒤 하는 말만 듣습니다. 예: "하루야, 지금 몇 시야?" 이름만 부르면 "네?" 하고 다음 말을 기다리고, 대화가 이어지는 동안에는 이름 없이 이어서 말해도 됩니다. 인식이 잘 되는 2~3음절의 흔하지 않은 이름을 권장합니다. 안드로이드 Chrome은 상시 대기 중 인식 시작음이 날 수 있습니다.</div>
-    <label>목소리</label>
+    <label>호출 응답</label>
+    <select id="sAck"><option value="call_listen">네, 듣고 있어요.</option><option value="call_say">네, 말씀하세요.</option><option value="call_what">네, 무슨 일이세요?</option><option value="call_ne">네?</option><option value="call_eum">음?</option><option value="mix">골라서 섞기</option></select>
+    <label>음성 엔진</label>
+    <select id="sEngTts"><option value="edge">Edge (무료)</option><option value="eleven">ElevenLabs</option></select>
+    <div id="elBox" hidden>
+      <label>ElevenLabs 목소리</label>
+      <select id="sElVoice"><option value="cgSgspJ2msm6clMCkdW9">Jessica (여성)</option><option value="hpp4J3VqNfWAUOO0d1Us">Bella (여성)</option><option value="EXAVITQu4vr4xnSDxMaL">Sarah (여성)</option><option value="JBFqnCBsd6RMkjVDRZzb">George (남성)</option><option value="nPczCjzI2devNBz1zQrb">Brian (남성)</option><option value="onwK4e9ZLuTAKqWW03F9">Daniel (남성)</option></select>
+      <label>ElevenLabs 모델</label>
+      <select id="sElModel"><option value="eleven_multilingual_v2">multilingual v2 (기본)</option><option value="eleven_flash_v2_5">flash v2.5 (빠름)</option></select>
+      <div class="hint">ElevenLabs 모드에서는 답변 문장이 외부(ElevenLabs)로 전송됩니다.</div>
+      <div class="hint" id="elStat"></div>
+    </div>
+    <label>목소리 (Edge · ElevenLabs 대타)</label>
     <select id="sVoice"><option value="ko-KR-SunHiNeural">선희 (여성)</option><option value="ko-KR-InJoonNeural">인준 (남성)</option><option value="device">기기 음성</option></select>
     <div class="btns"><button id="tVoice">🔈 미리 듣기</button></div>
     <div class="hint" id="voiceOut"></div>
+    <label>말 속도 <span id="vRate"></span></label>
+    <input type="range" id="sRate" min="0.8" max="1.2" step="0.05" style="width:100%">
+    <label>음높이 (기기 음성) <span id="vPitch"></span></label>
+    <input type="range" id="sPitch" min="0.85" max="1.2" step="0.05" style="width:100%">
     <div hidden><select id="sConv"><option value="classic">번갈아 말하기</option></select><input type="checkbox" id="sBarge"><button id="tLive"></button><span id="liveOut"></span></div>
     <label>듣는 시간</label>
     <select id="sListen"><option value="fast">짧게 (10초)</option><option value="normal">보통 (20초)</option><option value="long">길게 (40초)</option></select>
@@ -609,7 +627,7 @@ const store = (k, v) => { try{ const t=JSON.stringify(v); localStorage.setItem(k
 
 const S = Object.assign({
   tgToken:'', tgChat:'',
-  standbySec:60, convMode:'live', barge:false, mem:true, vision:'auto', listen:'normal', stt:'groq', spkCheck:'mid', idleLimit:3600, away:false, greet:true, sound:false, fall:true, cal:true, calLead:30, camFacing:'user', faceRec:true, faceAlert:true, provider:'sim', engine:'groq', ttsVoice:'ko-KR-SunHiNeural', nick:'', nickAlt:[], callMode:'cont', screen:'face', clk:null, phone:'', gemKey:'', gemModel:'gemini-3.6-flash', groqKey:'', groqModel:'llama-3.3-70b-versatile'
+  standbySec:60, convMode:'live', barge:false, mem:true, vision:'auto', listen:'normal', stt:'groq', spkCheck:'mid', idleLimit:3600, away:false, greet:true, sound:false, fall:true, cal:true, calLead:30, camFacing:'user', faceRec:true, faceAlert:true, provider:'sim', engine:'groq', ttsVoice:'ko-KR-SunHiNeural', ttsEngine:'edge', elVoice:'cgSgspJ2msm6clMCkdW9', elModel:'eleven_multilingual_v2', ackPhrase:'call_listen', ttsRate:0.95, ttsPitch:0.95, nick:'', nickAlt:[], callMode:'cont', screen:'face', clk:null, phone:'', gemKey:'', gemModel:'gemini-3.6-flash', groqKey:'', groqModel:'llama-3.3-70b-versatile'
 }, load('homebot.settings', {}));
 let notes = load('homebot.notes', []);
 if((S.v||0)<2){ S.barge=false; S.v=2; store('homebot.settings',S); }   // v2: 로봇 말이 끊기지 않도록 끼어들기 기본 끔(설정에서 다시 켤 수 있음)
@@ -750,7 +768,9 @@ function chip(id, text, cls){ const e=$(id); e.textContent=text; e.className='ch
   };
 })();
 let koVoice=null;
-const TTS_RATE=1.03, TTS_PITCH=1.08, LIVE_VOICE='Kore';
+const LIVE_VOICE='Kore';
+const ttsRate=()=>Math.min(1.2,Math.max(0.8,Number(S.ttsRate)||0.95)), ttsPitch=()=>Math.min(1.2,Math.max(0.85,Number(S.ttsPitch)||0.95));
+const edgePct=()=>Math.round((ttsRate()-1)*100);
 function pickVoice(){
   const v=speechSynthesis.getVoices(); if(!v.length) return;
   const ko=v.filter(x=>x.lang&&/^ko/i.test(x.lang));
@@ -773,24 +793,156 @@ function edgeSay(text){      // 'done' | 'stop' | 'error:…'
     const fin=(ev,msg)=>{ if(!edgeWait.delete(id)) return; clearTimeout(tm); res(ev==='error'?'error:'+msg:ev); };
     const tm=setTimeout(()=>{ try{ SimEdge.stop(); }catch{} fin('error','응답 없음'); },12000+text.length*400);
     edgeWait.set(id,fin);
-    try{ SimEdge.speak(text,S.ttsVoice,id); }catch(e){ fin('error',e.message); }
+    try{ SimEdge.speak(text,S.ttsVoice,id,edgePct()); }
+    catch{ try{ SimEdge.speak(text,S.ttsVoice,id); }catch(e){ fin('error',e.message); } }   // 이전 APK 는 속도 인자를 모름
   });
 }
-function edgeStop(){ try{ window.SimEdge&&SimEdge.stop(); }catch{} for(const f of [...edgeWait.values()]) f('stop'); }
+function edgeStop(){ clipStop(); try{ window.SimEdge&&SimEdge.stop(); }catch{} for(const f of [...edgeWait.values()]) f('stop'); }
 function edgeFailed(r){
   if(++ttsFails>=2){ ttsSkipUntil=performance.now()+600000; log('Edge 음성 실패 → 10분간 기기 음성 사용: '+r.slice(6),'warn'); }
   else log('Edge 음성 실패, 이번만 기기 음성: '+r.slice(6),'warn');
 }
 const ttsPrefetch=list=>{ if(!useEdge()) return; list.forEach(t=>chunkText(t).forEach(c=>{ try{ SimEdge.prefetch(c,S.ttsVoice); }catch{} })); };
-async function edgeSpeak(text,tok,fin){
-  const parts=chunkText(text);
+/* ---- 고정 멘트(내장·저장) · ElevenLabs ---- */
+const PHR={call_listen:'네, 듣고 있어요.',call_say:'네, 말씀하세요.',call_what:'네, 무슨 일이세요?',call_ne:'네?',call_eum:'음?',
+  look_tell:'네, 알아보고 말씀드릴게요.',look_check:'네, 바로 확인해 볼게요.',look_wait:'잠시만요, 찾아볼게요.',
+  tv_on:'네, 바로 켤게요.',tv_off:'네, 바로 끌게요.',tv_vol:'네, 볼륨 조절할게요.',tv_run:'네, 바로 실행할게요.',
+  done_ok:'네, 처리했습니다.',done_2:'네, 다 됐어요.',done_3:'네, 완료했어요.',done_4:'네, 해 두었어요.',
+  end_ok:'네, 알겠어요.',end_2:'네, 쉬고 있을게요.',end_3:'네, 필요하면 불러 주세요.',err_again:'죄송해요, 다시 한 번 말씀해 주세요.'};
+const EL_VOICES={cgSgspJ2msm6clMCkdW9:['Jessica','제시카','제시카가','jessica'],hpp4J3VqNfWAUOO0d1Us:['Bella','벨라','벨라가','bella'],EXAVITQu4vr4xnSDxMaL:['Sarah','사라','사라가','sarah'],
+  JBFqnCBsd6RMkjVDRZzb:['George','조지','조지가','george'],nPczCjzI2devNBz1zQrb:['Brian','브라이언','브라이언이','brian'],onwK4e9ZLuTAKqWW03F9:['Daniel','다니엘','다니엘이','daniel']};
+for(const v of Object.values(EL_VOICES)) PHR['handover_'+v[3]]=v[2]+' 잠시 쉬러 갔어요. 지금부터는 {edge} 대신 도와드릴게요!';
+const pickOf=a=>a[Math.random()*a.length|0];
+const CALL_KEYS=['call_listen','call_say','call_what','call_ne','call_eum'], LOOK_KEYS=['look_tell','look_check','look_wait'], DONE_KEYS=['done_ok','done_2','done_3','done_4'], END_KEYS=['end_ok','end_2','end_3'];
+const callAck=()=>PHR[S.ackPhrase==='mix'?pickOf(CALL_KEYS):CALL_KEYS.includes(S.ackPhrase)?S.ackPhrase:'call_listen'];
+const lookAck=()=>PHR[pickOf(LOOK_KEYS)], donePhrase=()=>PHR[pickOf(DONE_KEYS)], endAck=()=>PHR[pickOf(END_KEYS)];
+const vary=r=>/^네, .*(할게요|맞출게요|바꿀게요|삭제할게요|끌게요|켤게요)\.$/.test(r)?pickOf(['네, ','네, 알겠어요. ','알겠어요, ','네, 그럴게요. '])+r.slice(3):r;
+const phrKey=new Map(Object.entries(PHR).filter(([k])=>!k.startsWith('handover_')).map(([k,t])=>[t,k]));
+const phrText=(key,voice)=>PHR[key].replace('{edge}',voice==='ko-KR-InJoonNeural'?'인준이':voice==='device'?'기기 음성이':'선희가');
+
+// 내장 mp3: 앱 안(오프라인 사본)은 상대경로를 바로 재생, 웹에서 연 화면은 한 번 받아 IndexedDB 에 저장
+const FILE_PAGE=location.protocol==='file:';
+const AUDIO_BASE=FILE_PAGE?'homebot-audio/':'android/homebot/src/main/assets/homebot-audio/';
+const audioMem=new Map(); let audioDb=null;
+const idb=()=>audioDb||(audioDb=new Promise(res=>{ try{ const q=indexedDB.open('homebot-audio',1); q.onupgradeneeded=()=>q.result.createObjectStore('a'); q.onsuccess=()=>res(q.result); q.onerror=()=>res(null); }catch{ res(null); } }));
+async function idbGet(k){
+  if(audioMem.has(k)) return audioMem.get(k);
+  const d=await idb(); if(!d) return null;
+  const b=await new Promise(res=>{ try{ const q=d.transaction('a').objectStore('a').get(k); q.onsuccess=()=>res(q.result||null); q.onerror=()=>res(null); }catch{ res(null); } });
+  if(b) audioMem.set(k,b); return b;
+}
+async function idbPut(k,b){ audioMem.set(k,b); const d=await idb(); if(!d) return; try{ d.transaction('a','readwrite').objectStore('a').put(b,k); }catch{} }
+let manifest=null;
+const manifestReady=FILE_PAGE?Promise.resolve():(async()=>{
+  try{ const r=await fetch(AUDIO_BASE+'manifest.json',{cache:'no-cache',signal:AbortSignal.timeout(4000)}); if(!r.ok) throw 0; manifest=await r.json(); localStorage.setItem('homebot.audioman',JSON.stringify(manifest)); }
+  catch{ try{ manifest=JSON.parse(localStorage.getItem('homebot.audioman')); }catch{} }
+})();
+async function assetBlob(name){
+  await manifestReady;
+  const file=manifest&&manifest.files&&manifest.files[name]; if(!file) return null;
+  const k=`asset|${manifest.ver}|${name}`; let b=await idbGet(k);
+  if(!b) try{ const r=await fetch(AUDIO_BASE+file); if(r.ok){ b=await r.blob(); await idbPut(k,b); } }catch{}
+  return b;
+}
+let curClip=null;
+function clipStop(){ const f=curClip; curClip=null; if(f) f('stop'); }
+function playClip(src,rate=1){       // src: 상대경로 또는 Blob → 'done' | 'stop' | 'error'
+  return new Promise(res=>{
+    clipStop();
+    const url=typeof src==='string'?null:URL.createObjectURL(src), a=new Audio(); let over=false, tm=0;
+    const end=r=>{ if(over) return; over=true; clearTimeout(tm); if(curClip===end) curClip=null; a.onended=a.onerror=null; try{ a.pause(); }catch{} if(url) URL.revokeObjectURL(url); res(r); };
+    curClip=end; a.src=url||src; a.defaultPlaybackRate=rate; a.playbackRate=rate;
+    a.onended=()=>end('done'); a.onerror=()=>end('error'); tm=setTimeout(()=>end('done'),30000);
+    a.play().then(()=>{ window.__clips=(window.__clips||0)+1; }).catch(()=>end('error'));
+  });
+}
+const genKey=(voice,key,text)=>`gen|${voice}|${key}|${text}`;
+async function playFixed(key,voice,tok){     // 내장 → 저장본. 없으면 'none'. 그사이 중지되면 'stop'
+  const stale=()=>tok!==speakTok;
+  const name=voice+'_'+key;
+  if(FILE_PAGE){ const r=await playClip(AUDIO_BASE+name+'.mp3',ttsRate()); if(r!=='error') return r; }
+  else { const b=await assetBlob(name); if(stale()) return 'stop'; if(b){ const r=await playClip(b,ttsRate()); if(r!=='error') return r; } }
+  const g=await idbGet(genKey(voice,key,phrText(key,S.ttsVoice))); if(stale()) return 'stop'; if(g){ const r=await playClip(g,ttsRate()); if(r!=='error') return r; }
+  return 'none';
+}
+const EL_WHY={no_key:'서버에 키가 없음',auth:'키 인증 실패',paid_plan:'유료 플랜 필요',quota:'사용 한도 초과',timeout:'2.5초 안에 응답 없음',forbidden:'등록 번호 확인 필요',limit:'홈봇 하루 한도 초과',no_phone:'등록 번호 없음',tts_fail:'합성 실패',net:'서버 연결 실패'};
+let elSkipUntil=0, elWhy='', handoverDue=false, handoverDone=false;
+const elOn=()=>S.ttsEngine==='eleven', elVoice=()=>EL_VOICES[S.elVoice]?S.elVoice:'cgSgspJ2msm6clMCkdW9';
+const elReady=()=>elOn()&&performance.now()>elSkipUntil;
+const cloudVoice=()=>!!EDGE_NAMES[S.ttsVoice]||elOn();
+function elReset(){ elSkipUntil=0; elWhy=''; handoverDue=false; handoverDone=false; }
+function elFail(why){
+  elWhy=EL_WHY[why]||why; elSkipUntil=performance.now()+600000; if(!handoverDone) handoverDue=true;
+  log('ElevenLabs 사용 불가('+elWhy+') → 10분간 '+(EDGE_NAMES[S.ttsVoice]||'기기 음성')+' 사용','warn'); paintVBadge(); setTimeout(()=>paintVBadge(),600500);
+}
+async function elFetch(text,speed){      // → Blob | null (실패하면 elFail)
+  const phone=simPhone(); if(phone.length<9){ elFail('no_phone'); return null; }
+  const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),2500);
+  try{
+    const r=await fetch(SIM_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({phone,op:'say',text,voice:elVoice(),model:S.elModel||'eleven_multilingual_v2',speed}),signal:ac.signal});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.audio){ elFail(EL_WHY[j.error]?j.error:'tts_fail'); return null; }
+    const bin=atob(j.audio), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+    const day=new Date().toLocaleDateString('sv'), c=load('homebot.elChars',{}), n=(c.day===day?c.n:0)+(j.cached?0:Number(j.chars)||0); store('homebot.elChars',{day,n});
+    log(`ElevenLabs ${j.chars}자 ${j.ms}ms${j.cached?' (서버 저장본)':''} · 오늘 누적 ${n}자`,'info'); handoverDone=false; handoverDue=false; elWhy='';
+    return new Blob([u],{type:j.mime||'audio/mpeg'});
+  }catch(e){ elFail(ac.signal.aborted?'timeout':'net'); return null; }
+  finally{ clearTimeout(tm); }
+}
+const elPre=new Map();
+const preKey=t=>[elVoice(),S.elModel,ttsRate(),t].join('|');
+function prefetchPart(t){
+  if(!t||phrKey.has(t)) return;
+  if(elReady()){ const k=preKey(t); if(!elPre.has(k)){ elPre.set(k,elFetch(t,ttsRate())); if(elPre.size>12) elPre.delete(elPre.keys().next().value); } }
+  else if(useEdge()) try{ SimEdge.prefetch(t,S.ttsVoice); }catch{}
+}
+function paintVBadge(used){
+  const b=$('#voiceBadge'); if(!b) return;
+  const edge=EDGE_NAMES[S.ttsVoice], el=EL_VOICES[elVoice()][1];
+  const dev=used==='device'||!edge||performance.now()<=ttsSkipUntil;
+  b.textContent=elReady()&&used!=='edge'&&used!=='device'?`✨ ${el} 응대 중`:dev?(elOn()||edge?'📱 기기 음성 대타 중':'📱 기기 음성'):elOn()?`☕ ${el} 휴식 · ${edge} 대타 중`:`🎙️ ${edge}`;
+}
+async function sayOne(text,tok){       // 한 덩어리 읽기: ElevenLabs → Edge → 기기 음성
+  const key=phrKey.get(text), stale=()=>tok!==speakTok;
+  if(elReady()){
+    const voice=elVoice(), label=()=>{ engineSet('ElevenLabs · '+EL_VOICES[voice][0]); paintVBadge(); };
+    if(key){
+      label(); let r=await playFixed(key,voice,tok); if(r!=='none') return r;
+      if(stale()) return 'stop';
+      const b=await elFetch(text,1); if(b){ await idbPut(genKey(voice,key,text),b); if(stale()) return 'stop'; if(await playClip(b,ttsRate())!=='error') return 'done'; }
+    }else{
+      const k=preKey(text), b=await (elPre.get(k)||elFetch(text,ttsRate())); elPre.delete(k);
+      if(stale()) return 'stop';
+      if(b){ label(); const r=await playClip(b); if(r!=='error') return r; }
+    }
+  }
+  if(stale()) return 'stop';
+  if(handoverDue){            // ElevenLabs → 대타 전환 첫 1회만 알림
+    handoverDue=false; handoverDone=true;
+    const hk='handover_'+EL_VOICES[elVoice()][3], line=phrText(hk,S.ttsVoice);
+    say(line,'bot'); paintVBadge('edge');
+    let r=EDGE_NAMES[S.ttsVoice]?await playFixed(hk,S.ttsVoice,tok):'none';
+    if(r==='none') r=await plainSay(line,tok);
+    if(stale()||r==='stop') return 'stop';
+    say(text,'bot');
+  }
+  if(key&&EDGE_NAMES[S.ttsVoice]){ engineSet('Edge TTS · '+EDGE_NAMES[S.ttsVoice]+' (내장)'); paintVBadge('edge'); const r=await playFixed(key,S.ttsVoice,tok); if(r!=='none') return r; }
+  if(stale()) return 'stop';
+  return plainSay(text,tok);
+}
+async function plainSay(text,tok){
+  if(useEdge()){
+    engineSet('Edge TTS · '+EDGE_NAMES[S.ttsVoice]); paintVBadge('edge');
+    const r=await edgeSay(text); if(r==='done'){ ttsFails=0; return 'done'; } if(r==='stop'||tok!==speakTok) return 'stop'; edgeFailed(r);
+  }
+  paintVBadge('device'); await new Promise(ok=>deviceSpeak(text,tok,ok)); return tok===speakTok?'done':'stop';
+}
+async function cloudSpeak(text,tok,fin){
+  const parts=phrKey.has(text)?[text]:chunkText(text);
   for(let i=0;i<parts.length;i++){
-    if(parts[i+1]) try{ SimEdge.prefetch(parts[i+1],S.ttsVoice); }catch{}
-    engineSet('Edge TTS · '+EDGE_NAMES[S.ttsVoice]);
-    const r=await edgeSay(parts[i]);
+    prefetchPart(parts[i+1]);
+    const r=await sayOne(parts[i],tok);
     if(tok!==speakTok||r==='stop') break;
-    if(r!=='done'){ edgeFailed(r); deviceSpeak(parts.slice(i).join(' '),tok,fin); return; }
-    ttsFails=0;
   }
   fin();
 }
@@ -807,7 +959,7 @@ function deviceSpeak(text,tok,fin){
   const next=()=>{
     if(tok!==speakTok||i>=chunks.length){ clearTimeout(t); fin(); return; }
     if(!koVoice) pickVoice();
-    const u=new SpeechSynthesisUtterance(chunks[i++]); u.lang='ko-KR'; if(koVoice) u.voice=koVoice; u.rate=TTS_RATE; u.pitch=TTS_PITCH;
+    const u=new SpeechSynthesisUtterance(chunks[i++]); u.lang='ko-KR'; if(koVoice) u.voice=koVoice; u.rate=ttsRate(); u.pitch=ttsPitch();
     u.onend=next; u.onerror=next; speechSynthesis.speak(u);
   };
   next();
@@ -820,7 +972,7 @@ function speak(text,opts={}){
     say(text,'bot'); setFace('speaking'); speaking=true; abortWake(); sndOn();
     let done=false; const fin=()=>{ if(done) return; done=true; if(tok===speakTok) speaking=false; res(); };
     try{ speechSynthesis.cancel(); }catch{} Pcm.flush(); edgeStop();
-    if(useEdge()&&!alertActive&&!opts.device&&!registering&&!onbActive){ edgeSpeak(text,tok,fin); return; }   // 얼굴 등록·갱신 안내와 경고는 기기 음성
+    if(cloudVoice()&&!alertActive&&!opts.device&&!registering&&!onbActive){ cloudSpeak(text,tok,fin); return; }   // 얼굴 등록·갱신 안내와 경고는 기기 음성
     deviceSpeak(text,tok,fin);
   });
 }
@@ -1206,7 +1358,7 @@ function wakeRest(t,headOnly){
 }
 let wakeRec=null, wakeOn=false, wakeGen=0, wakeAt=0, wakeHold=false, wakeBlocked=false;
 let needAck=false;                                   // 호출어와 함께 말한 요청: AI 답 전에 "네"부터
-const ackPrefetch=()=>ttsPrefetch(['네.','네, 알아볼게요.']);   // 바로 나오도록 음성을 미리 받아 둠
+const ackPrefetch=()=>{ paintVBadge(); const v=elReady()?elVoice():S.ttsVoice; if(!FILE_PAGE) for(const k of [...CALL_KEYS,...LOOK_KEYS,...DONE_KEYS,...END_KEYS,'tv_on','tv_off','tv_vol','tv_run','err_again']) assetBlob(v+'_'+k); if(elOn()&&EDGE_NAMES[S.ttsVoice]) assetBlob(S.ttsVoice+'_handover_'+EL_VOICES[elVoice()][3]); };   // 내장 멘트를 미리 받아 저장
 const keepSnd=on=>{ try{ window.SimStt&&SimStt.keepMusic&&SimStt.keepMusic(on); }catch{} };
 const sndOn=()=>{ keepSnd(true); if(!ringing) keepSnd(false); };     // 소리를 내기 전 음소거만 해제(듣고 있는 인식기는 건드리지 않음)
 function abortWake(){ try{ wakeRec&&wakeRec.abort(); }catch{} wakeRec=null; }
@@ -1222,11 +1374,11 @@ function startWake(){
       for(let i=e.resultIndex;i<e.results.length;i++){
         if(!e.results[i].isFinal) continue;
         const t=e.results[i][0].transcript.trim(), rest=e.gated?e.gated.rest:wakeRest(t);
-        if(ringing&&STOP_RE.test(t)){ log('알람 끄기: '+t,'info'); stopRing(); speak('네, 알람을 끌게요.'); return; }     // 알람이 울릴 때는 애칭 없이도 끔
+        if(ringing&&STOP_RE.test(t)){ log('알람 끄기: '+t,'info'); stopRing(); speak(donePhrase()); return; }     // 알람이 울릴 때는 애칭 없이도 끔
         if(rest===null){ log('📺 TV/다른 소리 (애칭 없음): '+t.slice(0,40),'info'); continue; }
         if(!e.gated){ spkRef=null; if(S.spkCheck!=='off') diag('안드로이드 인식으로 호출 — 오디오가 없어 화자 검증 건너뜀'); }
         log('호출어 감지: '+t,'info'); abortWake(); shotNow(); lastListenEnd=performance.now();
-        converse(rest?null:'네.',{heard:rest||null,listen:!rest,pre:standby?'wake':null,preMs:1,wake:true}); return;
+        converse(rest?null:callAck(),{heard:rest||null,listen:!rest,pre:standby?'wake':null,preMs:1,wake:true}); return;
       }
     };
     r.onerror=ev=>{ if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){ if(!wakeBlocked) log('호출어 대기 불가: 마이크 권한을 확인하세요','warn'); wakeBlocked=true; chip('#chipWake','마이크 권한 필요','warn'); } };
@@ -1431,24 +1583,20 @@ function makeSpeaker(){
   const sp={touched:false,onFirst:null,done,get started(){return started;},get text(){return all;}};
   const check=()=>{ if(finished&&pending===0){ speaking=false; resolve(); } };
   let chain=Promise.resolve(), myTok=0;
-  const edgeOn=useEdge()&&!registering&&!onbActive&&!alertActive;
+  const cloudOn=cloudVoice()&&!registering&&!onbActive&&!alertActive;
   const BOUND=/[.!?。！？]+(?=\s|$)|\n/;
   const out=raw=>{
     const t=raw.trim(); if(!t) return;
-    if(!started){ started=true; speaking=true; abortWake(); sndOn(); try{ speechSynthesis.cancel(); }catch{} if(edgeOn){ myTok=++speakTok; edgeStop(); } setFace('speaking'); if(sp.onFirst) sp.onFirst(); }
+    if(!started){ started=true; speaking=true; abortWake(); sndOn(); try{ speechSynthesis.cancel(); }catch{} if(cloudOn){ myTok=++speakTok; edgeStop(); } setFace('speaking'); if(sp.onFirst) sp.onFirst(); }
     all+=(all?' ':'')+t; $('#say').textContent='🤖 '+all;
     pending++;
-    if(edgeOn){
-      try{ SimEdge.prefetch(t,S.ttsVoice); }catch{}
-      chain=chain.then(async()=>{
-        if(myTok!==speakTok) return;
-        if(useEdge()){ engineSet('Edge TTS · '+EDGE_NAMES[S.ttsVoice]); const r=await edgeSay(t); if(r==='done'){ ttsFails=0; return; } if(r==='stop'||myTok!==speakTok) return; edgeFailed(r); }
-        await new Promise(ok=>deviceSpeak(t,myTok,ok));
-      }).catch(()=>{}).then(()=>{ pending--; check(); });
+    if(cloudOn){
+      prefetchPart(t);
+      chain=chain.then(async()=>{ if(myTok===speakTok) await sayOne(t,myTok); }).catch(()=>{}).then(()=>{ pending--; check(); });
       return;
     }
     if(!('speechSynthesis' in window)){ setTimeout(()=>{ pending--; check(); },Math.min(1500,t.length*120)); return; }
-    const u=new SpeechSynthesisUtterance(t); u.lang='ko-KR'; if(!koVoice) pickVoice(); if(koVoice) u.voice=koVoice; u.rate=TTS_RATE; u.pitch=TTS_PITCH; engineSet(deviceLabel());
+    const u=new SpeechSynthesisUtterance(t); u.lang='ko-KR'; if(!koVoice) pickVoice(); if(koVoice) u.voice=koVoice; u.rate=ttsRate(); u.pitch=ttsPitch(); engineSet(deviceLabel());
     let fin=false; const f=()=>{ if(fin) return; fin=true; clearTimeout(tm); pending--; check(); };
     const tm=setTimeout(f,5000+t.length*400); u.onend=f; u.onerror=f;
     speechSynthesis.speak(u);
@@ -1862,31 +2010,40 @@ async function think(text,sp=null,imgs=[]){
     await raiseAlert('음성 도움 요청: '+text);
     return '가족에게 알림을 보냈어요. 위급하시면 119에 바로 전화해 주세요.';
   }
-  { const al=alarmIntent(text); if(al) return yes(al); }
+  { const al=alarmIntent(text); if(al) return vary(yes(al)); }
   if(/^기억해/.test(text)){
     const n=text.replace(/^기억해(줘|라|요)?[ ,:]*/,'').trim();
     if(n){ notes.push(n); store('homebot.notes',notes); ltmSaveSoon(); return `네, "${n.slice(0,30)}" 기억해 둘게요.`; }
   }
   { const fi=faceUpdateIntent(text); if(fi) return yes(fi); }
   { const ti=await tvIntent(text); if(ti) return yes(ti); }
-  { const pi=phoneIntent(text); if(pi) return yes(pi); }
-  if(S.cal!==false){ const si=scheduleIntent(text); if(si) return yes(si); }
+  { const pi=phoneIntent(text); if(pi) return vary(yes(pi)); }
+  if(S.cal!==false){ const si=scheduleIntent(text); if(si) return vary(yes(si)); }
   const li=localIntent(text); if(li) return yes(li);
   if(!hasLLM()){ log('AI 미연결: 설정에서 등록 번호/키를 확인하세요','warn'); return '연결된 AI가 없어요.'; }
   hist.push({role:'user',content:text}); while(hist.length>12) hist.shift();
   const who=spkG(), vis=imgs&&imgs.length>0;
   let info='', ackNote='';
-  if(INFO_RE.test(text)){ try{ needAck=false; await speak('네, 알아볼게요.'); setFace('thinking'); $('#say').textContent='🔎 알아보는 중…'; ackNote='\n방금 "네, 알아볼게요"라고 말했으니 그 말을 반복하지 말고 바로 결과를 말하세요.'; info=await lookupWeb(text); log('🔎 조회 완료: '+info.slice(0,60),'info'); info='\n실시간 조회 결과(이 내용을 근거로 답하세요): '+info; }catch(e){ log('조회 오류: '+e.message,'warn'); info='\n실시간 정보 조회에 실패했습니다. 확인할 수 없는 최신 정보는 모른다고 솔직히 말하세요.'; } }
-  if(needAck){ needAck=false; await speak('네.'); setFace('thinking'); ackNote='\n방금 "네"라고 대답했으니 답을 "네"로 시작하지 마세요.'; }
+  const t0=performance.now(); let ackP=null;
+  if(INFO_RE.test(text)){
+    needAck=false; const ack=lookAck(), look=lookupWeb(text); look.catch(()=>{});      // 조회를 먼저 출발시키고 복명은 동시에
+    log(`⏱ 조회 요청 출발 +${Math.round(performance.now()-t0)}ms (복명과 동시)`,'info');
+    ackP=speak(ack); ackNote=`\n방금 "${ack}"라고 말했으니 그 말을 반복하지 말고 바로 결과를 말하세요.`;
+    try{ info=await look; log('🔎 조회 완료: '+info.slice(0,60),'info'); info='\n실시간 조회 결과(이 내용을 근거로 답하세요): '+info; }catch(e){ log('조회 오류: '+e.message,'warn'); info='\n실시간 정보 조회에 실패했습니다. 확인할 수 없는 최신 정보는 모른다고 솔직히 말하세요.'; }
+  }else if(needAck){ needAck=false; const ack=callAck(); ackP=speak(ack); ackNote=`\n방금 "${ack}"라고 대답했으니 답을 "네"로 시작하지 마세요.`; }
   const visNote=vis?`\n방금 로봇 카메라로 본 장면이 이미지${imgs.length>1?' '+imgs.length+'장(시간순)':''}로 함께 주어졌습니다. 사람의 표정·옷차림·동작, 사용자가 가리키거나 들고 있는 물건, 문서의 글자를 직접 보고 구체적으로 답하세요. 이미지에서 확인되지 않는 것은 추측하지 말고 보이지 않는다고 말하세요. 문서를 읽어 달라고 하면 핵심만 3문장 이내로 읽어 주세요.`
     :(VIS_RE.test(text)?'\n이번 질문에는 카메라 영상이 제공되지 않았습니다. 눈으로 봐야 알 수 있는 내용이면 지금은 볼 수 없다고 솔직히 말하세요.':'');
   const system=buildSystem(who,text,visNote+info+ackNote);
   try{
-    const out=await askLLMStream(system,hist,{images:imgs||[],onDelta:d=>{ if(sp) sp.push(d); },maxTokens:INFO_RE.test(text)?700:400});
+    const held=[]; let free=!ackP;            // 복명이 끝날 때까지 답 조각은 잠시 모아 둠(복명이 끊기지 않게)
+    const flushed=ackP&&ackP.then(()=>{ free=true; if(sp) held.splice(0).forEach(d=>sp.push(d)); });
+    const out=await askLLMStream(system,hist,{images:imgs||[],onDelta:d=>{ if(sp) free?sp.push(d):held.push(d); },maxTokens:INFO_RE.test(text)?700:400});
+    if(flushed) await flushed;
     hist.push({role:'assistant',content:out});
     if(vis&&out) stmAdd('영상 분석','영상 본 뒤 답변: '+String(out).replace(/\s+/g,' ').slice(0,80),who);
     return out;
   }catch(e){
+    if(ackP) await ackP;
     hist.pop(); const m=String((e&&e.message)||''); log('AI 오류: '+m,'bad');
     if(sp&&sp.touched) return '';          // 이미 말하기 시작했으면 거기까지로 마무리
     return /[가-힣]/.test(m)?m.replace(/\s*\(.*\)\s*$/,''):'AI에 연결하지 못했어요.';
@@ -2199,8 +2356,8 @@ async function dialog(first, opts={}){
         const n=norm(heard);
         if(isEcho(heard)){ log('로봇 말이 되돌아온 것으로 보고 무시: '+heard,'info'); continue; }
         if(n.length>=8&&n===prev&&performance.now()-prevAt<8000&&!/올려|내려|키워|줄여|다음|이전|더/.test(heard)){ log('같은 말이 거듭 인식되어 무시: '+heard,'info'); continue; }
-        if(nickMode()){ const r=wakeRest(heard,true); if(r!==null){ if(!r){ await speak('네.'); lastBot={x:'네.',t:performance.now()}; continue; } heard=r; } }   // 대화 중 애칭을 다시 부른 경우
-        if(!ringing&&!alarmAsk&&END_RE.test(heard.trim())){ await speak('네.'); break; }
+        if(nickMode()){ const r=wakeRest(heard,true); if(r!==null){ if(!r){ const a=callAck(); await speak(a); lastBot={x:a,t:performance.now()}; continue; } heard=r; } }   // 대화 중 애칭을 다시 부른 경우
+        if(!ringing&&!alarmAsk&&END_RE.test(heard.trim())){ await speak(endAck()); break; }
       }
       if(pendingSwitch) break;
       dw=spk()||dw; convWho=dw; turns.push(heard); addTurn(dw,'u',heard);
@@ -2209,7 +2366,7 @@ async function dialog(first, opts={}){
       needAck=!!opts.wake&&i===0;
       let reply=await think(heard,sp,imgs); needAck=false;
       if(sp.touched){ await sp.finish(); reply=sp.text; log('홈봇: '+reply,'chat'); }
-      else await speak(reply);
+      else await speak(reply||PHR.err_again);
       addTurn(dw,'b',reply);
       lastBot={x:reply||'',t:performance.now()}; prev=norm(heard); prevAt=performance.now();
       if(pendingCall||pendingSwitch) break;
@@ -2819,7 +2976,7 @@ $('#btnMode').onclick=()=>{
   document.body.classList.toggle('mode-robot',!m); document.body.classList.toggle('mode-monitor',m);
   $('#btnMode').textContent=m?'🤖 로봇':'👁 모니터';
 };
-$('#robot').onclick=()=>{ if(running&&!busy) converse(callName()?'네, '+callName()+'말씀하세요.':'네, 말씀하세요.',{manual:true}); };
+$('#robot').onclick=()=>{ if(running&&!busy) converse(callName()?'네, '+callName()+'말씀하세요.':callAck(),{manual:true}); };
 
 /* ---- 권한 ---- */
 function setP(id,txt,cls){ const e=$(id); e.textContent=txt; e.className='pst '+(cls||''); }
@@ -2871,7 +3028,7 @@ $('#rAll').onclick=async()=>{ if(window.SimPerm){ askNative(); return; } await r
 const sheet=$('#sheet');
 function openSheet(){
   refreshPerms();
-  $('#sNick').value=S.nick||''; $('#sCall').value=S.callMode; $('#sStt').value=S.stt||'groq'; $('#sSpk').value=S.spkCheck||'mid'; $('#diagBox').hidden=true; paintVoice(); nickDraft=[...(S.nickAlt||[])]; paintNicks(); $('#nickMsg').textContent=''; $('#sProv').value=S.provider; $('#sPhone').value=S.phone||''; { const ph=simPhone(); $('#phoneInfo').textContent=ph.length>=9?'사용 번호: '+ph.slice(0,3)+'-****-'+ph.slice(-4)+(S.phone?' (직접 입력)':' (런처에 등록된 번호)'):'⚠ 등록된 번호가 없습니다. SIM Tools 에 등록된 전화번호를 위 칸에 입력하고 저장하세요(이 번호로 AI 사용 권한을 확인합니다).'; } $('#sGemKey').value=S.gemKey; $('#sGemModel').value=S.gemModel; $('#sEngine').value=S.engine; $('#sVision').value=S.vision; $('#sListen').value=S.listen; $('#sVoice').value=S.ttsVoice; $('#sConv').value=S.convMode; $('#sBarge').checked=S.barge; $('#sGroqKey').value=S.groqKey; $('#sGroqModel').value=S.groqModel; $('#sTgToken').value=S.tgToken; $('#sTgChat').value=S.tgChat;
+  $('#sNick').value=S.nick||''; $('#sCall').value=S.callMode; $('#sStt').value=S.stt||'groq'; $('#sSpk').value=S.spkCheck||'mid'; $('#diagBox').hidden=true; paintVoice(); nickDraft=[...(S.nickAlt||[])]; paintNicks(); $('#nickMsg').textContent=''; $('#sProv').value=S.provider; $('#sPhone').value=S.phone||''; { const ph=simPhone(); $('#phoneInfo').textContent=ph.length>=9?'사용 번호: '+ph.slice(0,3)+'-****-'+ph.slice(-4)+(S.phone?' (직접 입력)':' (런처에 등록된 번호)'):'⚠ 등록된 번호가 없습니다. SIM Tools 에 등록된 전화번호를 위 칸에 입력하고 저장하세요(이 번호로 AI 사용 권한을 확인합니다).'; } $('#sGemKey').value=S.gemKey; $('#sGemModel').value=S.gemModel; $('#sEngine').value=S.engine; $('#sVision').value=S.vision; $('#sListen').value=S.listen; $('#sVoice').value=S.ttsVoice; $('#sAck').value=S.ackPhrase; $('#sEngTts').value=S.ttsEngine; $('#sElVoice').value=elVoice(); $('#sElModel').value=S.elModel; $('#sRate').value=ttsRate(); $('#sPitch').value=ttsPitch(); paintVoiceForm(); $('#voiceOut').textContent=''; $('#sConv').value=S.convMode; $('#sBarge').checked=S.barge; $('#sGroqKey').value=S.groqKey; $('#sGroqModel').value=S.groqModel; $('#sTgToken').value=S.tgToken; $('#sTgChat').value=S.tgChat;
   $('#sIdle').value=String(S.idleLimit); $('#sCam').value=S.camFacing; $('#sStandby').value=String(S.standbySec);
   $('#sGreet').checked=S.greet; $('#sFaceRec').checked=S.faceRec; $('#sFaceAlert').checked=S.faceAlert; $('#sFall').checked=S.fall; $('#sCal').checked=S.cal!==false; $('#sCalLead').value=String(S.calLead||30); $('#sSound').checked=S.sound; $('#sAway').checked=S.away; $('#sMem').checked=S.mem;
   sheet.hidden=false;
@@ -2885,15 +3042,17 @@ $('#sSave').onclick=()=>{
   if($('#sCall').value==='nick'&&$('#sNick').value.replace(/\s/g,'').length<2){ $('#nickMsg').textContent='⚠ 호출애칭 모드는 2글자 이상의 애칭을 먼저 입력해 주세요.'; const d=$('#sNick').closest('details'); if(d) d.open=true; $('#sNick').focus(); $('#nickMsg').scrollIntoView({block:'center'}); return; }
   const oldS={...S};
   Object.assign(S,{
-    nick:$('#sNick').value.trim(), callMode:$('#sCall').value, stt:$('#sStt').value, spkCheck:$('#sSpk').value, nickAlt:$('#sNick').value.trim()?[...nickDraft]:[], provider:$('#sProv').value, phone:$('#sPhone').value.replace(/\D/g,''), gemKey:$('#sGemKey').value.trim(), gemModel:$('#sGemModel').value.trim()||'gemini-3.6-flash', engine:$('#sEngine').value, vision:$('#sVision').value, listen:$('#sListen').value, convMode:$('#sConv').value, ttsVoice:$('#sVoice').value, barge:$('#sBarge').checked, groqKey:$('#sGroqKey').value.trim(), groqModel:$('#sGroqModel').value.trim()||'llama-3.3-70b-versatile',
+    nick:$('#sNick').value.trim(), callMode:$('#sCall').value, stt:$('#sStt').value, spkCheck:$('#sSpk').value, nickAlt:$('#sNick').value.trim()?[...nickDraft]:[], provider:$('#sProv').value, phone:$('#sPhone').value.replace(/\D/g,''), gemKey:$('#sGemKey').value.trim(), gemModel:$('#sGemModel').value.trim()||'gemini-3.6-flash', engine:$('#sEngine').value, vision:$('#sVision').value, listen:$('#sListen').value, convMode:$('#sConv').value, ttsVoice:$('#sVoice').value, ackPhrase:$('#sAck').value, ttsEngine:$('#sEngTts').value, elVoice:$('#sElVoice').value, elModel:$('#sElModel').value, ttsRate:Number($('#sRate').value), ttsPitch:Number($('#sPitch').value), barge:$('#sBarge').checked, groqKey:$('#sGroqKey').value.trim(), groqModel:$('#sGroqModel').value.trim()||'llama-3.3-70b-versatile',
     tgToken:$('#sTgToken').value.trim(), tgChat:$('#sTgChat').value.trim(),
     idleLimit:Number($('#sIdle').value), camFacing:$('#sCam').value, standbySec:Number($('#sStandby').value),
     greet:$('#sGreet').checked, faceRec:$('#sFaceRec').checked, faceAlert:$('#sFaceAlert').checked, fall:$('#sFall').checked, cal:$('#sCal').checked, calLead:Number($('#sCalLead').value)||30, sound:$('#sSound').checked, away:$('#sAway').checked, mem:$('#sMem').checked
   });
-  { const LB={ttsVoice:'목소리',nick:'애칭',callMode:'AI 호출 방식',provider:'대화 AI',engine:'서버 AI 순서',convMode:'대화 방식',barge:'끼어들기',listen:'듣는 시간',stt:'음성 인식',spkCheck:'화자 확인',vision:'영상 이해',standbySec:'대기 모드(초)',idleLimit:'무동작 알림 기준(초)',camFacing:'카메라',greet:'먼저 말걸기',fall:'쓰러짐 감시',cal:'일정 알려주기',calLead:'일정 미리 알림(분)',faceRec:'얼굴인식',faceAlert:'미등록 얼굴 알림',sound:'이상음 감시',away:'외출 모드',mem:'대화 기억'};
+  { const LB={ttsVoice:'목소리',ackPhrase:'호출 응답',ttsEngine:'음성 엔진',elVoice:'ElevenLabs 목소리',elModel:'ElevenLabs 모델',ttsRate:'말 속도',ttsPitch:'음높이',nick:'애칭',callMode:'AI 호출 방식',provider:'대화 AI',engine:'서버 AI 순서',convMode:'대화 방식',barge:'끼어들기',listen:'듣는 시간',stt:'음성 인식',spkCheck:'화자 확인',vision:'영상 이해',standbySec:'대기 모드(초)',idleLimit:'무동작 알림 기준(초)',camFacing:'카메라',greet:'먼저 말걸기',fall:'쓰러짐 감시',cal:'일정 알려주기',calLead:'일정 미리 알림(분)',faceRec:'얼굴인식',faceAlert:'미등록 얼굴 알림',sound:'이상음 감시',away:'외출 모드',mem:'대화 기억'};
     const fv=v=>v===true?'켬':v===false?'끔':String(v);
     for(const k of Object.keys(LB)) if(oldS[k]!==S[k]) stmAdd('설정',`${LB[k]}: ${fv(oldS[k])} → ${fv(S[k])}`); }
   store('homebot.settings',S); store('homebot.notes',notes);
+  if(['ttsEngine','elVoice','elModel'].some(k=>oldS[k]!==S[k])) elReset();
+  paintVBadge(); ackPrefetch();
   if(running){ S.sound?startAudio():stopAudio(); if(S.faceRec) loadFace(); stopWake(); startWake(); }
   if(S.cal&&window.SimCal){ try{ if(!SimCal.perm()) SimCal.request(); }catch{} }
   sheet.hidden=true; log('설정 저장됨','info');
@@ -3496,7 +3655,13 @@ async function tvIntent(t){
     if(!tvMaybe(t)||!hasLLM()) return null;
     try{ c=await tvAsk(t); }catch(e){ log('TV 명령 판정 실패: '+e.message,'warn'); return TV_WORD.test(t)?'지금은 TV 명령을 알아듣지 못했어요. 뒤로 가, 볼륨 올려처럼 짧게 말씀해 주세요.':null; }
   }
-  return c?tvRun(c):null;
+  if(!c) return null;
+  const st=tvState(); if(!st) return null;
+  const ok=st.want&&st.conn, k=c.key;
+  const ack=k==='power'&&/꺼|끄|off/i.test(t)?PHR.tv_off:(k==='power'&&/켜|틀|on/i.test(t))?PHR.tv_on:(k==='volUp'||k==='volDown'||k==='mute')?PHR.tv_vol:PHR.tv_run;
+  const res=tvRun(c);                       // 리모컨 신호가 먼저 나가고 복명은 그와 동시에
+  if(!ok||!res||/설정되지 않아/.test(res)) return res;
+  await speak(ack); return donePhrase();
 }
 if(window.SimTv) LIVE_TOOLS[0].functionDeclarations.push({name:'tv_control',description:'사용자가 TV·애플TV·셋톱박스 조작을 분명히 요청했을 때만 리모컨 버튼을 누른다.',parameters:{type:'OBJECT',properties:{key:{type:'STRING',description:'power, up, down, left, right, ok, acBack(뒤로), acHome(홈), menu, search, rew, play(재생/일시정지), ff, volUp, volDown, mute'},times:{type:'INTEGER',description:'누를 횟수(1~5)'}},required:['key']}});
 function paintTv(){
@@ -3518,15 +3683,27 @@ for(const e of document.querySelectorAll('#tvAppRows select')){ e.value=String((
 $('#tvAppRows').addEventListener('click',e=>{ const b=e.target.closest('[data-try]'); if(!b) return; const m=tvRun({app:b.dataset.try}); if(m) log(m,'info'); });
 $('#tvPad').addEventListener('click',e=>{ const b=e.target.closest('[data-tv]'); if(!b) return; tvSend(b.dataset.tv); try{ navigator.vibrate&&navigator.vibrate(8); }catch{} });
 
+function paintVoiceForm(){
+  $('#vRate').textContent=Number($('#sRate').value).toFixed(2); $('#vPitch').textContent=Number($('#sPitch').value).toFixed(2);
+  const el=$('#sEngTts').value==='eleven'; $('#elBox').hidden=!el;
+  $('#elStat').textContent=el&&elWhy&&performance.now()<=elSkipUntil?'⚠ '+elWhy+' — 10분간 대타 음성 사용(미리 듣기를 누르면 바로 다시 시도)':'';
+}
+for(const id of ['#sRate','#sPitch','#sEngTts']) $(id).oninput=paintVoiceForm;
 $('#tVoice').onclick=async()=>{
-  const v=$('#sVoice').value, out=$('#voiceOut'), line='안녕하세요, 홈봇이에요. 이 목소리로 이야기할게요.';
+  const out=$('#voiceOut'), keys=['ttsVoice','ttsEngine','elVoice','elModel','ttsRate','ttsPitch'], old=Object.fromEntries(keys.map(k=>[k,S[k]]));
   speakTok++; edgeStop(); try{ speechSynthesis.cancel(); }catch{} sndOn();
-  if(v==='device'){ deviceSpeak(line,speakTok,()=>{}); out.textContent='기기 음성으로 재생합니다.'; return; }
-  if(!window.SimEdge){ out.textContent='Edge TTS 는 최신 홈봇 APK에서만 동작해요. ⋮ → 업그레이드로 새 버전을 설치해 주세요.'; return; }
-  const old=S.ttsVoice; S.ttsVoice=v; out.textContent='불러오는 중…';
-  const r=await edgeSay(line); S.ttsVoice=old;
-  out.textContent=r==='done'?'✅ Edge TTS 재생 완료':r==='stop'?'중지됨':'❌ 실패: '+r.slice(6);
+  Object.assign(S,{ttsVoice:$('#sVoice').value,ttsEngine:$('#sEngTts').value,elVoice:$('#sElVoice').value,elModel:$('#sElModel').value,ttsRate:Number($('#sRate').value),ttsPitch:Number($('#sPitch').value)});
+  elReset(); out.textContent='불러오는 중…';
+  const tok=speakTok, line='안녕하세요, 홈봇이에요. 이 목소리로 이야기할게요.';
+  try{
+    if(!cloudVoice()){ await new Promise(ok=>deviceSpeak(line,tok,ok)); out.textContent='✅ 기기 음성으로 재생했어요.'; return; }
+    const r=await sayOne(line,tok);
+    out.textContent=r==='stop'?'중지됨':'✅ 재생 완료: '+(window.__engine||'');
+    paintVoiceForm();
+  }finally{ Object.assign(S,old); paintVBadge(); }
 };
+$('#voiceBadge').onclick=()=>{ openSheet(); const d=$('#sVoice').closest('details'); if(d) d.open=true; $('#tVoice').scrollIntoView({block:'center'}); };
+paintVBadge(); ackPrefetch();
 
 /* ============ 애칭 등록: 직접 불러 보고, 인식되는 발음을 함께 저장 ============ */
 var nickDraft=[];
@@ -3690,7 +3867,7 @@ function answerAsk(t){
 }
 function alarmIntent(text){
   const t=String(text).trim();
-  if(ringing&&STOP_RE.test(t)){ stopRing(); return '네, 알람을 끌게요.'; }
+  if(ringing&&STOP_RE.test(t)){ stopRing(); return donePhrase(); }
   const has=/알람|모닝\s*콜|깨워/.test(t);
   if(alarmAsk){
     if(performance.now()-(alarmAsk.at||0)>90000) alarmAsk=null;
@@ -3746,7 +3923,7 @@ async function ringLoop(me){
       try{
         if(!spoken){ spoken=true; await speak(`${hmText(me.h,me.m)} 알람이에요. 끄려면 알람 꺼, 라고 말씀하세요.`,{device:true}); }
         const heard=ringing===me?await listenOnce(4000):null;
-        if(heard&&ringing===me&&STOP_RE.test(heard)){ stopRing(); await speak('네, 알람을 끌게요.'); }
+        if(heard&&ringing===me&&STOP_RE.test(heard)){ stopRing(); await speak(donePhrase()); }
       }catch(e){ log('알람 듣기 오류: '+e.message,'warn'); }
       finally{ busy=false; lastInteract=performance.now(); if(!alertActive&&running) setFace('idle'); }
     }else await sleep(1200);

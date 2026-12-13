@@ -578,6 +578,9 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
             <div class="fld"><div class="fl">음성 인식</div>
               <select id="sStt"><option value="groq">Groq Whisper (권장)</option><option value="mix">대화만 Groq</option><option value="android">안드로이드 기본</option></select>
               <div class="sd">Groq가 가장 정확합니다. "대화만 Groq"은 호출 대기 중에는 녹음해 보내지 않습니다.</div></div>
+            <div class="fld"><div class="fl">인식 모델</div>
+              <select id="sSttModel"><option value="accuracy">정확도 우선 (whisper-large-v3)</option><option value="speed">속도 우선 (turbo)</option></select>
+              <div class="sd">정확도 우선은 브랜드·숫자를 더 잘 알아듣고 1초 안팎 느립니다. 속도 우선은 반응이 가장 빠릅니다.</div></div>
             <div class="fld"><div class="fl">화자 확인 (내 목소리만 통과)</div>
               <select id="sSpk"><option value="low">낮음 (0.45 / 0.25)</option><option value="mid">보통 (0.55 / 0.35)</option><option value="high">높음 (0.65 / 0.45)</option><option value="off">끄기</option></select>
               <div class="hint" id="spkInfo"></div>
@@ -785,7 +788,7 @@ const store = (k, v) => { try{ const t=JSON.stringify(v); localStorage.setItem(k
 
 const S = Object.assign({
   tgToken:'', tgChat:'',
-  standbySec:60, convMode:'live', barge:false, mem:true, vision:'auto', listen:'normal', stt:'groq', spkCheck:'mid', idleLimit:3600, away:false, greet:true, sound:false, fall:true, cal:true, calLead:30, camFacing:'user', faceRec:true, faceAlert:true, provider:'sim', engine:'groq', ttsVoice:'ko-KR-SunHiNeural', ttsEngine:'edge', elVoice:'cgSgspJ2msm6clMCkdW9', elModel:'eleven_multilingual_v2', ackPhrase:'call_listen', ttsRate:0.95, ttsPitch:0.95, nick:'', nickAlt:[], callMode:'cont', screen:'face', clk:null, phone:'', gemKey:'', gemModel:'gemini-3.6-flash', groqKey:'', groqModel:'llama-3.3-70b-versatile'
+  standbySec:60, convMode:'live', barge:false, mem:true, vision:'auto', listen:'normal', stt:'groq', sttModel:'accuracy', spkCheck:'mid', idleLimit:3600, away:false, greet:true, sound:false, fall:true, cal:true, calLead:30, camFacing:'user', faceRec:true, faceAlert:true, provider:'sim', engine:'groq', ttsVoice:'ko-KR-SunHiNeural', ttsEngine:'edge', elVoice:'cgSgspJ2msm6clMCkdW9', elModel:'eleven_multilingual_v2', ackPhrase:'call_listen', ttsRate:0.95, ttsPitch:0.95, nick:'', nickAlt:[], callMode:'cont', screen:'face', clk:null, phone:'', gemKey:'', gemModel:'gemini-3.6-flash', groqKey:'', groqModel:'llama-3.3-70b-versatile'
 }, load('homebot.settings', {}));
 let notes = load('homebot.notes', []);
 if((S.v||0)<2){ S.barge=false; S.v=2; store('homebot.settings',S); }   // v2: 로봇 말이 끊기지 않도록 끼어들기 기본 끔(설정에서 다시 켤 수 있음)
@@ -1286,7 +1289,7 @@ class GroqSR{
     const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),12000), t0=performance.now(); this.ac.add(ac);
     let status=0, j={};
     try{
-      const r=await fetch(SIM_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({phone:simPhone(),op:gate?'listen':'stt',audio:wavBase64(seg),hint:(S.nick||'').trim(),...(gate?{alt:S.nickAlt||[]}:{})}),signal:ac.signal});
+      const r=await fetch(SIM_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({phone:simPhone(),op:gate?'listen':'stt',audio:wavBase64(seg),hint:(S.nick||'').trim(),model:this.kind!=='reg'&&S.sttModel!=='speed'?'accuracy':'speed',...(gate?{alt:S.nickAlt||[]}:{})}),signal:ac.signal});
       status=r.status; j=await r.json().catch(()=>({}));
     }catch{ status=0; }
     clearTimeout(tm); this.ac.delete(ac); this.inflight--;
@@ -1298,6 +1301,7 @@ class GroqSR{
       return;
     }
     if(!this.inflight&&!this.rec) sttTag('');
+    if(j.fellBack) log('정확도 모델 실패 → turbo로 인식','warn');
     const text=j.text.trim();
     if(gate){
       if(j.second) sttCount(Math.max(0,sec-(+j.end||0)));             // 서버가 Groq 를 한 번 더 부름
@@ -1305,14 +1309,14 @@ class GroqSR{
       if(j.alias===false){ log(`📺 TV/다른 소리 (애칭 없음) · ${ms}ms · 녹음 ${sec.toFixed(1)}초${j.full?' · '+j.full.slice(0,40):''}`,'info'); return; }
       if(j.alias===true||j.alias==='solo'){
         const cmd=j.alias===true?text:'';
-        log(`🎙 호출 "${j.aliasWord}" ${ms}ms (서버 ${j.ms}ms${j.second?' · 2차 인식':''}) · 명령: ${cmd||'(없음)'}`,'info');
+        log(`🎙 호출 "${j.aliasWord}" ${ms}ms (서버 ${j.ms}ms${j.second?' · 2차 인식':''}${j.model?' · '+j.model:''}) · 명령: ${cmd||'(없음)'}`,'info');
         if(!spkCheck(pcm,'wake',+j.start||0,+j.end||0,!!cmd)) return;
         const R=Object.assign([{transcript:cmd||j.aliasWord,confidence:1}],{isFinal:true});
         if(this.onresult) this.onresult({resultIndex:0,results:[R],gated:{rest:cmd}});
         return;
       }
     }
-    log(`🎙 Groq 인식 ${Math.round(performance.now()-t0)}ms · 녹음 ${sec.toFixed(1)}초${text?'':' · 말 아님'}`,'info');
+    log(`🎙 Groq 인식 ${Math.round(performance.now()-t0)}ms · 녹음 ${sec.toFixed(1)}초${j.model?' · '+j.model:''}${text?'':' · 말 아님'}`,'info');
     if(!text) return;                                  // 잡음이면 계속 듣기
     const R=Object.assign([{transcript:text,confidence:1}],{isFinal:true});
     if(this.onresult) this.onresult({resultIndex:0,results:[R]});
@@ -3186,7 +3190,7 @@ $('#rAll').onclick=async()=>{ if(window.SimPerm){ askNative(); return; } await r
 const sheet=$('#sheet');
 function openSheet(){
   refreshPerms();
-  $('#sNick').value=S.nick||''; $('#sCall').value=S.callMode; $('#sStt').value=S.stt||'groq'; $('#sSpk').value=S.spkCheck||'mid'; $('#diagBox').hidden=true; paintVoice(); nickDraft=[...(S.nickAlt||[])]; paintNicks(); $('#nickMsg').textContent=''; $('#sProv').value=S.provider; $('#sPhone').value=S.phone||''; { const ph=simPhone(); $('#phoneInfo').textContent=ph.length>=9?'사용 번호: '+ph.slice(0,3)+'-****-'+ph.slice(-4)+(S.phone?' (직접 입력)':' (런처에 등록된 번호)'):'⚠ 등록된 번호가 없습니다. SIM Tools 에 등록된 전화번호를 위 칸에 입력하고 저장하세요(이 번호로 AI 사용 권한을 확인합니다).'; } $('#sGemKey').value=S.gemKey; $('#sGemModel').value=S.gemModel; $('#sEngine').value=S.engine; $('#sVision').value=S.vision; $('#sListen').value=S.listen; $('#sVoice').value=S.ttsVoice; $('#sAck').value=S.ackPhrase; $('#sEngTts').value=S.ttsEngine; $('#sElVoice').value=elVoice(); $('#sElModel').value=S.elModel; $('#sRate').value=ttsRate(); $('#sPitch').value=ttsPitch(); paintVoiceForm(); $('#voiceOut').textContent=''; $('#sConv').value=S.convMode; $('#sBarge').checked=S.barge; $('#sGroqKey').value=S.groqKey; $('#sGroqModel').value=S.groqModel; $('#sTgToken').value=S.tgToken; $('#sTgChat').value=S.tgChat;
+  $('#sNick').value=S.nick||''; $('#sCall').value=S.callMode; $('#sStt').value=S.stt||'groq'; $('#sSttModel').value=S.sttModel||'accuracy'; $('#sSpk').value=S.spkCheck||'mid'; $('#diagBox').hidden=true; paintVoice(); nickDraft=[...(S.nickAlt||[])]; paintNicks(); $('#nickMsg').textContent=''; $('#sProv').value=S.provider; $('#sPhone').value=S.phone||''; { const ph=simPhone(); $('#phoneInfo').textContent=ph.length>=9?'사용 번호: '+ph.slice(0,3)+'-****-'+ph.slice(-4)+(S.phone?' (직접 입력)':' (런처에 등록된 번호)'):'⚠ 등록된 번호가 없습니다. SIM Tools 에 등록된 전화번호를 위 칸에 입력하고 저장하세요(이 번호로 AI 사용 권한을 확인합니다).'; } $('#sGemKey').value=S.gemKey; $('#sGemModel').value=S.gemModel; $('#sEngine').value=S.engine; $('#sVision').value=S.vision; $('#sListen').value=S.listen; $('#sVoice').value=S.ttsVoice; $('#sAck').value=S.ackPhrase; $('#sEngTts').value=S.ttsEngine; $('#sElVoice').value=elVoice(); $('#sElModel').value=S.elModel; $('#sRate').value=ttsRate(); $('#sPitch').value=ttsPitch(); paintVoiceForm(); $('#voiceOut').textContent=''; $('#sConv').value=S.convMode; $('#sBarge').checked=S.barge; $('#sGroqKey').value=S.groqKey; $('#sGroqModel').value=S.groqModel; $('#sTgToken').value=S.tgToken; $('#sTgChat').value=S.tgChat;
   $('#sIdle').value=String(S.idleLimit); $('#sCam').value=S.camFacing; $('#sStandby').value=String(S.standbySec);
   $('#sGreet').checked=S.greet; $('#sFaceRec').checked=S.faceRec; $('#sFaceAlert').checked=S.faceAlert; $('#sFall').checked=S.fall; $('#sCal').checked=S.cal!==false; $('#sCalLead').value=String(S.calLead||30); $('#sSound').checked=S.sound; $('#sAway').checked=S.away; $('#sMem').checked=S.mem;
   sheet.hidden=false; paintSum();
@@ -3200,12 +3204,12 @@ $('#sSave').onclick=()=>{
   if($('#sCall').value==='nick'&&$('#sNick').value.replace(/\s/g,'').length<2){ $('#nickMsg').textContent='⚠ 호출애칭 모드는 2글자 이상의 애칭을 먼저 입력해 주세요.'; const d=$('#sNick').closest('details'); if(d) d.open=true; $('#sNick').focus(); $('#nickMsg').scrollIntoView({block:'center'}); return; }
   const oldS={...S};
   Object.assign(S,{
-    nick:$('#sNick').value.trim(), callMode:$('#sCall').value, stt:$('#sStt').value, spkCheck:$('#sSpk').value, nickAlt:$('#sNick').value.trim()?[...nickDraft]:[], provider:$('#sProv').value, phone:$('#sPhone').value.replace(/\D/g,''), gemKey:$('#sGemKey').value.trim(), gemModel:$('#sGemModel').value.trim()||'gemini-3.6-flash', engine:$('#sEngine').value, vision:$('#sVision').value, listen:$('#sListen').value, convMode:$('#sConv').value, ttsVoice:$('#sVoice').value, ackPhrase:$('#sAck').value, ttsEngine:$('#sEngTts').value, elVoice:$('#sElVoice').value, elModel:$('#sElModel').value, ttsRate:Number($('#sRate').value), ttsPitch:Number($('#sPitch').value), barge:$('#sBarge').checked, groqKey:$('#sGroqKey').value.trim(), groqModel:$('#sGroqModel').value.trim()||'llama-3.3-70b-versatile',
+    nick:$('#sNick').value.trim(), callMode:$('#sCall').value, stt:$('#sStt').value, sttModel:$('#sSttModel').value, spkCheck:$('#sSpk').value, nickAlt:$('#sNick').value.trim()?[...nickDraft]:[], provider:$('#sProv').value, phone:$('#sPhone').value.replace(/\D/g,''), gemKey:$('#sGemKey').value.trim(), gemModel:$('#sGemModel').value.trim()||'gemini-3.6-flash', engine:$('#sEngine').value, vision:$('#sVision').value, listen:$('#sListen').value, convMode:$('#sConv').value, ttsVoice:$('#sVoice').value, ackPhrase:$('#sAck').value, ttsEngine:$('#sEngTts').value, elVoice:$('#sElVoice').value, elModel:$('#sElModel').value, ttsRate:Number($('#sRate').value), ttsPitch:Number($('#sPitch').value), barge:$('#sBarge').checked, groqKey:$('#sGroqKey').value.trim(), groqModel:$('#sGroqModel').value.trim()||'llama-3.3-70b-versatile',
     tgToken:$('#sTgToken').value.trim(), tgChat:$('#sTgChat').value.trim(),
     idleLimit:Number($('#sIdle').value), camFacing:$('#sCam').value, standbySec:Number($('#sStandby').value),
     greet:$('#sGreet').checked, faceRec:$('#sFaceRec').checked, faceAlert:$('#sFaceAlert').checked, fall:$('#sFall').checked, cal:$('#sCal').checked, calLead:Number($('#sCalLead').value)||30, sound:$('#sSound').checked, away:$('#sAway').checked, mem:$('#sMem').checked
   });
-  { const LB={ttsVoice:'목소리',ackPhrase:'호출 응답',ttsEngine:'음성 엔진',elVoice:'ElevenLabs 목소리',elModel:'ElevenLabs 모델',ttsRate:'말 속도',ttsPitch:'음높이',nick:'애칭',callMode:'AI 호출 방식',provider:'대화 AI',engine:'서버 AI 순서',convMode:'대화 방식',barge:'끼어들기',listen:'듣는 시간',stt:'음성 인식',spkCheck:'화자 확인',vision:'영상 이해',standbySec:'대기 모드(초)',idleLimit:'무동작 알림 기준(초)',camFacing:'카메라',greet:'먼저 말걸기',fall:'쓰러짐 감시',cal:'일정 알려주기',calLead:'일정 미리 알림(분)',faceRec:'얼굴인식',faceAlert:'미등록 얼굴 알림',sound:'이상음 감시',away:'외출 모드',mem:'대화 기억'};
+  { const LB={ttsVoice:'목소리',ackPhrase:'호출 응답',ttsEngine:'음성 엔진',elVoice:'ElevenLabs 목소리',elModel:'ElevenLabs 모델',ttsRate:'말 속도',ttsPitch:'음높이',nick:'애칭',callMode:'AI 호출 방식',provider:'대화 AI',engine:'서버 AI 순서',convMode:'대화 방식',barge:'끼어들기',listen:'듣는 시간',stt:'음성 인식',sttModel:'인식 모델',spkCheck:'화자 확인',vision:'영상 이해',standbySec:'대기 모드(초)',idleLimit:'무동작 알림 기준(초)',camFacing:'카메라',greet:'먼저 말걸기',fall:'쓰러짐 감시',cal:'일정 알려주기',calLead:'일정 미리 알림(분)',faceRec:'얼굴인식',faceAlert:'미등록 얼굴 알림',sound:'이상음 감시',away:'외출 모드',mem:'대화 기억'};
     const fv=v=>v===true?'켬':v===false?'끔':String(v);
     for(const k of Object.keys(LB)) if(oldS[k]!==S[k]) stmAdd('설정',`${LB[k]}: ${fv(oldS[k])} → ${fv(S[k])}`); }
   store('homebot.settings',S); store('homebot.notes',notes);

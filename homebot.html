@@ -149,6 +149,10 @@ body.mode-monitor #cam{position:relative;top:0;right:0;width:auto;height:44dvh;m
 .perm button{padding:5px 0;border-radius:8px;border:1px solid var(--line);background:#0a1117;color:var(--fg);font-size:12px}
 .pst{font-size:12px;color:var(--dim)} .pst.ok{color:var(--ok)} .pst.no{color:var(--bad)} .pst.ask{color:var(--warn)}
 .hint{font-size:11px;color:var(--dim);margin-top:4px;line-height:1.4}
+#sheet .hint:not([id]),#scrSheet .hint,#alarmSheet .hint,#tvSheet .hint:not([id]),#faceSheet .hint:not([id]),#pHint{display:none}
+#scrSheet [hidden]{display:none!important}
+.guide{font-size:12px;color:var(--dim);line-height:1.5;padding:6px 0}
+#swatches{grid-template-columns:repeat(8,minmax(0,40px))!important;justify-content:space-between}
 #memSheet{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:11;display:flex;align-items:flex-end}
 #memSheet[hidden]{display:none}
 #memBody{width:100%;max-height:92dvh;overflow-y:auto;background:var(--panel);border-radius:18px 18px 0 0;padding:16px;font-size:14px}
@@ -381,19 +385,19 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
     <div id="clkOpts">
       <label class="lbl">시계 디자인</label>
       <div class="seg" id="segStyle"><button data-v="digital">디지털</button><button data-v="flip">레트로 플립</button><button data-v="analog">바늘 시계</button><button data-v="big">큰 글자</button></div>
-      <div id="faceWrap"><label class="lbl">원형 문자판(페이스)</label>
+      <div id="faceWrap"><label class="lbl">문자판</label>
       <div class="seg" id="segFace"><button data-v="classic">클래식</button><button data-v="roman">로마숫자</button><button data-v="minimal">미니멀</button><button data-v="dots">점 모던</button></div></div>
       <label class="lbl">색상 조합</label>
       <div class="seg" id="segTheme"></div>
-      <label class="lbl">색 직접 고르기</label>
-      <div class="seg" id="segTarget"><button data-v="fg">시각색</button><button data-v="dowC">요일색</button><button data-v="dateC">날짜색</button><button data-v="wxC">날씨색</button><button data-v="bg">배경색</button><button data-v="plate">판 색(문자판·카드)</button></div>
+      <label class="lbl">글자·배경색</label>
+      <div class="seg" id="segTarget"><button data-v="fg">시각색</button><button data-v="dowC">요일색</button><button data-v="dateC">날짜색</button><button data-v="wxC">날씨색</button><button data-v="bg">배경색</button><button data-v="plate">판 색</button></div>
       <div class="sw" id="swatches"></div>
-      <label class="lbl">색상</label><input type="range" id="rHue" min="0" max="359" step="1">
-      <label class="lbl">밝기</label><input type="range" id="rLight" min="0" max="100" step="1">
+      <label class="lbl" hidden>색상</label><input hidden type="range" id="rHue" min="0" max="359" step="1">
+      <label class="lbl" hidden>밝기</label><input hidden type="range" id="rLight" min="0" max="100" step="1">
       <div class="row"><input type="checkbox" id="cH24"><span>24시간 표시</span></div>
       <div class="row"><input type="checkbox" id="cSec"><span>초 표시</span></div>
-      <div class="row"><input type="checkbox" id="cTalkFace"><span>대화하는 동안에는 얼굴 보이기</span></div>
-      <label class="lbl">바깥 기온 지역 (디지털 시계)</label>
+      <div class="row"><input type="checkbox" id="cTalkFace"><span>대화 중 얼굴 보기</span></div>
+      <label class="lbl">날씨 지역</label>
       <select id="sCity"></select>
     </div>
     <div class="btns"><button id="scrClose" class="primary">완료</button></div>
@@ -414,7 +418,7 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
   <div>
     <h3>📺 애플 TV·셋톱박스 리모컨</h3>
     <div class="hint" id="tvStat"></div>
-    <div class="btns"><button id="tvReg" class="primary">블루투스 리모컨으로 등록</button></div>
+    <div class="btns"><button id="tvReg" class="primary">리모컨 등록</button></div>
     <div class="tvpad" id="tvPad">
       <button class="pw" data-tv="power">⏻ 전원</button><button data-tv="up">▲</button><button data-tv="search">⌕ 검색</button>
       <button data-tv="left">◀</button><button class="ok" data-tv="ok">OK</button><button data-tv="right">▶</button>
@@ -423,8 +427,8 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
       <button data-tv="volDown">음량 −</button><button data-tv="mute">음소거</button><button data-tv="volUp">음량 +</button>
       <button data-tv="menu">☰ 메뉴</button>
     </div>
-    <div class="hint">처음 한 번만: ① 위 등록 버튼 → ② 애플 TV <b>설정 → 리모컨 및 기기 → Bluetooth</b> 의 "기타 기기"에서 이 폰 이름 선택 → ③ 페어링 승인.<br>SIM Control 로 이미 등록했던 폰이 연결만 되고 버튼이 안 먹으면, 애플 TV에서 그 기기를 제거한 뒤 여기서 다시 등록하세요.<br>말로도 조작할 수 있어요: "뒤로 가", "볼륨 올려", "오른쪽 두 번", "선택", "넷플릭스 열어", "티비 켜 줘".</div>
-    <details class="tvapps"><summary>앱 바로 열기 설정 (홈 화면 맨 윗줄의 몇 번째 칸인지)</summary>
+    <details class="tvapps"><summary>처음 등록 방법</summary><div class="guide">처음 한 번만: ① 위 등록 버튼 → ② 애플 TV <b>설정 → 리모컨 및 기기 → Bluetooth</b> 의 "기타 기기"에서 이 폰 이름 선택 → ③ 페어링 승인.<br>SIM Control 로 이미 등록했던 폰이 연결만 되고 버튼이 안 먹으면, 애플 TV에서 그 기기를 제거한 뒤 여기서 다시 등록하세요.<br>말로도 조작할 수 있어요: "뒤로 가", "볼륨 올려", "오른쪽 두 번", "선택", "넷플릭스 열어", "티비 켜 줘".</div></details>
+    <details class="tvapps"><summary>앱 위치 (홈 맨 윗줄 순서)</summary>
       <div id="tvAppRows"></div>
       <div class="hint">애플 TV 홈에서 앱을 <b>맨 윗줄</b>로 옮겨 두고 왼쪽부터 몇 번째인지 고르세요. 블루투스 리모컨에는 앱을 바로 실행하는 키가 없어 "홈 → 그 칸 → 선택"으로 흉내냅니다. 홈에서 선택 위치가 아랫줄에 남아 있으면 다른 앱이 열릴 수 있어요.</div>
     </details>
@@ -470,29 +474,29 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
 <div id="sheet" hidden>
   <div id="sheetBody">
     <h3>설정</h3>
-    <details class="sec" open><summary>🎙 대화·음성</summary>
-    <label>AI 호출 방식</label>
-    <select id="sCall"><option value="cont">연속대화 모드 (한 번 부르면 이름 없이 계속 대화)</option><option value="nick">호출애칭 모드 (애칭을 부른 말에만 반응)</option></select>
+
+    <label>호출 방식</label>
+    <select id="sCall"><option value="cont">연속 대화</option><option value="nick">애칭 호출</option></select>
     <div class="hint">호출애칭 모드: 말할 때마다 애칭을 먼저 불러야 반응합니다("하루야, 몇 시야?"). 이름만 부르면 "네?" 하고 다음 한 마디를 듣습니다. TV·가족 대화 같은 생활 소음은 AI에 보내지 않습니다. 실시간 전이중(말 끊기) 대신 한 번씩 주고받는 방식으로 동작합니다. 화면을 터치하면 애칭 없이 한 번 말할 수 있어요.</div>
-    <label>홈봇 애칭 (호출어)</label>
-    <input type="text" id="sNick" placeholder="예: 하루, 모모 (비우면 호출어 없이 터치·먼저 말걸기만)">
-    <div class="btns"><button id="bNick">🎤 애칭 불러서 등록 (인식되는 발음 추가)</button></div>
+    <label>애칭</label>
+    <input type="text" id="sNick" placeholder="예: 하루">
+    <div class="btns"><button id="bNick">🎤 애칭 발음 등록</button></div>
     <div id="nickList"></div>
     <div class="hint" id="nickMsg"></div>
     <div class="hint">설정하면 이 이름을 부른 뒤 하는 말만 듣습니다. 예: "하루야, 지금 몇 시야?" 이름만 부르면 "네?" 하고 다음 말을 기다리고, 대화가 이어지는 동안에는 이름 없이 이어서 말해도 됩니다. 인식이 잘 되는 2~3음절의 흔하지 않은 이름을 권장합니다. 안드로이드 Chrome은 상시 대기 중 인식 시작음이 날 수 있습니다.</div>
-    <label>목소리 (음성 출력)</label>
-    <select id="sVoice"><option value="ko-KR-SunHiNeural">선희 (여성 · Edge TTS · 무료)</option><option value="ko-KR-InJoonNeural">인준 (남성 · Edge TTS · 무료)</option><option value="device">기기 음성 (Android TTS · 오프라인)</option></select>
-    <div class="btns"><button id="tVoice">🔈 목소리 미리 듣기</button></div>
-    <div class="hint" id="voiceOut">음성 인식은 안드로이드 기본 인식기(무료)를 씁니다. Edge TTS 는 앱(APK)에서만 동작하고, 말할 문장이 Microsoft 서버로 전송됩니다. 연결이 안 되면 자동으로 기기 음성을 씁니다.</div>
+    <label>목소리</label>
+    <select id="sVoice"><option value="ko-KR-SunHiNeural">선희 (여성)</option><option value="ko-KR-InJoonNeural">인준 (남성)</option><option value="device">기기 음성</option></select>
+    <div class="btns"><button id="tVoice">🔈 미리 듣기</button></div>
+    <div class="hint" id="voiceOut"></div>
     <div hidden><select id="sConv"><option value="classic">번갈아 말하기</option></select><input type="checkbox" id="sBarge"><button id="tLive"></button><span id="liveOut"></span></div>
-    <label>듣는 시간 (대화 이어가기)</label>
-    <select id="sListen"><option value="fast">짧게: 말 시작 10초 대기 · 0.85초 쉬면 종료</option><option value="normal">보통: 말 시작 20초 대기 · 1.2초 쉬면 종료</option><option value="long">길게: 말 시작 40초 대기 · 1.8초 쉬면 종료</option></select>
+    <label>듣는 시간</label>
+    <select id="sListen"><option value="fast">짧게 (10초)</option><option value="normal">보통 (20초)</option><option value="long">길게 (40초)</option></select>
     <div class="hint">로봇이 답한 뒤 이 시간 동안은 애칭 없이 이어서 말할 수 있고, 말이 없으면 호출 대기로 돌아갑니다. "그만"이라고 하면 바로 끝납니다. 말이 길어지면 자동으로 더 들어요("그리고…", "~인데"처럼 이어질 듯한 말은 종료 판단을 2배 늦춥니다). 길게 할수록 자연스럽지만 답이 시작되는 시간은 조금 늦어집니다.</div>
-    <label>영상 이해 (대화 중 카메라 장면 분석)</label>
-    <select id="sVision"><option value="auto">필요할 때 (이거·표정·옷·문서 등을 말할 때)</option><option value="always">매번 영상 첨부 (느림·사용량 증가)</option><option value="off">끔</option></select>
+    <details class="sec"><summary>📷 카메라·안전</summary><label>영상 이해</label>
+    <select id="sVision"><option value="auto">필요할 때</option><option value="always">항상</option><option value="off">끔</option></select>
     <div class="hint">영상이 필요한 말을 하면 말하는 동안 찍어 둔 카메라 사진을 AI에 함께 보내 표정·옷차림·동작·가리킨 물건·문서 글자를 보고 답합니다. 사진은 저장하지 않지만 AI 서버로 전송됩니다.</div>
-    <div class="row"><input type="checkbox" id="sGreet"><span>먼저 말걸기 (사람 등장 시 인사, 장시간 무대화 시 안부)</span></div>
-    <label>대기 모드 진입 (대화가 없을 때)</label>
+    <div class="row"><input type="checkbox" id="sGreet"><span>먼저 말걸기</span></div>
+    <label>대기 모드 전환</label>
     <select id="sStandby">
       <option value="0">사용 안 함</option>
       <option value="30">30초</option>
@@ -502,21 +506,18 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
       <option value="600">10분</option>
     </select>
     <div class="hint">대기 모드에서는 눈을 이리저리 움직이며 주변을 살핍니다(카메라 감시·쓰러짐·소리 감시는 계속 동작). 애칭을 부르거나 화면을 터치하면 깨어나 대화를 시작해요. 애칭이 없으면 터치로만 깨울 수 있습니다.</div>
-    </details>
-    <details class="sec"><summary>📷 카메라·얼굴</summary>
+    
     <label>카메라</label>
     <select id="sCam"><option value="user">전면</option><option value="environment">후면</option></select>
     <div class="hint">카메라 변경은 정지 후 다시 시작하면 적용됩니다.</div>
-    <div class="row"><input type="checkbox" id="sFaceRec"><span>얼굴인식 사용 (등록된 가족 인사 / 미등록 얼굴 구분)</span></div>
-    <div class="row"><input type="checkbox" id="sFaceAlert"><span>미등록 얼굴 감지 시 가족 알림</span></div>
-    </details>
-    <details class="sec"><summary>🛡 안전·알림</summary>
+    <div class="row"><input type="checkbox" id="sFaceRec"><span>얼굴인식</span></div>
+    <div class="row"><input type="checkbox" id="sFaceAlert"><span>낯선 얼굴 알림</span></div>
+    
     <div class="row"><input type="checkbox" id="sFall"><span>쓰러짐 감시</span></div>
-    <div class="row"><input type="checkbox" id="sSound"><span>이상음(큰 소리) 감시</span></div>
-    <div class="row"><input type="checkbox" id="sAway"><span>외출 모드 (무동작 알림 끄고, 사람 감지 시 알림)</span></div>
+    <div class="row"><input type="checkbox" id="sSound"><span>큰 소리 감시</span></div>
+    <div class="row"><input type="checkbox" id="sAway"><span>외출 모드</span></div>
     <label>무동작 알림 기준</label>
     <select id="sIdle">
-      <option value="60">1분 (테스트용)</option>
       <option value="1800">30분</option>
       <option value="3600">1시간</option>
       <option value="7200">2시간</option>
@@ -526,38 +527,36 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
     <label>텔레그램 Chat ID</label>
     <input type="text" id="sTgChat">
     </details>
-    <details class="sec"><summary>📅 일정</summary>
-    <div class="row"><input type="checkbox" id="sCal"><span>휴대폰 일정 알려주기 (물어보면 대답 · 시작 전 미리 알림)</span></div>
-    <label>일정 미리 알림 시간</label>
+    <details class="sec"><summary>📅 일정·기억</summary>
+    <div class="row"><input type="checkbox" id="sCal"><span>휴대폰 일정 알림</span></div>
+    <label>미리 알림</label>
     <select id="sCalLead"><option value="10">10분 전</option><option value="30">30분 전</option><option value="60">1시간 전</option><option value="120">2시간 전</option></select>
     <div class="hint">향후 2주 일정의 제목·시간·장소가 대화 중 AI에 참고로 전달됩니다(관련 대화 시 상기용). 일정은 읽기만 하고 수정하지 않습니다. (앱에서만 동작, 권한 필요)</div>
-    </details>
-    <details class="sec"><summary>🧠 기억</summary>
-    <div class="row"><input type="checkbox" id="sMem"><span>대화 내용 기억 (화자별 기억 + 안부·일정 먼저 물어보기)</span></div>
-    <div class="btns"><button id="bMem">🧠 기억 관리 열기 (단기·장기)</button></div>
+    
+    <div class="row"><input type="checkbox" id="sMem"><span>대화 기억</span></div>
+    <div class="btns"><button id="bMem">🧠 기억 관리</button></div>
     <div class="hint">저장된 기억의 조회·수정·삭제·복사와 장기 기억 파일 저장·불러오기는 ⋮ 메뉴의 「기억 관리」에서도 열 수 있어요.</div>
     </details>
-    <details class="sec"><summary>🔌 AI 연결 (고급)</summary>
+    <details class="sec"><summary>🔧 고급</summary>
     <label>대화 AI</label>
-    <select id="sProv"><option value="sim">SIM Tools AI (Supabase 서버에 등록된 키 · 권장)</option><option value="gemini">Gemini (키 직접 입력)</option><option value="groq">Groq (키 직접 입력)</option></select>
-    <label>서버 AI 순서 (SIM Tools AI 선택 시)</label>
-    <select id="sEngine"><option value="groq">Groq만 (무료 · 권장)</option><option value="fast">Groq → 실패 시 Gemini (Gemini 는 유료 크레딧 필요)</option><option value="auto">Gemini → 실패 시 Groq (유료 크레딧 필요)</option><option value="gemini">Gemini만 (유료 크레딧 필요)</option></select>
-    <label>등록 전화번호 (SIM Tools AI용)</label>
-    <input type="text" id="sPhone" inputmode="tel" placeholder="비워 두면 런처에 등록된 번호를 자동 사용">
+    <select id="sProv"><option value="sim">SIM Tools AI (권장)</option><option value="gemini">Gemini (키 입력)</option><option value="groq">Groq (키 입력)</option></select>
+    <label>서버 AI</label>
+    <select id="sEngine"><option value="groq">Groq (무료)</option><option value="fast">Groq → Gemini</option><option value="auto">Gemini → Groq</option><option value="gemini">Gemini</option></select>
+    <label>등록 전화번호</label>
+    <input type="text" id="sPhone" inputmode="tel" placeholder="비우면 자동">
     <div class="hint" id="phoneInfo"></div>
-    <label>Gemini API 키 (직접 입력할 때만)</label>
+    <label>Gemini API 키</label>
     <input type="password" id="sGemKey" placeholder="AIza...">
     <label>Gemini 모델</label>
     <input type="text" id="sGemModel">
-    <label>Groq API 키 (직접 입력할 때만)</label>
+    <label>Groq API 키</label>
     <input type="password" id="sGroqKey" placeholder="gsk_...">
     <label>Groq 모델</label>
     <input type="text" id="sGroqModel">
     <div class="hint">SIM Tools AI는 Supabase 서버에 등록된 Gemini·Groq 키를 쓰므로 이 앱에는 키가 저장되지 않습니다(등록된 전화번호로 인증). 직접 입력한 키는 이 폰 브라우저에만 저장됩니다. 선택한 AI를 쓸 수 없으면 시간·날짜 등 간단한 규칙 응답만 합니다.</div>
-    <div class="btns"><button id="tLLM">AI 연결 테스트 (저장 후)</button></div>
+    <div class="btns"><button id="tLLM">AI 연결 테스트</button></div>
     <div class="hint" id="llmOut"></div>
-    </details>
-    <details class="sec"><summary>🔧 권한·진단 (고급)</summary>
+    
     <label>권한</label>
     <div class="perm"><span>📷 카메라</span><span class="pst" id="pCam">확인 중</span><button id="rCam">요청</button></div>
     <div class="perm"><span>🎤 마이크 (대화·이상음)</span><span class="pst" id="pMic">확인 중</span><button id="rMic">요청</button></div>
@@ -593,11 +592,12 @@ const store = (k, v) => { try{ const t=JSON.stringify(v); localStorage.setItem(k
 
 const S = Object.assign({
   tgToken:'', tgChat:'',
-  standbySec:60, convMode:'live', barge:false, mem:true, vision:'auto', listen:'normal', idleLimit:60, away:false, greet:true, sound:false, fall:true, cal:true, calLead:30, camFacing:'user', faceRec:true, faceAlert:true, provider:'sim', engine:'groq', ttsVoice:'ko-KR-SunHiNeural', nick:'', nickAlt:[], callMode:'cont', screen:'face', clk:null, phone:'', gemKey:'', gemModel:'gemini-3.6-flash', groqKey:'', groqModel:'llama-3.3-70b-versatile'
+  standbySec:60, convMode:'live', barge:false, mem:true, vision:'auto', listen:'normal', idleLimit:3600, away:false, greet:true, sound:false, fall:true, cal:true, calLead:30, camFacing:'user', faceRec:true, faceAlert:true, provider:'sim', engine:'groq', ttsVoice:'ko-KR-SunHiNeural', nick:'', nickAlt:[], callMode:'cont', screen:'face', clk:null, phone:'', gemKey:'', gemModel:'gemini-3.6-flash', groqKey:'', groqModel:'llama-3.3-70b-versatile'
 }, load('homebot.settings', {}));
 let notes = load('homebot.notes', []);
 if((S.v||0)<2){ S.barge=false; S.v=2; store('homebot.settings',S); }   // v2: 로봇 말이 끊기지 않도록 끼어들기 기본 끔(설정에서 다시 켤 수 있음)
 if((S.v||0)<3){ S.convMode='classic'; S.engine='groq'; if(S.provider==='gemini') S.provider='sim'; S.v=3; store('homebot.settings',S); }   // v3: 유료 음성(Gemini) 대신 무료 조합
+if((S.v||0)<4){ if(S.idleLimit<=60) S.idleLimit=3600; S.v=4; store('homebot.settings',S); }   // v4: 무동작 알림 기본값이 1분(테스트용)이던 것을 1시간으로
 if(!['sim','gemini','groq'].includes(S.provider)) S.provider='sim';   // 예전 설정(claude 등) 정리
 
 const MOTION_THR = 4;        // 프레임 차이 평균(0~255) 기준 — 실기 튜닝 필요

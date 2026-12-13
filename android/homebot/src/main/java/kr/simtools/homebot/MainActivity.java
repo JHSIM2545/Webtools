@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
 
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
+        web.setKeepScreenOn(true);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         setContentView(web);
 
@@ -371,6 +372,8 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);   // 동작 중에는 화면 꺼짐·화면보호기 방지
+        web.setKeepScreenOn(true);
     }
 
     @Override

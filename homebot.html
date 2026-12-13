@@ -247,6 +247,10 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #clock,body.scr-clock.mode
 :root{--hb:clamp(56px,13vmin,96px);--hi:calc(var(--hb) * .52);--wb:calc(var(--hi) * 1.274)}
 #talkBadge{box-sizing:border-box;height:var(--hb);justify-content:center;position:absolute;left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));z-index:6;pointer-events:none;display:flex;flex-direction:column;gap:0;max-width:55%;padding:0 .7em;border-radius:16px;border:2px solid #4b5563;background:rgba(17,24,32,.92);color:#fff;font-size:calc(var(--hb) * .36);line-height:1.15;box-shadow:0 2px 10px rgba(0,0,0,.45)}
 #talkBadge b{white-space:nowrap}
+#sttTag{position:absolute;left:calc(8px + env(safe-area-inset-left));top:calc(var(--hb) + 14px + env(safe-area-inset-top));z-index:6;max-width:70vw;padding:4px 12px;border-radius:999px;background:rgba(10,20,30,.85);border:1px solid #3b82f6;color:#fff;font-size:14px;pointer-events:none}
+#sttTag[hidden]{display:none}
+#sttTag[data-c=rec]{border-color:#ef4444;color:#ffb4b4}
+#sttTag[data-c=bad]{border-color:#f59e0b;color:#ffd58a;border-radius:12px}
 #talkBadge small{font-size:.55em;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #talkBadge[data-s=wait]{border-color:#22c55e}
 #talkBadge[data-s=listening]{background:#1d4ed8;border-color:#93c5fd}
@@ -323,7 +327,8 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
   </header>
   <div id="alertBar" hidden><span id="alertText"></span><button id="btnAck">확인</button></div>
   <main id="stage">
-    <div id="talkBadge" role="status" data-s="off"><img alt="" width="480" height="228" hidden><b>⏹ 정지</b><small></small></div>
+    <div id="sttTag" role="status" hidden></div>
+      <div id="talkBadge" role="status" data-s="off"><img alt="" width="480" height="228" hidden><b>⏹ 정지</b><small></small></div>
     <div id="netBadge" role="img" aria-label="인터넷 확인 중" hidden></div>
     <button id="alarmBadge" aria-label="알람 목록"><img id="alarmImg" alt="" width="200" height="157"></button>
     <div id="cam"><video id="video" playsinline muted autoplay></video><canvas id="ov"></canvas></div>
@@ -491,6 +496,8 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
     <div hidden><select id="sConv"><option value="classic">번갈아 말하기</option></select><input type="checkbox" id="sBarge"><button id="tLive"></button><span id="liveOut"></span></div>
     <label>듣는 시간</label>
     <select id="sListen"><option value="fast">짧게 (10초)</option><option value="normal">보통 (20초)</option><option value="long">길게 (40초)</option></select>
+    <label>음성 인식</label>
+    <select id="sStt"><option value="groq">Groq Whisper (권장)</option><option value="mix">대화만 Groq</option><option value="android">안드로이드 기본</option></select>
     <div class="hint">로봇이 답한 뒤 이 시간 동안은 애칭 없이 이어서 말할 수 있고, 말이 없으면 호출 대기로 돌아갑니다. "그만"이라고 하면 바로 끝납니다. 말이 길어지면 자동으로 더 들어요("그리고…", "~인데"처럼 이어질 듯한 말은 종료 판단을 2배 늦춥니다). 길게 할수록 자연스럽지만 답이 시작되는 시간은 조금 늦어집니다.</div>
     <details class="sec"><summary>📷 카메라·안전</summary><label>영상 이해</label>
     <select id="sVision"><option value="auto">필요할 때</option><option value="always">항상</option><option value="off">끔</option></select>
@@ -592,7 +599,7 @@ const store = (k, v) => { try{ const t=JSON.stringify(v); localStorage.setItem(k
 
 const S = Object.assign({
   tgToken:'', tgChat:'',
-  standbySec:60, convMode:'live', barge:false, mem:true, vision:'auto', listen:'normal', idleLimit:3600, away:false, greet:true, sound:false, fall:true, cal:true, calLead:30, camFacing:'user', faceRec:true, faceAlert:true, provider:'sim', engine:'groq', ttsVoice:'ko-KR-SunHiNeural', nick:'', nickAlt:[], callMode:'cont', screen:'face', clk:null, phone:'', gemKey:'', gemModel:'gemini-3.6-flash', groqKey:'', groqModel:'llama-3.3-70b-versatile'
+  standbySec:60, convMode:'live', barge:false, mem:true, vision:'auto', listen:'normal', stt:'groq', idleLimit:3600, away:false, greet:true, sound:false, fall:true, cal:true, calLead:30, camFacing:'user', faceRec:true, faceAlert:true, provider:'sim', engine:'groq', ttsVoice:'ko-KR-SunHiNeural', nick:'', nickAlt:[], callMode:'cont', screen:'face', clk:null, phone:'', gemKey:'', gemModel:'gemini-3.6-flash', groqKey:'', groqModel:'llama-3.3-70b-versatile'
 }, load('homebot.settings', {}));
 let notes = load('homebot.notes', []);
 if((S.v||0)<2){ S.barge=false; S.v=2; store('homebot.settings',S); }   // v2: 로봇 말이 끊기지 않도록 끼어들기 기본 끔(설정에서 다시 켤 수 있음)
@@ -872,6 +879,123 @@ const pickFrames=t=>{
   return sh.slice(-1);
 };
 
+/* ============ Groq Whisper 음성인식 ============
+   말 시작·끝을 소리 크기로 감지해(VAD) 16kHz WAV 로 녹음하고, 서버(homebot-ai op:stt)가 Groq whisper-large-v3-turbo 로 받아씀.
+   안드로이드 SpeechRecognition 과 같은 모양이라 호출 대기·대화 코드를 그대로 쓴다. 실패·한도 초과면 잠시 안드로이드 인식으로 바꿈. */
+const STT_LIM={wake:{min:12,day:1200},talk:{min:18,day:1800}};     // Groq 무료: 분당 20회·하루 2000회·하루 8시간 (기기 여러 대면 함께 씀)
+let sttDownUntil=0, sttFloor=0.008, sttTagT=0;
+const sttRecent=[];
+function sttUse(){ const d=new Date().toDateString(); const u=load('homebot.sttUse',null); return u&&u.d===d?u:{d,n:0,s:0}; }
+function sttRoom(kind){
+  const now=Date.now(); while(sttRecent.length&&now-sttRecent[0].t>3600e3) sttRecent.shift();
+  const u=sttUse(), L=STT_LIM[kind];
+  return sttRecent.filter(x=>now-x.t<60e3).length<L.min&&u.n<L.day&&u.s<28000&&sttRecent.reduce((a,x)=>a+x.s,0)<7000;
+}
+function sttCount(sec){ const s=Math.max(10,Math.ceil(sec)), u=sttUse(); u.n++; u.s+=s; store('homebot.sttUse',u); sttRecent.push({t:Date.now(),s}); }   // Groq 는 최소 10초로 셈
+function sttTag(text,cls='',ms=0){
+  const e=$('#sttTag'); if(!e) return;
+  if(!ms&&cls!=='bad'&&e.dataset.c==='bad'&&performance.now()<sttTagT) return;      // 오류 안내는 정해진 시간 동안 유지
+  clearTimeout(e._t); e.textContent=text; e.hidden=!text; e.dataset.c=cls;
+  if(ms){ sttTagT=performance.now()+ms; e._t=setTimeout(()=>{ e.hidden=true; e.dataset.c=''; },ms); }
+}
+const sttWanted=kind=>!!(navigator.mediaDevices&&window.AudioContext)&&S.provider==='sim'&&simPhone().length>=9&&(S.stt==='groq'||(S.stt==='mix'&&kind==='talk'));
+function newSR(kind){
+  if(sttWanted(kind)){
+    if(Date.now()>=sttDownUntil){
+      if(sttRoom(kind)) return new GroqSR(kind);
+      sttDownUntil=Date.now()+60e3; log('Groq 음성인식 무료 한도에 가까워 잠시 안드로이드 인식을 씁니다','warn');
+      sttTag('⚠ Groq 무료 한도에 가까움 — 안드로이드 인식 사용','bad',8000);
+    }
+  }
+  Ear.close();                       // 안드로이드 인식기가 마이크를 쓸 수 있게 비움
+  return new SR();
+}
+const Ear={h:null,p:null,sub:null,t:0,       // 마이크 하나를 열어 두고 지금 듣는 인식기에 넘김
+  async open(){
+    if(this.h&&micSet.has(this.h)) return;
+    this.h=null;
+    if(!this.p) this.p=micStart(c=>{ if(this.sub) this.sub._pcm(c); }).then(h=>{ this.h=h; }).finally(()=>{ this.p=null; });
+    await this.p;
+  },
+  take(s){ clearTimeout(this.t); if(this.sub&&this.sub!==s) this.sub.abort(); clearTimeout(this.t); this.sub=s; },
+  drop(s){ if(this.sub!==s) return; this.sub=null; clearTimeout(this.t); this.t=setTimeout(()=>this.close(),15000); },
+  close(){ clearTimeout(this.t); if(this.h){ this.h.stop(); this.h=null; } }
+};
+function wavBase64(chunks){
+  const n=chunks.reduce((a,c)=>a+c.length,0), b=new ArrayBuffer(44+n*2), v=new DataView(b);
+  const str=(o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i,s.charCodeAt(i)); };
+  str(0,'RIFF'); v.setUint32(4,36+n*2,true); str(8,'WAVE'); str(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,16000,true); v.setUint32(28,32000,true); v.setUint16(32,2,true); v.setUint16(34,16,true); str(36,'data'); v.setUint32(40,n*2,true);
+  let o=44; for(const c of chunks) for(let i=0;i<c.length;i++,o+=2) v.setInt16(o,c[i],true);
+  return b64(b);
+}
+class GroqSR{
+  constructor(kind){ this.kind=kind; this.lang='ko-KR'; this.continuous=false; this.dead=false; this.rec=false; this.inflight=0; this.ac=new Set(); this._clear(); }
+  get pending(){ return this.rec||this.inflight>0; }           // 녹음·인식 중에는 시간 초과로 끊지 않음
+  _clear(){ this.rec=false; this.pre=[]; this.preMs=0; this.seg=[]; this.loud=0; this.quiet=0; this.voiced=0; this.dur=0; }
+  start(){
+    sndOn(); Ear.take(this);
+    Ear.open().then(()=>{ if(!running){ this.abort(); Ear.close(); } }).catch(e=>this._fail('마이크를 열 수 없음: '+e.message,300e3));
+  }
+  _pcm(buf){
+    if(this.dead||(this.inflight&&!this.continuous)) return;
+    if(speaking){ if(this.rec) sttTag(''); this._clear(); return; }      // 로봇 말소리는 녹음하지 않음
+    const a=new Int16Array(buf), ms=a.length/16;
+    let s=0; for(let i=0;i<a.length;i++) s+=a[i]*a[i];
+    const rms=Math.sqrt(s/a.length)/32768, thr=Math.max(0.012,sttFloor*2.8);
+    if(!this.rec){
+      this.pre.push(a); this.preMs+=ms; while(this.preMs>400) this.preMs-=this.pre.shift().length/16;     // 첫 음절이 잘리지 않게 앞부분 보관
+      sttFloor=sttFloor*0.97+Math.min(rms,sttFloor*2+0.001)*0.03;
+      this.loud=rms>thr?this.loud+ms:Math.max(0,this.loud-ms/2);
+      if(this.loud>=120){ this.rec=true; this.seg=this.pre; this.pre=[]; this.voiced=this.loud; this.dur=this.preMs; this.preMs=0; this.quiet=0;
+        sttTag('● 녹음 중','rec'); if(this.onspeechstart) this.onspeechstart({}); }
+      return;
+    }
+    this.seg.push(a); this.dur+=ms;
+    if(rms>thr*0.7){ this.quiet=0; this.voiced+=ms; } else this.quiet+=ms;
+    const L=LISTEN[S.listen]||LISTEN.normal, end=this.kind==='wake'?800:L.ep, max=this.kind==='wake'?10000:30000;
+    if(this.quiet>=end) this._send(); else if(this.dur>=max){ sttFloor=Math.min(0.05,sttFloor*1.6); this._send(); }   // 계속 시끄러우면 기준을 올림
+  }
+  async _send(){
+    const seg=this.seg, voiced=this.voiced, sec=this.dur/1000; this._clear();
+    if(voiced<250){ sttTag(''); return; }               // 짧은 소음
+    if(!sttRoom(this.kind)){ this._fail('무료 한도에 가까움',60e3); return; }
+    sttCount(sec); this.inflight++; sttTag('⏳ 전송·인식 중','send');
+    const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),12000), t0=performance.now(); this.ac.add(ac);
+    let status=0, j={};
+    try{
+      const r=await fetch(SIM_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({phone:simPhone(),op:'stt',audio:wavBase64(seg),hint:(S.nick||'').trim()}),signal:ac.signal});
+      status=r.status; j=await r.json().catch(()=>({}));
+    }catch{ status=0; }
+    clearTimeout(tm); this.ac.delete(ac); this.inflight--;
+    if(this.dead) return;
+    if(status!==200||typeof j.text!=='string'){
+      if(status===429) this._fail(j.error==='limit'?'오늘 한도 초과':'요청 한도(레이트리밋) 초과',j.error==='limit'?3600e3:Math.min(600,+j.retry||60)*1000);
+      else if(status===403) this._fail('등록되지 않은 번호',600e3);
+      else this._fail('호출 실패'+(status?' ('+status+(j.detail?' '+String(j.detail).slice(0,60):'')+')':' (연결 안 됨)'),60e3);
+      return;
+    }
+    if(!this.inflight&&!this.rec) sttTag('');
+    const text=j.text.trim();
+    log(`🎙 Groq 인식 ${Math.round(performance.now()-t0)}ms · 녹음 ${sec.toFixed(1)}초${text?'':' · 말 아님'}`,'info');
+    if(!text) return;                                  // 잡음이면 계속 듣기
+    const R=Object.assign([{transcript:text,confidence:1}],{isFinal:true});
+    if(this.onresult) this.onresult({resultIndex:0,results:[R]});
+    if(!this.continuous) this._end();
+  }
+  _fail(why,ms){
+    sttDownUntil=Date.now()+ms; log('Groq 음성인식 '+why+' → 안드로이드 인식 사용','warn');
+    sttTag('⚠ Groq '+why+' — 안드로이드 인식으로 전환. 다시 말씀해 주세요','bad',8000);
+    if(this.dead) return; if(this.onerror) this.onerror({error:'network'}); this._end();
+  }
+  _end(){
+    if(this.dead) return; this.dead=true; for(const a of this.ac) a.abort(); Ear.drop(this); this._clear(); sttTag('');
+    setTimeout(()=>{ if(this.onend) this.onend({}); },0);
+  }
+  abort(){ this._end(); }
+  stop(){ this._end(); }
+}
+
 /* ---- 음성 인식 1회: 말 시작을 넉넉히 기다리고, 말이 이어지면 계속 들음 ----
    · 크롬은 무음 8초 안팎이면 인식 세션을 스스로 끝내므로, 기다릴 시간이 남아 있으면 자동으로 다시 시작
    · 말하는 동안 카메라 프레임 캡처, 말이 잠깐 끊겨도(이어질 듯한 말은 2배) 기다렸다가 종료 */
@@ -896,7 +1020,7 @@ function listenOnce(waitMs){
     const heard=()=>{ if(!speechAt) speechAt=performance.now(); };
     const start=()=>{
       if(ended) return;
-      r=new SR(); r.lang='ko-KR'; r.interimResults=true; r.maxAlternatives=1; r.continuous=false;
+      r=newSR('talk'); r.lang='ko-KR'; r.interimResults=true; r.maxAlternatives=1; r.continuous=false;
       r.onspeechstart=()=>{ heard(); shotNow(); };
       r.onresult=e=>{
         heard(); const R=e.results[e.results.length-1], t=R[0].transcript.trim();
@@ -912,6 +1036,7 @@ function listenOnce(waitMs){
     };
     const ck=setInterval(()=>{
       const now=performance.now();
+      if(r&&r.pending&&now-t0<WAIT+L.speech) return;       // Groq 녹음·인식 중
       if(!got&&(interim||part)){
         const cur=((part?part+' ':'')+interim).trim();
         const ep=(OPEN_END.test(cur)&&!CLOSED_END.test(cur))?L.ep*2:L.ep;
@@ -959,7 +1084,7 @@ function startWake(){
   const loop=()=>{
     if(!wakeOn||gen!==wakeGen||!running) return;
     if(busy||speaking||registering||wakeRec){ setTimeout(loop,500); return; }
-    const r=new SR(); wakeRec=r; wakeAt=performance.now(); r.lang='ko-KR'; r.continuous=true; r.interimResults=false; r.maxAlternatives=1;
+    const r=newSR('wake'); wakeRec=r; wakeAt=performance.now(); r.lang='ko-KR'; r.continuous=true; r.interimResults=false; r.maxAlternatives=1;
     r.onresult=e=>{
       for(let i=e.resultIndex;i<e.results.length;i++){
         if(!e.results[i].isFinal) continue;
@@ -981,7 +1106,7 @@ function stopWake(){ wakeOn=false; wakeGen++; abortWake(); chip('#chipWake','호
 setInterval(()=>{
   if(!running||wakeHold) return;
   if(!wakeOn) startWake();
-  else if(!busy&&!speaking&&!registering&&performance.now()-wakeAt>45000){ stopWake(); startWake(); }
+  else if(!busy&&!speaking&&!registering&&!(wakeRec&&wakeRec.pending)&&performance.now()-wakeAt>45000){ stopWake(); startWake(); }
 },5000);
 
 /* ============ 이상음 감시 (WebAudio RMS) ============ */
@@ -2612,7 +2737,7 @@ $('#rAll').onclick=async()=>{ if(window.SimPerm){ askNative(); return; } await r
 const sheet=$('#sheet');
 function openSheet(){
   refreshPerms();
-  $('#sNick').value=S.nick||''; $('#sCall').value=S.callMode; nickDraft=[...(S.nickAlt||[])]; paintNicks(); $('#nickMsg').textContent=''; $('#sProv').value=S.provider; $('#sPhone').value=S.phone||''; { const ph=simPhone(); $('#phoneInfo').textContent=ph.length>=9?'사용 번호: '+ph.slice(0,3)+'-****-'+ph.slice(-4)+(S.phone?' (직접 입력)':' (런처에 등록된 번호)'):'⚠ 등록된 번호가 없습니다. SIM Tools 에 등록된 전화번호를 위 칸에 입력하고 저장하세요(이 번호로 AI 사용 권한을 확인합니다).'; } $('#sGemKey').value=S.gemKey; $('#sGemModel').value=S.gemModel; $('#sEngine').value=S.engine; $('#sVision').value=S.vision; $('#sListen').value=S.listen; $('#sVoice').value=S.ttsVoice; $('#sConv').value=S.convMode; $('#sBarge').checked=S.barge; $('#sGroqKey').value=S.groqKey; $('#sGroqModel').value=S.groqModel; $('#sTgToken').value=S.tgToken; $('#sTgChat').value=S.tgChat;
+  $('#sNick').value=S.nick||''; $('#sCall').value=S.callMode; $('#sStt').value=S.stt||'groq'; nickDraft=[...(S.nickAlt||[])]; paintNicks(); $('#nickMsg').textContent=''; $('#sProv').value=S.provider; $('#sPhone').value=S.phone||''; { const ph=simPhone(); $('#phoneInfo').textContent=ph.length>=9?'사용 번호: '+ph.slice(0,3)+'-****-'+ph.slice(-4)+(S.phone?' (직접 입력)':' (런처에 등록된 번호)'):'⚠ 등록된 번호가 없습니다. SIM Tools 에 등록된 전화번호를 위 칸에 입력하고 저장하세요(이 번호로 AI 사용 권한을 확인합니다).'; } $('#sGemKey').value=S.gemKey; $('#sGemModel').value=S.gemModel; $('#sEngine').value=S.engine; $('#sVision').value=S.vision; $('#sListen').value=S.listen; $('#sVoice').value=S.ttsVoice; $('#sConv').value=S.convMode; $('#sBarge').checked=S.barge; $('#sGroqKey').value=S.groqKey; $('#sGroqModel').value=S.groqModel; $('#sTgToken').value=S.tgToken; $('#sTgChat').value=S.tgChat;
   $('#sIdle').value=String(S.idleLimit); $('#sCam').value=S.camFacing; $('#sStandby').value=String(S.standbySec);
   $('#sGreet').checked=S.greet; $('#sFaceRec').checked=S.faceRec; $('#sFaceAlert').checked=S.faceAlert; $('#sFall').checked=S.fall; $('#sCal').checked=S.cal!==false; $('#sCalLead').value=String(S.calLead||30); $('#sSound').checked=S.sound; $('#sAway').checked=S.away; $('#sMem').checked=S.mem;
   sheet.hidden=false;
@@ -2623,12 +2748,12 @@ $('#sSave').onclick=()=>{
   if($('#sCall').value==='nick'&&$('#sNick').value.replace(/\s/g,'').length<2){ $('#nickMsg').textContent='⚠ 호출애칭 모드는 2글자 이상의 애칭을 먼저 입력해 주세요.'; const d=$('#sNick').closest('details'); if(d) d.open=true; $('#sNick').focus(); $('#nickMsg').scrollIntoView({block:'center'}); return; }
   const oldS={...S};
   Object.assign(S,{
-    nick:$('#sNick').value.trim(), callMode:$('#sCall').value, nickAlt:$('#sNick').value.trim()?[...nickDraft]:[], provider:$('#sProv').value, phone:$('#sPhone').value.replace(/\D/g,''), gemKey:$('#sGemKey').value.trim(), gemModel:$('#sGemModel').value.trim()||'gemini-3.6-flash', engine:$('#sEngine').value, vision:$('#sVision').value, listen:$('#sListen').value, convMode:$('#sConv').value, ttsVoice:$('#sVoice').value, barge:$('#sBarge').checked, groqKey:$('#sGroqKey').value.trim(), groqModel:$('#sGroqModel').value.trim()||'llama-3.3-70b-versatile',
+    nick:$('#sNick').value.trim(), callMode:$('#sCall').value, stt:$('#sStt').value, nickAlt:$('#sNick').value.trim()?[...nickDraft]:[], provider:$('#sProv').value, phone:$('#sPhone').value.replace(/\D/g,''), gemKey:$('#sGemKey').value.trim(), gemModel:$('#sGemModel').value.trim()||'gemini-3.6-flash', engine:$('#sEngine').value, vision:$('#sVision').value, listen:$('#sListen').value, convMode:$('#sConv').value, ttsVoice:$('#sVoice').value, barge:$('#sBarge').checked, groqKey:$('#sGroqKey').value.trim(), groqModel:$('#sGroqModel').value.trim()||'llama-3.3-70b-versatile',
     tgToken:$('#sTgToken').value.trim(), tgChat:$('#sTgChat').value.trim(),
     idleLimit:Number($('#sIdle').value), camFacing:$('#sCam').value, standbySec:Number($('#sStandby').value),
     greet:$('#sGreet').checked, faceRec:$('#sFaceRec').checked, faceAlert:$('#sFaceAlert').checked, fall:$('#sFall').checked, cal:$('#sCal').checked, calLead:Number($('#sCalLead').value)||30, sound:$('#sSound').checked, away:$('#sAway').checked, mem:$('#sMem').checked
   });
-  { const LB={ttsVoice:'목소리',nick:'애칭',callMode:'AI 호출 방식',provider:'대화 AI',engine:'서버 AI 순서',convMode:'대화 방식',barge:'끼어들기',listen:'듣는 시간',vision:'영상 이해',standbySec:'대기 모드(초)',idleLimit:'무동작 알림 기준(초)',camFacing:'카메라',greet:'먼저 말걸기',fall:'쓰러짐 감시',cal:'일정 알려주기',calLead:'일정 미리 알림(분)',faceRec:'얼굴인식',faceAlert:'미등록 얼굴 알림',sound:'이상음 감시',away:'외출 모드',mem:'대화 기억'};
+  { const LB={ttsVoice:'목소리',nick:'애칭',callMode:'AI 호출 방식',provider:'대화 AI',engine:'서버 AI 순서',convMode:'대화 방식',barge:'끼어들기',listen:'듣는 시간',stt:'음성 인식',vision:'영상 이해',standbySec:'대기 모드(초)',idleLimit:'무동작 알림 기준(초)',camFacing:'카메라',greet:'먼저 말걸기',fall:'쓰러짐 감시',cal:'일정 알려주기',calLead:'일정 미리 알림(분)',faceRec:'얼굴인식',faceAlert:'미등록 얼굴 알림',sound:'이상음 감시',away:'외출 모드',mem:'대화 기억'};
     const fv=v=>v===true?'켬':v===false?'끔':String(v);
     for(const k of Object.keys(LB)) if(oldS[k]!==S[k]) stmAdd('설정',`${LB[k]}: ${fv(oldS[k])} → ${fv(S[k])}`); }
   store('homebot.settings',S); store('homebot.notes',notes);
@@ -3272,7 +3397,7 @@ $('#bNick').onclick=()=>{
   if(!SR){ msg.textContent='이 기기는 음성인식을 지원하지 않아요.'; return; }
   if(busy){ msg.textContent='대화가 끝난 뒤 눌러 주세요.'; return; }
   wakeHold=true; stopWake(); pauseAudio();
-  let got='', done=false; const r=new SR(); r.lang='ko-KR'; r.interimResults=false; r.continuous=false;
+  let got='', done=false; const r=newSR('wake'); r.lang='ko-KR'; r.interimResults=false; r.continuous=false;
   const fin=()=>{
     if(done) return; done=true; clearTimeout(to); try{ r.abort(); }catch{}
     let w=got.replace(/[\s,.!?]/g,''); if(w.length>=3) w=w.replace(/(아|야)$/,'');
@@ -3284,7 +3409,7 @@ $('#bNick').onclick=()=>{
     }
     wakeHold=false; resumeAudio(); if(running) startWake();
   };
-  const to=setTimeout(fin,7000);
+  const to=setTimeout(fin,12000);
   r.onresult=e=>{ got=e.results[e.results.length-1][0].transcript.trim(); fin(); }; r.onerror=fin; r.onend=fin;
   msg.textContent='🎤 지금 애칭을 불러 주세요…';
   try{ r.start(); }catch{ fin(); }

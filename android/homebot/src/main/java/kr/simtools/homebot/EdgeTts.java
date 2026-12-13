@@ -157,11 +157,17 @@ public final class EdgeTts {
 
     /** 글 → MP3(24kHz 48kbps mono). voice 예: ko-KR-SunHiNeural */
     public static byte[] synthesize(String text, String voice) throws IOException {
-        try { return once(text, voice); }
+        return synthesize(text, voice, 0);
+    }
+
+    /** ratePct: 말 속도 증감(%) — 예: -5 는 5% 느리게 */
+    public static byte[] synthesize(String text, String voice, int ratePct) throws IOException {
+        final int rate = Math.max(-50, Math.min(50, ratePct));
+        try { return once(text, voice, rate); }
         catch (Refused e) {
             if (e.serverTime <= 0) throw e;
             skewSeconds = e.serverTime - System.currentTimeMillis() / 1000;   // 시계 보정 후 한 번 더
-            return once(text, voice);
+            return once(text, voice, rate);
         }
     }
 
@@ -207,7 +213,7 @@ public final class EdgeTts {
         out.flush();
     }
 
-    private static byte[] once(String text, String voice) throws IOException {
+    private static byte[] once(String text, String voice, int rate) throws IOException {
         if (!voice.matches("[A-Za-z]{2,3}-[A-Za-z]{2}-[A-Za-z]+")) throw new IOException("잘못된 음성 이름");
         Socket plain = new Socket();
         plain.connect(new InetSocketAddress(HOST, 443), 5000);
@@ -255,7 +261,7 @@ public final class EdgeTts {
                     + "\"outputFormat\":\"audio-24khz-48kbitrate-mono-mp3\"}}}}\r\n").getBytes(StandardCharsets.UTF_8));
             frame(out, 1, ("X-RequestId:" + hex(16) + "\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:" + now + "Z\r\nPath:ssml\r\n\r\n"
                     + "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='" + voice + "'>"
-                    + "<prosody pitch='+0Hz' rate='+0%' volume='+0%'>" + escape(text) + "</prosody></voice></speak>").getBytes(StandardCharsets.UTF_8));
+                    + "<prosody pitch='+0Hz' rate='" + (rate >= 0 ? "+" : "") + rate + "%' volume='+0%'>" + escape(text) + "</prosody></voice></speak>").getBytes(StandardCharsets.UTF_8));
 
             ByteArrayOutputStream audio = new ByteArrayOutputStream(), msg = new ByteArrayOutputStream();
             int type = 0;

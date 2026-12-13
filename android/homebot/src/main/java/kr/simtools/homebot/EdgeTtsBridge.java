@@ -26,6 +26,7 @@ final class EdgeTtsBridge {
     private MediaPlayer player;            // UI 스레드에서만 다룬다
     private String playingId;
     private int seq = 0;
+    private volatile int lastRate = 0;     // 미리 받기(prefetch)도 마지막으로 말한 속도로
 
     EdgeTtsBridge(Context c, WebView w) {
         web = w;
@@ -40,15 +41,15 @@ final class EdgeTtsBridge {
         web.post(() -> web.evaluateJavascript(js, null));
     }
 
-    private Future<File> fetch(final String text, final String voice) {
-        final String key = voice + "|" + text;
+    private Future<File> fetch(final String text, final String voice, final int rate) {
+        final String key = voice + "|" + rate + "|" + text;
         synchronized (cache) {
             Future<File> f = cache.get(key);
             if (f != null) return f;
             final File out = new File(dir, "t" + (++seq) + ".mp3");
             f = net.submit(() -> {
                 try {
-                    byte[] mp3 = EdgeTts.synthesize(text, voice);
+                    byte[] mp3 = EdgeTts.synthesize(text, voice, rate);
                     try (FileOutputStream os = new FileOutputStream(out)) { os.write(mp3); }
                     return out;
                 } catch (Exception e) {
@@ -68,14 +69,24 @@ final class EdgeTtsBridge {
 
     @JavascriptInterface
     public void prefetch(String text, String voice) {
-        try { fetch(text, voice); } catch (Exception ignore) { }
+        try { fetch(text, voice, lastRate); } catch (Exception ignore) { }
     }
 
     @JavascriptInterface
     public void speak(final String text, final String voice, final String id) {
+        speakAt(text, voice, id, 0);
+    }
+
+    @JavascriptInterface
+    public void speak(final String text, final String voice, final String id, final int ratePct) {
+        speakAt(text, voice, id, ratePct);
+    }
+
+    private void speakAt(final String text, final String voice, final String id, final int ratePct) {
+        lastRate = ratePct;
         final int my = gen;
         final Future<File> f;
-        try { f = fetch(text, voice); } catch (Exception e) { emit(id, "error", "종료 중"); return; }
+        try { f = fetch(text, voice, ratePct); } catch (Exception e) { emit(id, "error", "종료 중"); return; }
         new Thread(() -> {
             try {
                 File mp3 = f.get();

@@ -1,0 +1,26 @@
+call_listen	네, 듣고 있어요.
+call_say	네, 말씀하세요.
+call_what	네, 무슨 일이세요?
+call_ne	네?
+call_eum	음?
+look_tell	네, 알아보고 말씀드릴게요.
+look_check	네, 바로 확인해 볼게요.
+look_wait	잠시만요, 찾아볼게요.
+tv_on	네, 바로 켤게요.
+tv_off	네, 바로 끌게요.
+tv_vol	네, 볼륨 조절할게요.
+tv_run	네, 바로 실행할게요.
+done_ok	네, 처리했습니다.
+done_2	네, 다 됐어요.
+done_3	네, 완료했어요.
+done_4	네, 해 두었어요.
+end_ok	네, 알겠어요.
+end_2	네, 쉬고 있을게요.
+end_3	네, 필요하면 불러 주세요.
+err_again	죄송해요, 다시 한 번 말씀해 주세요.
+handover_jessica	제시카가 잠시 쉬러 갔어요. 지금부터는 {edge} 대신 도와드릴게요!
+handover_bella	벨라가 잠시 쉬러 갔어요. 지금부터는 {edge} 대신 도와드릴게요!
+handover_sarah	사라가 잠시 쉬러 갔어요. 지금부터는 {edge} 대신 도와드릴게요!
+handover_george	조지가 잠시 쉬러 갔어요. 지금부터는 {edge} 대신 도와드릴게요!
+handover_brian	브라이언이 잠시 쉬러 갔어요. 지금부터는 {edge} 대신 도와드릴게요!
+handover_daniel	다니엘이 잠시 쉬러 갔어요. 지금부터는 {edge} 대신 도와드릴게요!

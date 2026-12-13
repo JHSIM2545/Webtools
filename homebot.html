@@ -131,6 +131,67 @@ body.mode-monitor #cam{position:relative;top:0;right:0;width:auto;height:44dvh;m
 #sheetBody details.sec[open]>summary::after{content:'－'}
 #sheetBody details.sec[open]{padding-bottom:10px}
 
+/* ===== 설정 화면 (그룹 카드 + 요약 카드) ===== */
+#sheetBody{font-size:14px;padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
+#sheetBody .sbWrap{max-width:1060px;margin:0 auto}
+#sheetBody .shHead{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+#sheetBody .shHead h3{flex:1;margin:0;font-size:19px;letter-spacing:.01em}
+#sheetBody .shHead button.ghost{padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:#0a1117;color:var(--fg);font-size:13px;min-height:42px}
+#sheetBody .sumCard{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;padding:12px 14px;margin:0 0 14px;border:1px solid var(--line);border-radius:14px;background:#0a1117}
+#sheetBody .sumItem{display:flex;flex-direction:column;gap:3px;min-width:0}
+#sheetBody .sumItem i{font-style:normal;font-size:11px;color:var(--dim);letter-spacing:.03em}
+#sheetBody .sumItem b{font-size:14px;font-weight:600;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sheetBody .sumItem b.ok{color:var(--ok)} #sheetBody .sumItem b.warn{color:var(--warn)} #sheetBody .sumItem b.bad{color:var(--bad)} #sheetBody .sumItem b.dim{color:var(--dim)}
+#sheetBody .gGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(370px,1fr));gap:10px;align-items:start}
+#sheetBody details.grp{border:1px solid var(--line);border-radius:14px;background:#0d151c;overflow:hidden;margin:0}
+#sheetBody details.grp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:11px;padding:14px;min-height:62px}
+#sheetBody details.grp>summary::-webkit-details-marker{display:none}
+#sheetBody details.grp .gi{font-size:20px;width:26px;text-align:center;flex:0 0 auto}
+#sheetBody details.grp .gt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#sheetBody details.grp .gt b{font-size:15px;font-weight:600;color:var(--fg)}
+#sheetBody details.grp .gt small{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sheetBody details.grp .gv{font-size:11px;color:#7fb7d8;max-width:42%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 0 auto}
+#sheetBody details.grp .ga{color:var(--dim);font-size:16px;transition:transform .15s;flex:0 0 auto}
+#sheetBody details.grp[open]>summary{background:#101a22;border-bottom:1px solid var(--line)}
+#sheetBody details.grp[open]>summary .ga{transform:rotate(90deg)}
+#sheetBody .gb{padding:2px 14px 14px}
+#sheetBody .fld{padding:11px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+#sheetBody .fld:last-child{border-bottom:0;padding-bottom:2px}
+#sheetBody .fld>.fl,#sheetBody .fld .fl2{display:block;font-size:13px;color:var(--fg);margin:0 0 7px;font-weight:500}
+#sheetBody .fld .fl2{font-size:12px;color:var(--dim);margin:10px 0 6px}
+#sheetBody .fld .fl .vv{color:#7fb7d8;font-weight:600;margin-left:6px}
+#sheetBody .fld .sd{font-size:11.5px;color:var(--dim);margin-top:7px;line-height:1.5}
+#sheetBody .fld select,#sheetBody .fld input[type=text],#sheetBody .fld input[type=password]{min-height:46px;font-size:15px;margin-bottom:6px}
+#sheetBody .fld input[type=text]:last-of-type,#sheetBody .fld input[type=password]:last-of-type{margin-bottom:0}
+#sheetBody .fld input[type=range]{width:100%;min-height:44px;accent-color:#2c9ad8;background:transparent}
+#sheetBody .fld input[type=number]{width:100%;min-height:46px;font-size:15px;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0a1117;color:var(--fg)}
+#sheetBody .fld .btns{margin-top:6px}
+#sheetBody .btns button{min-height:46px;font-size:13.5px}
+#sheetBody .fld label.row{display:flex;align-items:center;gap:10px;min-height:48px;margin:0;padding:0 2px;color:var(--fg);font-size:14px;cursor:pointer;border-radius:10px}
+#sheetBody .fld label.row:active{background:#101a22}
+#sheetBody .fld label.row input[type=checkbox]{width:22px;height:22px;flex:0 0 auto}
+#sheetBody details.mini{border:1px solid var(--line);border-radius:10px;background:#0a1117;padding:0 12px}
+#sheetBody details.mini>summary{list-style:none;cursor:pointer;padding:12px 0;font-size:13px;color:#9dc7e0}
+#sheetBody details.mini>summary::-webkit-details-marker{display:none}
+#sheetBody details.mini>summary::after{content:'＋';float:right;color:var(--dim)}
+#sheetBody details.mini[open]>summary::after{content:'－'}
+#sheetBody .perm{padding:9px 2px;min-height:44px}
+#sheetBody .perm button{min-height:34px}
+#sheetBody #tvAppRows .row{gap:8px;margin:8px 0;min-height:44px}
+#sheetBody #tvAppRows .row span{font-size:13.5px}
+#sheetBody #tvAppRows select{width:auto;min-height:40px;margin:0}
+#sheetBody #tvAppRows button{min-height:40px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:#0a1117;color:var(--fg);font-size:13px}
+#sheetBody #scrPrev{height:170px}
+#sheetBody .saveBar{position:sticky;bottom:-18px;margin-top:16px;padding:10px 0 18px;background:linear-gradient(180deg,rgba(13,21,28,0),var(--panel) 38%)}
+@media (min-width:900px){
+  #sheet{align-items:center;justify-content:center;padding:22px}
+  #sheetBody{max-height:86dvh;border-radius:18px;max-width:1100px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+}
+@media (max-width:480px){
+  #sheetBody .gGrid{grid-template-columns:1fr}
+  #sheetBody .sumCard{grid-template-columns:repeat(2,1fr)}
+}
+
 .row{display:flex;align-items:center;gap:8px;margin:8px 0}
 .row input{width:auto}
 .btns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
@@ -152,8 +213,7 @@ body.mode-monitor #cam{position:relative;top:0;right:0;width:auto;height:44dvh;m
 .perm button{padding:5px 0;border-radius:8px;border:1px solid var(--line);background:#0a1117;color:var(--fg);font-size:12px}
 .pst{font-size:12px;color:var(--dim)} .pst.ok{color:var(--ok)} .pst.no{color:var(--bad)} .pst.ask{color:var(--warn)}
 .hint{font-size:11px;color:var(--dim);margin-top:4px;line-height:1.4}
-#sheet .hint:not([id]),#scrSheet .hint,#alarmSheet .hint,#tvSheet .hint:not([id]),#faceSheet .hint:not([id]),#pHint{display:none}
-#scrSheet [hidden]{display:none!important}
+#sheet .hint:not([id]),#alarmSheet .hint,#tvSheet .hint:not([id]),#faceSheet .hint:not([id]),#pHint{display:none}
 .guide{font-size:12px;color:var(--dim);line-height:1.5;padding:6px 0}
 #swatches{grid-template-columns:repeat(8,minmax(0,40px))!important;justify-content:space-between}
 #memSheet{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:11;display:flex;align-items:flex-end}
@@ -388,33 +448,6 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
   <button id="btnMem">🧠 기억 관리</button>
   <button id="btnSet">⚙ 설정</button>
 </div>
-<div id="scrSheet" class="full" hidden>
-  <div>
-    <h3>🖥 화면 꾸미기</h3>
-    <div class="seg" id="segScr"><button data-v="face">🙂 얼굴</button><button data-v="clock">🕒 탁상시계</button></div>
-    <div id="scrPrev"></div>
-    <div id="clkOpts">
-      <label class="lbl">시계 디자인</label>
-      <div class="seg" id="segStyle"><button data-v="digital">디지털</button><button data-v="flip">레트로 플립</button><button data-v="analog">바늘 시계</button><button data-v="big">큰 글자</button></div>
-      <div id="faceWrap"><label class="lbl">문자판</label>
-      <div class="seg" id="segFace"><button data-v="classic">클래식</button><button data-v="roman">로마숫자</button><button data-v="minimal">미니멀</button><button data-v="dots">점 모던</button></div></div>
-      <label class="lbl">색상 조합</label>
-      <div class="seg" id="segTheme"></div>
-      <label class="lbl">글자·배경색</label>
-      <div class="seg" id="segTarget"><button data-v="fg">시각색</button><button data-v="dowC">요일색</button><button data-v="dateC">날짜색</button><button data-v="wxC">날씨색</button><button data-v="bg">배경색</button><button data-v="plate">판 색</button></div>
-      <div class="sw" id="swatches"></div>
-      <label class="lbl" hidden>색상</label><input hidden type="range" id="rHue" min="0" max="359" step="1">
-      <label class="lbl" hidden>밝기</label><input hidden type="range" id="rLight" min="0" max="100" step="1">
-      <div class="row"><input type="checkbox" id="cH24"><span>24시간 표시</span></div>
-      <div class="row"><input type="checkbox" id="cSec"><span>초 표시</span></div>
-      <div class="row"><input type="checkbox" id="cTalkFace"><span>대화 중 얼굴 보기</span></div>
-      <label class="lbl">날씨 지역</label>
-      <select id="sCity"></select>
-    </div>
-    <div class="btns"><button id="scrClose" class="primary">완료</button></div>
-  </div>
-</div>
-
 <div id="alarmSheet" class="full" hidden>
   <div>
     <h3>⏰ 알람</h3>
@@ -439,10 +472,7 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
       <button data-tv="menu">☰ 메뉴</button>
     </div>
     <details class="tvapps"><summary>처음 등록 방법</summary><div class="guide">처음 한 번만: ① 위 등록 버튼 → ② 애플 TV <b>설정 → 리모컨 및 기기 → Bluetooth</b> 의 "기타 기기"에서 이 폰 이름 선택 → ③ 페어링 승인.<br>SIM Control 로 이미 등록했던 폰이 연결만 되고 버튼이 안 먹으면, 애플 TV에서 그 기기를 제거한 뒤 여기서 다시 등록하세요.<br>말로도 조작할 수 있어요: "뒤로 가", "볼륨 올려", "오른쪽 두 번", "선택", "넷플릭스 열어", "티비 켜 줘".</div></details>
-    <details class="tvapps"><summary>앱 위치 (홈 맨 윗줄 순서)</summary>
-      <div id="tvAppRows"></div>
-      <div class="hint">애플 TV 홈에서 앱을 <b>맨 윗줄</b>로 옮겨 두고 왼쪽부터 몇 번째인지 고르세요. 블루투스 리모컨에는 앱을 바로 실행하는 키가 없어 "홈 → 그 칸 → 선택"으로 흉내냅니다. 홈에서 선택 위치가 아랫줄에 남아 있으면 다른 앱이 열릴 수 있어요.</div>
-    </details>
+    <div class="hint">앱 바로 열기(홈 맨 윗줄 순서)는 <b>⋮ → ⚙ 설정 → 📺 TV·리모컨</b>에서 정합니다.</div>
     <div class="btns"><button id="tvClose">닫기</button></div>
   </div>
 </div>
@@ -484,131 +514,259 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
 
 <div id="sheet" hidden>
   <div id="sheetBody">
-    <h3>설정</h3>
+    <div class="sbWrap">
+      <div class="shHead">
+        <h3>⚙ 설정</h3>
+        <button id="sCancel2" class="ghost">닫기</button>
+      </div>
 
-    <label>호출 방식</label>
-    <select id="sCall"><option value="cont">연속 대화</option><option value="nick">애칭 호출</option></select>
-    <div class="hint">호출애칭 모드: 말할 때마다 애칭을 먼저 불러야 반응합니다("하루야, 몇 시야?"). 이름만 부르면 "네?" 하고 다음 한 마디를 듣습니다. TV·가족 대화 같은 생활 소음은 AI에 보내지 않습니다. 실시간 전이중(말 끊기) 대신 한 번씩 주고받는 방식으로 동작합니다. 화면을 터치하면 애칭 없이 한 번 말할 수 있어요.</div>
-    <label>애칭</label>
-    <input type="text" id="sNick" placeholder="예: 하루">
-    <div class="btns"><button id="bNick">🎤 애칭 발음 등록</button></div>
-    <div id="nickList"></div>
-    <div class="hint" id="nickMsg"></div>
-    <div class="hint">설정하면 이 이름을 부른 뒤 하는 말만 듣습니다. 예: "하루야, 지금 몇 시야?" 이름만 부르면 "네?" 하고 다음 말을 기다리고, 대화가 이어지는 동안에는 이름 없이 이어서 말해도 됩니다. 인식이 잘 되는 2~3음절의 흔하지 않은 이름을 권장합니다. 안드로이드 Chrome은 상시 대기 중 인식 시작음이 날 수 있습니다.</div>
-    <label>호출 응답</label>
-    <select id="sAck"><option value="call_listen">네, 듣고 있어요.</option><option value="call_say">네, 말씀하세요.</option><option value="call_what">네, 무슨 일이세요?</option><option value="call_ne">네?</option><option value="call_eum">음?</option><option value="mix">골라서 섞기</option></select>
-    <label>음성 엔진</label>
-    <select id="sEngTts"><option value="edge">Edge (무료)</option><option value="eleven">ElevenLabs</option></select>
-    <div id="elBox" hidden>
-      <label>ElevenLabs 목소리</label>
-      <select id="sElVoice"><option value="cgSgspJ2msm6clMCkdW9">Jessica (여성)</option><option value="hpp4J3VqNfWAUOO0d1Us">Bella (여성)</option><option value="EXAVITQu4vr4xnSDxMaL">Sarah (여성)</option><option value="JBFqnCBsd6RMkjVDRZzb">George (남성)</option><option value="nPczCjzI2devNBz1zQrb">Brian (남성)</option><option value="onwK4e9ZLuTAKqWW03F9">Daniel (남성)</option></select>
-      <label>ElevenLabs 모델</label>
-      <select id="sElModel"><option value="eleven_multilingual_v2">multilingual v2 (기본)</option><option value="eleven_flash_v2_5">flash v2.5 (빠름)</option></select>
-      <div class="hint">ElevenLabs 모드에서는 답변 문장이 외부(ElevenLabs)로 전송됩니다.</div>
-      <div class="hint" id="elStat"></div>
-    </div>
-    <label>목소리 (Edge · ElevenLabs 대타)</label>
-    <select id="sVoice"><option value="ko-KR-SunHiNeural">선희 (여성)</option><option value="ko-KR-InJoonNeural">인준 (남성)</option><option value="device">기기 음성</option></select>
-    <div class="btns"><button id="tVoice">🔈 미리 듣기</button></div>
-    <div class="hint" id="voiceOut"></div>
-    <label>말 속도 <span id="vRate"></span></label>
-    <input type="range" id="sRate" min="0.8" max="1.2" step="0.05" style="width:100%">
-    <label>음높이 (기기 음성) <span id="vPitch"></span></label>
-    <input type="range" id="sPitch" min="0.85" max="1.2" step="0.05" style="width:100%">
-    <div hidden><select id="sConv"><option value="classic">번갈아 말하기</option></select><input type="checkbox" id="sBarge"><button id="tLive"></button><span id="liveOut"></span></div>
-    <label>듣는 시간</label>
-    <select id="sListen"><option value="fast">짧게 (10초)</option><option value="normal">보통 (20초)</option><option value="long">길게 (40초)</option></select>
-    <label>음성 인식</label>
-    <select id="sStt"><option value="groq">Groq Whisper (권장)</option><option value="mix">대화만 Groq</option><option value="android">안드로이드 기본</option></select>
-    <label>화자 확인 (숫자: 등록 목소리 / 미등록 시 애칭 비교(약함) 기준)</label>
-    <select id="sSpk"><option value="low">낮음 (0.45 / 0.25)</option><option value="mid">보통 (0.55 / 0.35)</option><option value="high">높음 (0.65 / 0.45)</option><option value="off">끄기</option></select>
-    <div class="hint" id="spkInfo"></div>
-    <div class="hint" id="enrollBox" hidden></div>
-    <div class="spkrow"><button type="button" id="bEnroll">내 목소리 등록</button><button type="button" id="bEnrollDel">삭제</button><button type="button" id="bDiag">진단 로그</button></div>
-    <pre id="diagBox" hidden></pre>
-    <div class="hint">로봇이 답한 뒤 이 시간 동안은 애칭 없이 이어서 말할 수 있고, 말이 없으면 호출 대기로 돌아갑니다. "그만"이라고 하면 바로 끝납니다. 말이 길어지면 자동으로 더 들어요("그리고…", "~인데"처럼 이어질 듯한 말은 종료 판단을 2배 늦춥니다). 길게 할수록 자연스럽지만 답이 시작되는 시간은 조금 늦어집니다.</div>
-    <details class="sec"><summary>📷 카메라·안전</summary><label>영상 이해</label>
-    <select id="sVision"><option value="auto">필요할 때</option><option value="always">항상</option><option value="off">끔</option></select>
-    <div class="hint">영상이 필요한 말을 하면 말하는 동안 찍어 둔 카메라 사진을 AI에 함께 보내 표정·옷차림·동작·가리킨 물건·문서 글자를 보고 답합니다. 사진은 저장하지 않지만 AI 서버로 전송됩니다.</div>
-    <div class="row"><input type="checkbox" id="sGreet"><span>먼저 말걸기</span></div>
-    <label>대기 모드 전환</label>
-    <select id="sStandby">
-      <option value="0">사용 안 함</option>
-      <option value="30">30초</option>
-      <option value="60">1분</option>
-      <option value="180">3분</option>
-      <option value="300">5분</option>
-      <option value="600">10분</option>
-    </select>
-    <div class="hint">대기 모드에서는 눈을 이리저리 움직이며 주변을 살핍니다(카메라 감시·쓰러짐·소리 감시는 계속 동작). 애칭을 부르거나 화면을 터치하면 깨어나 대화를 시작해요. 애칭이 없으면 터치로만 깨울 수 있습니다.</div>
-    
-    <label>카메라</label>
-    <select id="sCam"><option value="user">전면</option><option value="environment">후면</option></select>
-    <div class="hint">카메라 변경은 정지 후 다시 시작하면 적용됩니다.</div>
-    <div class="row"><input type="checkbox" id="sFaceRec"><span>얼굴인식</span></div>
-    <div class="row"><input type="checkbox" id="sFaceAlert"><span>낯선 얼굴 알림</span></div>
-    
-    <div class="row"><input type="checkbox" id="sFall"><span>쓰러짐 감시</span></div>
-    <div class="row"><input type="checkbox" id="sSound"><span>큰 소리 감시</span></div>
-    <div class="row"><input type="checkbox" id="sAway"><span>외출 모드</span></div>
-    <label>무동작 알림 기준</label>
-    <select id="sIdle">
-      <option value="1800">30분</option>
-      <option value="3600">1시간</option>
-      <option value="7200">2시간</option>
-    </select>
-    <label>텔레그램 봇 토큰 (가족 알림)</label>
-    <input type="password" id="sTgToken">
-    <label>텔레그램 Chat ID</label>
-    <input type="text" id="sTgChat">
-    </details>
-    <details class="sec"><summary>📅 일정·기억</summary>
-    <div class="row"><input type="checkbox" id="sCal"><span>휴대폰 일정 알림</span></div>
-    <label>미리 알림</label>
-    <select id="sCalLead"><option value="10">10분 전</option><option value="30">30분 전</option><option value="60">1시간 전</option><option value="120">2시간 전</option></select>
-    <div class="hint">향후 2주 일정의 제목·시간·장소가 대화 중 AI에 참고로 전달됩니다(관련 대화 시 상기용). 일정은 읽기만 하고 수정하지 않습니다. (앱에서만 동작, 권한 필요)</div>
-    
-    <div class="row"><input type="checkbox" id="sMem"><span>대화 기억</span></div>
-    <div class="btns"><button id="bMem">🧠 기억 관리</button></div>
-    <div class="hint">저장된 기억의 조회·수정·삭제·복사와 장기 기억 파일 저장·불러오기는 ⋮ 메뉴의 「기억 관리」에서도 열 수 있어요.</div>
-    </details>
-    <details class="sec"><summary>🔧 고급</summary>
-    <label>대화 AI</label>
-    <select id="sProv"><option value="sim">SIM Tools AI (권장)</option><option value="gemini">Gemini (키 입력)</option><option value="groq">Groq (키 입력)</option></select>
-    <label>서버 AI</label>
-    <select id="sEngine"><option value="groq">Groq (무료)</option><option value="fast">Groq → Gemini</option><option value="auto">Gemini → Groq</option><option value="gemini">Gemini</option></select>
-    <label>등록 전화번호</label>
-    <input type="text" id="sPhone" inputmode="tel" placeholder="비우면 자동">
-    <div class="hint" id="phoneInfo"></div>
-    <label>Gemini API 키</label>
-    <input type="password" id="sGemKey" placeholder="AIza...">
-    <label>Gemini 모델</label>
-    <input type="text" id="sGemModel">
-    <label>Groq API 키</label>
-    <input type="password" id="sGroqKey" placeholder="gsk_...">
-    <label>Groq 모델</label>
-    <input type="text" id="sGroqModel">
-    <div class="hint">SIM Tools AI는 Supabase 서버에 등록된 Gemini·Groq 키를 쓰므로 이 앱에는 키가 저장되지 않습니다(등록된 전화번호로 인증). 직접 입력한 키는 이 폰 브라우저에만 저장됩니다. 선택한 AI를 쓸 수 없으면 시간·날짜 등 간단한 규칙 응답만 합니다.</div>
-    <div class="btns"><button id="tLLM">AI 연결 테스트</button></div>
-    <div class="hint" id="llmOut"></div>
-    
-    <label>권한</label>
-    <div class="perm"><span>📷 카메라</span><span class="pst" id="pCam">확인 중</span><button id="rCam">요청</button></div>
-    <div class="perm"><span>🎤 마이크 (대화·이상음)</span><span class="pst" id="pMic">확인 중</span><button id="rMic">요청</button></div>
-    <div class="perm"><span>🗣 음성인식 지원</span><span class="pst" id="pSr">-</span><span></span></div>
-    <div class="perm"><span>🔊 음성출력 지원</span><span class="pst" id="pTts">-</span><span></span></div>
-    <div class="perm"><span>🔆 화면 켜짐 유지</span><span class="pst" id="pWl">-</span><span></span></div>
-    <div class="btns"><button id="rAll" class="primary">카메라+마이크 한 번에 요청</button></div>
-    <div class="hint" id="pHint">거부됨 상태에서는 앱에서 다시 요청할 수 없습니다. 주소창 왼쪽 자물쇠(또는 사이트 설정) → 권한에서 직접 허용해 주세요.</div>
-    <div class="btns">
-      <button id="tTalk">말 걸기 테스트</button>
-      <button id="tFall">쓰러짐 시나리오 테스트</button>
-      <button id="tAlert">알림 전송 테스트</button>
-    </div>
-    </details>
-    <div class="btns">
-      <button id="sCancel">닫기</button>
-      <button id="sSave" class="primary">저장</button>
+      <div class="sumCard">
+        <div class="sumItem"><i>연결</i><b id="sumNet">확인 중</b></div>
+        <div class="sumItem"><i>대화 AI</i><b id="sumAi">-</b></div>
+        <div class="sumItem"><i>음성 인식</i><b id="sumStt">-</b></div>
+        <div class="sumItem"><i>목소리</i><b id="sumVoice">-</b></div>
+        <div class="sumItem"><i>애칭 호출</i><b id="sumNick">-</b></div>
+      </div>
+
+      <div class="gGrid">
+
+        <!-- ① 음성·인식 -->
+        <details class="grp" id="gVoice">
+          <summary><span class="gi">🎙️</span><span class="gt"><b>음성·인식</b><small>애칭 · 목소리 · 듣는 시간 · 인식 엔진</small></span><span class="gv" id="gvVoice"></span><span class="ga">›</span></summary>
+          <div class="gb">
+            <div class="fld"><div class="fl">호출 방식</div>
+              <select id="sCall"><option value="cont">연속 대화</option><option value="nick">애칭 호출</option></select>
+              <div class="sd">애칭 호출은 이름을 부른 뒤 하는 말만 듣습니다. TV·주변 대화는 AI로 보내지 않습니다.</div></div>
+            <div class="fld"><div class="fl">애칭</div>
+              <input type="text" id="sNick" placeholder="예: 짱구">
+              <div class="btns"><button id="bNick">🎤 애칭 발음 등록</button></div>
+              <div id="nickList"></div>
+              <div class="hint" id="nickMsg"></div>
+              <div class="sd">인식이 잘 되는 2~3음절 이름을 권장합니다. 이름만 부르면 "네?" 하고 다음 말을 기다립니다.</div></div>
+            <div class="fld"><div class="fl">호출 응답</div>
+              <select id="sAck"><option value="call_listen">네, 듣고 있어요.</option><option value="call_say">네, 말씀하세요.</option><option value="call_what">네, 무슨 일이세요?</option><option value="call_ne">네?</option><option value="call_eum">음?</option><option value="mix">골라서 섞기</option></select>
+              <div class="sd">애칭을 불렀을 때 대답하는 말입니다. "골라서 섞기"는 여러 문구를 번갈아 씁니다.</div></div>
+
+            <div class="fl2">🔊 말하기 (음성 출력)</div>
+            <div class="fld"><div class="fl">음성 엔진</div>
+              <select id="sEngTts"><option value="edge">Edge (무료)</option><option value="eleven">ElevenLabs</option></select>
+              <div id="elBox" hidden>
+                <div class="fl2">ElevenLabs 목소리</div>
+                <select id="sElVoice"><option value="cgSgspJ2msm6clMCkdW9">Jessica (여성)</option><option value="hpp4J3VqNfWAUOO0d1Us">Bella (여성)</option><option value="EXAVITQu4vr4xnSDxMaL">Sarah (여성)</option><option value="JBFqnCBsd6RMkjVDRZzb">George (남성)</option><option value="nPczCjzI2devNBz1zQrb">Brian (남성)</option><option value="onwK4e9ZLuTAKqWW03F9">Daniel (남성)</option></select>
+                <div class="fl2">ElevenLabs 모델</div>
+                <select id="sElModel"><option value="eleven_multilingual_v2">multilingual v2 (기본)</option><option value="eleven_flash_v2_5">flash v2.5 (빠름)</option></select>
+                <div class="hint" id="elStat"></div>
+                <div class="sd">ElevenLabs 모드에서는 답변 문장이 외부(ElevenLabs)로 전송됩니다. 한도 초과·오류 시 자동으로 Edge가 대신 읽습니다.</div>
+              </div>
+              <div class="sd">Edge는 무료이고 바로 읽습니다. ElevenLabs는 더 자연스럽지만 월 무료 한도가 있습니다.</div></div>
+            <div class="fld"><div class="fl">목소리</div>
+              <select id="sVoice"><option value="ko-KR-SunHiNeural">선희 (여성)</option><option value="ko-KR-InJoonNeural">인준 (남성)</option><option value="device">기기 음성</option></select>
+              <div class="btns"><button id="tVoice">🔈 미리 듣기</button></div>
+              <div class="hint" id="voiceOut"></div>
+              <div class="sd">Edge 목소리입니다. ElevenLabs를 고르면 위에서 고른 목소리가 쓰이고, Edge로 돌아오면 이 목소리로 읽습니다.</div></div>
+            <div class="fld"><div class="fl">말 속도 <span class="vv" id="vRate"></span></div>
+              <input type="range" id="sRate" min="0.8" max="1.2" step="0.05">
+              <div class="sd">0.8(느리게) ~ 1.2(빠르게). 기본 0.95로 살짝 느립니다.</div></div>
+            <div class="fld"><div class="fl">음높이 (기기 음성) <span class="vv" id="vPitch"></span></div>
+              <input type="range" id="sPitch" min="0.85" max="1.2" step="0.05">
+              <div class="sd">기기 음성으로 읽을 때만 적용됩니다. 기본 0.95로 조금 낮습니다.</div></div>
+
+            <div class="fl2">🎧 듣기 (인식)</div>
+            <div class="fld"><div class="fl">듣는 시간</div>
+              <select id="sListen"><option value="fast">짧게 (10초)</option><option value="normal">보통 (20초)</option><option value="long">길게 (40초)</option></select>
+              <div class="sd">답한 뒤 이어서 말할 수 있는 시간입니다. 길수록 자연스럽지만 답이 조금 늦게 시작됩니다.</div></div>
+            <div class="fld"><div class="fl">음성 인식</div>
+              <select id="sStt"><option value="groq">Groq Whisper (권장)</option><option value="mix">대화만 Groq</option><option value="android">안드로이드 기본</option></select>
+              <div class="sd">Groq가 가장 정확합니다. "대화만 Groq"은 호출 대기 중에는 녹음해 보내지 않습니다.</div></div>
+            <div class="fld"><div class="fl">화자 확인 (내 목소리만 통과)</div>
+              <select id="sSpk"><option value="low">낮음 (0.45 / 0.25)</option><option value="mid">보통 (0.55 / 0.35)</option><option value="high">높음 (0.65 / 0.45)</option><option value="off">끄기</option></select>
+              <div class="hint" id="spkInfo"></div>
+              <div class="hint" id="enrollBox" hidden></div>
+              <div class="btns"><button id="bEnroll">내 목소리 등록</button><button id="bEnrollDel">삭제</button></div>
+              <div class="sd">TV·다른 사람 목소리를 걸러 냅니다. 높을수록 엄격합니다. 기기 안에서만 계산하고 목소리를 밖으로 보내지 않습니다.</div></div>
+            <div hidden><select id="sConv"><option value="classic">번갈아 말하기</option></select><input type="checkbox" id="sBarge"><button id="tLive"></button><span id="liveOut"></span></div>
+          </div>
+        </details>
+
+        <!-- ② TV·리모컨 -->
+        <details class="grp" id="gTv">
+          <summary><span class="gi">📺</span><span class="gt"><b>TV·리모컨</b><small>연결 상태 · 앱 바로 열기 · 명령</small></span><span class="gv" id="gvTv"></span><span class="ga">›</span></summary>
+          <div class="gb">
+            <div class="fld"><div class="fl">연결 상태</div>
+              <div class="sd" id="tvMini">확인 중…</div>
+              <div class="btns"><button id="bTvOpen">📺 리모컨 열기</button></div>
+              <div class="sd">애플 TV·셋톱박스 옆에서 이 태블릿을 블루투스 리모컨으로 등록해 조작합니다.</div></div>
+            <div class="fld"><div class="fl">앱 바로 열기 (홈 맨 윗줄 순서)</div>
+              <div id="tvAppRows"></div>
+              <div class="sd">홈 맨 윗줄에 앱을 옮겨 두고 왼쪽부터 몇 번째인지 고르면 "넷플릭스 열어"로 실행합니다.</div></div>
+            <div class="fld"><div class="fl">지원 명령 보기</div>
+              <details class="mini"><summary>말로 할 수 있는 명령</summary>
+                <div class="guide">"뒤로 가" · "볼륨 올려" · "오른쪽 두 번" · "선택" · "홈" · "넷플릭스 열어" · "티비 켜 줘" · "일시정지"</div></details></div>
+          </div>
+        </details>
+
+        <!-- ③ 화면·모양 -->
+        <details class="grp" id="gScreen">
+          <summary><span class="gi">🖥️</span><span class="gt"><b>화면·모양</b><small>시계 디자인 · 색상 · 날씨 지역</small></span><span class="gv" id="gvScreen"></span><span class="ga">›</span></summary>
+          <div class="gb">
+            <div class="sd" id="scrLive">이 그룹은 누르면 바로 화면에 적용됩니다.</div>
+            <div class="fld"><div class="fl">화면</div>
+              <div class="seg" id="segScr"><button data-v="face">🙂 얼굴</button><button data-v="clock">🕒 탁상시계</button></div>
+              <div id="scrPrev"></div>
+              <div class="sd">얼굴 화면은 홈봇 캐릭터, 탁상시계는 큰 시계와 날씨를 보여 줍니다.</div></div>
+            <div id="clkOpts">
+              <div class="fld"><div class="fl">시계 디자인</div>
+                <div class="seg" id="segStyle"><button data-v="digital">디지털</button><button data-v="flip">레트로 플립</button><button data-v="analog">바늘 시계</button><button data-v="big">큰 글자</button></div>
+                <div id="faceWrap"><div class="fl2">문자판</div>
+                  <div class="seg" id="segFace"><button data-v="classic">클래식</button><button data-v="roman">로마숫자</button><button data-v="minimal">미니멀</button><button data-v="dots">점 모던</button></div></div></div>
+              <div class="fld"><div class="fl">색상 조합</div>
+                <div class="seg" id="segTheme"></div>
+                <div class="sd">견본을 누르면 미리보기와 화면에 바로 적용됩니다.</div></div>
+              <div class="fld"><div class="fl">글자·배경색 (직접 고르기)</div>
+                <div class="seg" id="segTarget"><button data-v="fg">시각색</button><button data-v="dowC">요일색</button><button data-v="dateC">날짜색</button><button data-v="wxC">날씨색</button><button data-v="bg">배경색</button><button data-v="plate">판 색</button></div>
+                <div class="sw" id="swatches"></div>
+                <input hidden type="range" id="rHue" min="0" max="359" step="1">
+                <input hidden type="range" id="rLight" min="0" max="100" step="1">
+                <div class="sd">위에서 고른 부분(시각·요일·날짜·날씨·배경·판)의 색을 색 견본으로 바꿉니다.</div></div>
+              <div class="fld">
+                <label class="row"><input type="checkbox" id="cH24"><span>24시간 표시</span></label>
+                <label class="row"><input type="checkbox" id="cSec"><span>초 표시</span></label>
+                <label class="row"><input type="checkbox" id="cTalkFace"><span>대화 중 얼굴 보기</span></label>
+              </div>
+              <div class="fld"><div class="fl">날씨 지역</div>
+                <select id="sCity"></select>
+                <div class="sd">시계 아래 날씨를 어느 지역 기준으로 보여 줄지 정합니다.</div></div>
+            </div>
+          </div>
+        </details>
+
+        <!-- ④ 카메라·안전 -->
+        <details class="grp" id="gSafe">
+          <summary><span class="gi">🛡️</span><span class="gt"><b>카메라·안전</b><small>영상 이해 · 얼굴인식 · 감시 · 알림</small></span><span class="gv" id="gvSafe"></span><span class="ga">›</span></summary>
+          <div class="gb">
+            <div class="fld"><div class="fl">영상 이해</div>
+              <select id="sVision"><option value="auto">필요할 때</option><option value="always">항상</option><option value="off">끔</option></select>
+              <div class="sd">표정·옷차림·가리킨 물건을 물으면 말하는 동안 찍은 카메라 사진을 AI에 함께 보냅니다(저장 안 함).</div></div>
+            <div class="fld"><label class="row"><input type="checkbox" id="sGreet"><span>먼저 말걸기</span></label>
+              <div class="sd">홈봇이 먼저 안부를 건네게 합니다.</div></div>
+            <div class="fld"><div class="fl">대기 모드 전환</div>
+              <select id="sStandby">
+                <option value="0">사용 안 함</option>
+                <option value="30">30초</option>
+                <option value="60">1분</option>
+                <option value="180">3분</option>
+                <option value="300">5분</option>
+                <option value="600">10분</option>
+              </select>
+              <div class="sd">말이 없으면 눈을 움직이며 주변을 살피는 대기 모드로 들어갑니다(감시는 계속).</div></div>
+            <div class="fld"><div class="fl">카메라</div>
+              <select id="sCam"><option value="user">전면</option><option value="environment">후면</option></select>
+              <div class="sd">바꾼 뒤 정지 후 다시 시작하면 적용됩니다.</div></div>
+            <div class="fld">
+              <label class="row"><input type="checkbox" id="sFaceRec"><span>얼굴인식</span></label>
+              <label class="row"><input type="checkbox" id="sFaceAlert"><span>낯선 얼굴 알림</span></label>
+              <label class="row"><input type="checkbox" id="sFall"><span>쓰러짐 감시</span></label>
+              <label class="row"><input type="checkbox" id="sSound"><span>큰 소리 감시</span></label>
+              <label class="row"><input type="checkbox" id="sAway"><span>외출 모드</span></label>
+              <div class="sd">집을 비울 때는 외출 모드를 켜 두세요. 쓰러짐·큰 소리는 가족에게 알림을 보냅니다.</div></div>
+            <div class="fld"><div class="fl">무동작 알림 기준</div>
+              <select id="sIdle">
+                <option value="1800">30분</option>
+                <option value="3600">1시간</option>
+                <option value="7200">2시간</option>
+              </select>
+              <div class="sd">움직임이 이 시간 동안 없으면 알림을 보냅니다.</div></div>
+            <div class="fld"><div class="fl">텔레그램 알림 (가족)</div>
+              <input type="password" id="sTgToken" placeholder="봇 토큰">
+              <input type="text" id="sTgChat" placeholder="Chat ID">
+              <div class="sd">텔레그램 봇을 만들어 토큰과 Chat ID를 넣으면 가족에게 알림이 갑니다.</div></div>
+          </div>
+        </details>
+
+        <!-- ⑤ 일정·기억 -->
+        <details class="grp" id="gCal">
+          <summary><span class="gi">🗓️</span><span class="gt"><b>일정·기억</b><small>휴대폰 일정 · 대화 기억</small></span><span class="gv" id="gvCal"></span><span class="ga">›</span></summary>
+          <div class="gb">
+            <div class="fld"><label class="row"><input type="checkbox" id="sCal"><span>휴대폰 일정 알림</span></label>
+              <div class="sd">향후 2주 일정을 대화 중 참고합니다. 일정은 읽기만 하고 바꾸지 않습니다(앱에서만 동작).</div></div>
+            <div class="fld"><div class="fl">미리 알림</div>
+              <select id="sCalLead"><option value="10">10분 전</option><option value="30">30분 전</option><option value="60">1시간 전</option><option value="120">2시간 전</option></select>
+              <div class="sd">일정 시작 몇 분 전에 알려 줄지 정합니다.</div></div>
+            <div class="fld"><label class="row"><input type="checkbox" id="sMem"><span>대화 기억</span></label>
+              <div class="btns"><button id="bMem">🧠 기억 관리</button></div>
+              <div class="sd">알려 준 사실·일정·사람을 기억해 대화에 활용합니다. 저장된 기억은 눌러서 보고 지울 수 있습니다.</div></div>
+          </div>
+        </details>
+
+        <!-- ⑥ AI·검색 -->
+        <details class="grp" id="gAi">
+          <summary><span class="gi">🤖</span><span class="gt"><b>AI·검색</b><small>대화 AI · 서버 엔진 · 키</small></span><span class="gv" id="gvAi"></span><span class="ga">›</span></summary>
+          <div class="gb">
+            <div class="fld"><div class="fl">대화 AI</div>
+              <select id="sProv"><option value="sim">SIM Tools AI (권장)</option><option value="gemini">Gemini (키 입력)</option><option value="groq">Groq (키 입력)</option></select>
+              <div class="sd">SIM Tools AI는 서버에 등록된 키를 쓰므로 이 앱에 키를 저장하지 않습니다.</div></div>
+            <div class="fld"><div class="fl">서버 AI 순서</div>
+              <select id="sEngine"><option value="groq">Groq (무료)</option><option value="fast">Groq → Gemini</option><option value="auto">Gemini → Groq</option><option value="gemini">Gemini</option></select>
+              <div class="sd">SIM Tools AI가 답할 때 먼저 쓸 엔진과 예비 순서입니다.</div></div>
+            <div class="fld"><div class="fl">등록 전화번호</div>
+              <input type="text" id="sPhone" inputmode="tel" placeholder="비우면 자동">
+              <div class="hint" id="phoneInfo"></div>
+              <div class="sd">SIM Tools에 등록한 번호로 AI 사용 권한을 확인합니다.</div></div>
+            <div class="fld"><div class="fl">Gemini API 키</div>
+              <input type="password" id="sGemKey" placeholder="AIza...">
+              <div class="sd">직접 입력한 키는 이 기기 브라우저에만 저장됩니다. 비워 두면 서버 키를 씁니다.</div></div>
+            <div class="fld"><div class="fl">Gemini 모델</div>
+              <input type="text" id="sGemModel" placeholder="gemini-3.6-flash"></div>
+            <div class="fld"><div class="fl">Groq API 키</div>
+              <input type="password" id="sGroqKey" placeholder="gsk_...">
+              <div class="sd">Groq을 직접 쓸 때만 입력합니다.</div></div>
+            <div class="fld"><div class="fl">Groq 모델</div>
+              <input type="text" id="sGroqModel" placeholder="llama-3.3-70b-versatile"></div>
+            <div class="fld"><div class="fl">연결 확인</div>
+              <div class="btns"><button id="tLLM">AI 연결 테스트</button></div>
+              <div class="hint" id="llmOut"></div>
+              <div class="sd">지금 설정으로 AI에 한 번 물어 정상인지 확인합니다.</div></div>
+          </div>
+        </details>
+
+        <!-- ⑦ 고급·진단 -->
+        <details class="grp" id="gAdv">
+          <summary><span class="gi">🔧</span><span class="gt"><b>고급·진단</b><small>권한 · 테스트 · 로그 · 버전</small></span><span class="gv" id="gvAdv"></span><span class="ga">›</span></summary>
+          <div class="gb">
+            <div class="fld"><div class="fl">권한</div>
+              <div class="perm"><span>📷 카메라</span><span class="pst" id="pCam">확인 중</span><button id="rCam">요청</button></div>
+              <div class="perm"><span>🎤 마이크 (대화·이상음)</span><span class="pst" id="pMic">확인 중</span><button id="rMic">요청</button></div>
+              <div class="perm"><span>🗣 음성인식 지원</span><span class="pst" id="pSr">-</span><span></span></div>
+              <div class="perm"><span>🔊 음성출력 지원</span><span class="pst" id="pTts">-</span><span></span></div>
+              <div class="perm"><span>🔆 화면 켜짐 유지</span><span class="pst" id="pWl">-</span><span></span></div>
+              <div class="btns"><button id="rAll" class="primary">카메라+마이크 한 번에 요청</button></div>
+              <div class="hint" id="pHint"></div>
+              <div class="sd">거부됨 상태에서는 주소창 왼쪽 자물쇠(또는 앱 설정)에서 직접 허용해야 합니다.</div></div>
+            <div class="fld"><div class="fl">동작 테스트</div>
+              <div class="btns">
+                <button id="tTalk">말 걸기 테스트</button>
+                <button id="tFall">쓰러짐 시나리오 테스트</button>
+                <button id="tAlert">알림 전송 테스트</button>
+              </div>
+              <div class="sd">알림·감시가 실제로 동작하는지 확인합니다.</div></div>
+            <div class="fld"><div class="fl">기록·로그</div>
+              <div class="btns"><button id="bLog">📜 모니터 로그</button><button id="bDiag">진단 로그</button></div>
+              <pre id="diagBox" hidden></pre>
+              <div class="sd">모니터 로그는 인식·행동 기록, 진단 로그는 화자 확인 점수와 판정 기록입니다.</div></div>
+            <div class="fld"><div class="fl">앱 버전</div>
+              <div class="sd" id="sVer">-</div>
+              <div class="btns"><button id="bUpd">🔄 업그레이드 확인</button></div>
+              <div class="sd">새 APK가 있으면 내려받아 설치합니다.</div></div>
+          </div>
+        </details>
+
+      </div>
+
+      <div class="sd" style="margin:14px 2px 0">바꾼 값은 <b>저장</b>을 눌러야 적용됩니다. (화면·모양 그룹은 누르면 즉시 적용)</div>
+      <div class="btns saveBar">
+        <button id="sCancel">닫기</button>
+        <button id="sSave" class="primary">저장</button>
+      </div>
     </div>
   </div>
 </div>
@@ -3031,7 +3189,7 @@ function openSheet(){
   $('#sNick').value=S.nick||''; $('#sCall').value=S.callMode; $('#sStt').value=S.stt||'groq'; $('#sSpk').value=S.spkCheck||'mid'; $('#diagBox').hidden=true; paintVoice(); nickDraft=[...(S.nickAlt||[])]; paintNicks(); $('#nickMsg').textContent=''; $('#sProv').value=S.provider; $('#sPhone').value=S.phone||''; { const ph=simPhone(); $('#phoneInfo').textContent=ph.length>=9?'사용 번호: '+ph.slice(0,3)+'-****-'+ph.slice(-4)+(S.phone?' (직접 입력)':' (런처에 등록된 번호)'):'⚠ 등록된 번호가 없습니다. SIM Tools 에 등록된 전화번호를 위 칸에 입력하고 저장하세요(이 번호로 AI 사용 권한을 확인합니다).'; } $('#sGemKey').value=S.gemKey; $('#sGemModel').value=S.gemModel; $('#sEngine').value=S.engine; $('#sVision').value=S.vision; $('#sListen').value=S.listen; $('#sVoice').value=S.ttsVoice; $('#sAck').value=S.ackPhrase; $('#sEngTts').value=S.ttsEngine; $('#sElVoice').value=elVoice(); $('#sElModel').value=S.elModel; $('#sRate').value=ttsRate(); $('#sPitch').value=ttsPitch(); paintVoiceForm(); $('#voiceOut').textContent=''; $('#sConv').value=S.convMode; $('#sBarge').checked=S.barge; $('#sGroqKey').value=S.groqKey; $('#sGroqModel').value=S.groqModel; $('#sTgToken').value=S.tgToken; $('#sTgChat').value=S.tgChat;
   $('#sIdle').value=String(S.idleLimit); $('#sCam').value=S.camFacing; $('#sStandby').value=String(S.standbySec);
   $('#sGreet').checked=S.greet; $('#sFaceRec').checked=S.faceRec; $('#sFaceAlert').checked=S.faceAlert; $('#sFall').checked=S.fall; $('#sCal').checked=S.cal!==false; $('#sCalLead').value=String(S.calLead||30); $('#sSound').checked=S.sound; $('#sAway').checked=S.away; $('#sMem').checked=S.mem;
-  sheet.hidden=false;
+  sheet.hidden=false; paintSum();
 }
 $('#btnSet').onclick=openSheet;
 $('#bEnroll').onclick=enrollVoice;
@@ -3528,7 +3686,7 @@ function placeWx(){      // 날씨 + 시계를 한 덩어리로 화면 가운데
 }
 function renderClocks(){
   if(S.screen==='clock'){ fetchWx(); drawClock($('#clock')); placeWx(); }
-  if(!$('#scrSheet').hidden&&S.screen==='clock') drawClock($('#scrPrev'));
+  if($('#gScreen')&&$('#gScreen').open&&!$('#sheet').hidden&&S.screen==='clock') drawClock($('#scrPrev'));
 }
 setInterval(renderClocks,250);
 /* 시계 화면에서는 잠시 뒤 위·아래 막대를 숨긴다(터치하면 다시 보임) */
@@ -3581,8 +3739,7 @@ $('#cH24').onchange=e=>{ CLK.h24=e.target.checked; saveScreen(); };
 $('#cSec').onchange=e=>{ CLK.sec=e.target.checked; saveScreen(); };
 $('#cTalkFace').onchange=e=>{ CLK.talkFace=e.target.checked; saveScreen(); };
 $('#sCity').onchange=e=>{ CLK.city=e.target.value; if(CITY[CLK.city]) CLK.fallbackCity=CLK.city; wxAt=0; wx=null; paintWx(); saveScreen(); };
-$('#mScreen').onclick=()=>{ $('#scrSheet').hidden=false; applyScreen(); paintScr(); };
-$('#scrClose').onclick=()=>{ $('#scrSheet').hidden=true; };
+$('#mScreen').onclick=()=>{ openSheet(); const g=$('#gScreen'); if(g){ g.open=true; setTimeout(()=>{ try{ g.scrollIntoView({block:'start'}); }catch{} },60); } applyScreen(); paintScr(); };
 $('#btnScreen').onclick=()=>{ if(document.body.classList.contains('mode-monitor')) $('#btnMode').click(); S.screen=S.screen==='clock'?'face':'clock'; saveScreen(); };
 window.addEventListener('resize',renderClocks);
 
@@ -3964,6 +4121,59 @@ paintAlarm(); checkAlarms(); setInterval(checkAlarms,1000);
 setFace('sleepy'); setTimeout(autoStart,300); setInterval(()=>{ pingServer(); paintBadge(); },200);
 addEventListener('online',()=>{ pingAt=0; });
 log('홈봇 프로토타입 v0.1 준비됨','info');
+
+/* ===== 설정 요약 카드 · 그룹 값 표시 (그룹 UI) ===== */
+const STT_LB={groq:'Groq Whisper',mix:'대화만 Groq',android:'안드로이드 기본'};
+const VOICE_LB={'ko-KR-SunHiNeural':'선희','ko-KR-InJoonNeural':'인준',device:'기기 음성'};
+const SCREEN_LB={face:'얼굴',clock:'탁상시계'};
+const EL_LB={cgSgspJ2msm6clMCkdW9:'Jessica',hpp4J3VqNfWAUOO0d1Us:'Bella',EXAVITQu4vr4xnSDxMaL:'Sarah',JBFqnCBsd6RMkjVDRZzb:'George',nPczCjzI2devNBz1zQrb:'Brian',onwK4e9ZLuTAKqWW03F9:'Daniel'};
+const dv=(id,fb)=>{ const e=$(id); return e?(e.value===''?fb:e.value):fb; };
+const dck=(id,fb)=>{ const e=$(id); return e?!!e.checked:!!fb; };
+function tvMiniText(){
+  if(!window.SimTv) return ['웹 버전 — 리모컨은 APK 앱에서만 동작합니다','dim'];
+  let st=null; try{ st=tvState(); }catch(_){ }
+  if(!st) return ['확인 중…','dim'];
+  if(st.err) return ['⚠ '+st.err,'bad'];
+  if(st.conn) return ['✅ 연결됨 · '+(st.host||'애플 TV'),'ok'];
+  if(st.adv) return ['📡 검색 대기 — 애플 TV에서 이 태블릿을 선택하세요','warn'];
+  if(st.want) return ['준비 중… '+(st.step||''),'warn'];
+  return ['꺼져 있음 — 아래 "리모컨 열기"에서 등록하세요','warn'];
+}
+function paintSum(){
+  const put=(id,txt,cls)=>{ const e=$(id); if(!e) return; if(e.textContent!==txt) e.textContent=txt; if(cls!==undefined) e.className=cls; };
+  const chip=(id,t)=>{ const e=$(id); if(e&&e.textContent!==t) e.textContent=t; };
+  const online=navigator.onLine!==false;
+  put('#sumNet', online?'인터넷 정상':'인터넷 끊김', online?'ok':'bad');
+  const prov=dv('#sProv',S.provider), hasAi=prov==='sim'?simPhone().length>=9:prov==='gemini'?!!dv('#sGemKey',S.gemKey):!!dv('#sGroqKey',S.groqKey);
+  const ai=prov==='sim'?'SIM Tools AI':prov==='gemini'?'Gemini':'Groq';
+  put('#sumAi', hasAi?ai:ai+' (키 필요)', hasAi?undefined:'warn');
+  const stt=dv('#sStt',S.stt||'groq'), voice=dv('#sVoice',S.ttsVoice), eng=dv('#sEngTts',S.ttsEngine);
+  const voiceName = eng==='eleven' ? (EL_LB[dv('#sElVoice',S.elVoice)]||'ElevenLabs') : (VOICE_LB[voice]||'기기 음성');
+  put('#sumStt', STT_LB[stt]||stt, undefined);
+  put('#sumVoice', eng==='eleven'? voiceName+' (ElevenLabs)' : voiceName, undefined);
+  const call=dv('#sCall',S.callMode), nick=dv('#sNick',S.nick);
+  put('#sumNick', call==='nick'?(nick?'"'+nick+'" 로 부름':'"애칭" 필요'):'연속 대화', call==='nick'&&!nick?'warn':'dim');
+  chip('#gvVoice', (STT_LB[stt]||'')+' · '+voiceName);
+  const tm=tvMiniText(); chip('#gvTv', tm[0].replace(/^[✅📡⚠]\s*/,'').slice(0,24)); const tme=$('#tvMini'); if(tme) tme.textContent=tm[0];
+  let th='직접 지정';
+  try{ const t=(typeof THEMES!=='undefined')?THEMES.find(x=>x[2]===CLK.bg):null; if(t) th=t[0]; }catch(_){ }
+  chip('#gvScreen', (SCREEN_LB[S.screen]||'얼굴')+' · '+th);
+  const onN=[dck('#sFaceRec',S.faceRec),dck('#sFaceAlert',S.faceAlert),dck('#sFall',S.fall),dck('#sSound',S.sound),dck('#sAway',S.away)].filter(Boolean).length;
+  const vis=dv('#sVision',S.vision);
+  chip('#gvSafe', (vis==='off'?'영상 끔':'영상 '+(vis==='always'?'항상':'필요할 때'))+' · 감시 '+onN+'개');
+  chip('#gvCal', (dck('#sCal',S.cal!==false)?'일정 켜짐':'일정 꺼짐')+' · 기억 '+(dck('#sMem',S.mem)?'켜짐':'꺼짐'));
+  chip('#gvAi', ai);
+  chip('#gvAdv', APP?('build '+APP.versionCode()):'웹 버전');
+  const sv=$('#sVer'); if(sv) sv.textContent=APP?('설치된 앱 build '+APP.versionCode()+' · 업데이트는 ⋮ → 업그레이드'):'웹 버전(브라우저) — APK 앱에서는 build 번호가 표시됩니다';
+}
+$('#sCancel2').onclick=()=>{ sheet.hidden=true; };
+$('#bTvOpen').onclick=()=>{ sheet.hidden=true; openTv(); };
+$('#bLog').onclick=()=>{ sheet.hidden=true; const m=$('#btnMode'); if(m&&!document.body.classList.contains('mode-monitor')) m.click(); log('설정에서 로그를 열었습니다','info'); };
+$('#bUpd').onclick=()=>{ sheet.hidden=true; doUpgrade(); };
+$('#gScreen').addEventListener('toggle',()=>{ if($('#gScreen').open){ try{ applyScreen(); paintScr(); }catch(_){ } } });
+$('#sheetBody').addEventListener('change',()=>{ paintSum(); });
+$('#sheetBody').addEventListener('input',e=>{ if(e.target&&e.target.id==='sNick') paintSum(); });
+setInterval(()=>{ if(!$('#sheet').hidden){ const t=tvMiniText(); const e=$('#tvMini'); if(e&&e.textContent!==t[0]) e.textContent=t[0]; } },3000);
 </script>
 </body>
 </html>

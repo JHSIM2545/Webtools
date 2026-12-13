@@ -502,8 +502,8 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #wx,body.scr-clock.mode-ro
     <select id="sListen"><option value="fast">짧게 (10초)</option><option value="normal">보통 (20초)</option><option value="long">길게 (40초)</option></select>
     <label>음성 인식</label>
     <select id="sStt"><option value="groq">Groq Whisper (권장)</option><option value="mix">대화만 Groq</option><option value="android">안드로이드 기본</option></select>
-    <label>화자 확인 (숫자: 등록 목소리 / 애칭 비교 기준)</label>
-    <select id="sSpk"><option value="low">낮음 (0.35 / 0.15)</option><option value="mid">보통 (0.45 / 0.25)</option><option value="high">높음 (0.55 / 0.35)</option><option value="off">끄기</option></select>
+    <label>화자 확인 (숫자: 등록 목소리 / 미등록 시 애칭 비교(약함) 기준)</label>
+    <select id="sSpk"><option value="low">낮음 (0.45 / 0.25)</option><option value="mid">보통 (0.55 / 0.35)</option><option value="high">높음 (0.65 / 0.45)</option><option value="off">끄기</option></select>
     <div class="hint" id="spkInfo"></div>
     <div class="hint" id="enrollBox" hidden></div>
     <div class="spkrow"><button type="button" id="bEnroll">내 목소리 등록</button><button type="button" id="bEnrollDel">삭제</button><button type="button" id="bDiag">진단 로그</button></div>
@@ -1022,7 +1022,7 @@ class GroqSR{
 }
 
 /* ============ 화자 검증 (기기 안에서만 계산, 소리·특징값을 밖으로 보내지 않음) ============ */
-const SPK_LV={low:['낮음',0.35,0.15],mid:['보통',0.45,0.25],high:['높음',0.55,0.35]};   // [이름, 등록 목소리 기준, 애칭 구간 기준]
+const SPK_LV={low:['낮음',0.45,0.25],mid:['보통',0.55,0.35],high:['높음',0.65,0.45]};   // [이름, 등록 목소리 기준, 애칭 구간 기준]
 const SPK=(()=>{
   const N=512, WIN=400, HOP=160, M=26;
   const mel=f=>2595*Math.log10(1+f/700), hz=m=>700*(10**(m/2595)-1);
@@ -1085,19 +1085,19 @@ function spkCheck(pcm,kind,start,end,hasCmd){
   try{
     const [name,Te,Ta]=lv, me=myVoice(), t0=performance.now();
     const alias=kind==='wake'?SPK.vec(pcm.subarray(Math.max(0,Math.floor(start*16000)),Math.ceil(end*16000)),20):null;
-    let ok, how;
+    let ok, how, why='';
     if(kind==='wake'&&!hasCmd){               // 호출만 한 경우: 애칭 구간이 짧으므로 등록 목소리 기준을 낮춰 봄
       if(!me||!alias){ spkRef=alias||spkRef; spkSkip(me?'애칭 구간이 짧음':'호출만 함(비교 대상 없음)'); return true; }
-      const s1=SPK.cos(me.v,alias); ok=s1>=Te-0.15; how=`호출만 · 등록 ${fx(s1)}/${fx(Te-0.15)}`;
+      const s1=SPK.cos(me.v,alias); ok=s1>=Te-0.15; how=`호출만 · 등록 ${fx(s1)}/${fx(Te-0.15)}`; why=`등록 기준(호출만) ${fx(s1)} < ${fx(Te-0.15)}`;
     }else{
       const cmd=SPK.vec(kind==='wake'?pcm.subarray(Math.floor((end+0.15)*16000)):pcm,30), ref=kind==='wake'?alias:spkRef;
       if(!cmd||(!me&&!ref)){ if(kind==='wake') spkRef=alias||spkRef; spkSkip(!cmd?'음성이 짧음':'비교할 기준 목소리 없음'); return true; }
       const s1=me?SPK.cos(me.v,cmd):null, s2=ref?SPK.cos(ref,cmd):null;
-      if(me){ ok=s1>=Te||(s2!=null&&s2>=Ta&&s1>=Te-0.1); how=`등록 ${fx(s1)}/${fx(Te)} · 애칭 ${fx(s2)}/${fx(Ta)}`; }
-      else{ ok=s2>=Ta; how=`애칭 ${fx(s2)}/${fx(Ta)}`; }
+      if(me){ ok=s1>=Te; how=`등록 ${fx(s1)}/${fx(Te)} · 애칭 ${fx(s2)}(참고)`; why=`등록 기준 ${fx(s1)} < ${fx(Te)}`; }     // 애칭 비교는 약해서 등록돼 있으면 판정에 쓰지 않음
+      else{ ok=s2>=Ta; how=`애칭 ${fx(s2)}/${fx(Ta)}`; why=`애칭 기준(약함) ${fx(s2)} < ${fx(Ta)}`; }
     }
     if(ok&&kind==='wake') spkRef=alias||null;
-    diag(`${kind==='wake'?'호출':'대화'} · ${how} · ${name} · ${ok?'통과':'거부(다른 목소리)'} · ${Math.round(performance.now()-t0)}ms`,ok?'info':'warn');
+    diag(`${kind==='wake'?'호출':'대화'} · ${how} · ${name} · ${ok?'통과':'거부: '+why} · ${Math.round(performance.now()-t0)}ms`,ok?'info':'warn');
     if(!ok) sttTag('🚫 다른 목소리','bad',4000);
     return ok;
   }catch(e){ spkSkip('계산 실패: '+e.message); return true; }
@@ -1106,7 +1106,7 @@ function spkCheck(pcm,kind,start,end,hasCmd){
 const ENROLL_TEXT='오늘은 날씨가 맑고 포근합니다. 거실 텔레비전을 켜 주세요. 저녁 뉴스를 보고 나서 조용한 음악을 듣고 싶어요. 내일 아침 일곱 시에 알람을 맞춰 주고, 달력에 적힌 일정도 알려 주세요. 볼륨은 조금만 줄여 주세요. 항상 도와줘서 고마워요.';
 function paintVoice(msg){
   const m=myVoice(), on=$('#spkInfo'); if(!on) return;
-  on.textContent=msg||(m?`✅ 내 목소리 등록됨 (${m.date})`:'등록 안 됨 — 등록하지 않으면 애칭을 부른 목소리와 비교해요');
+  on.textContent=msg||(m?`✅ 내 목소리 등록됨 (${m.date})`:'등록 안 됨 — 지금은 애칭 비교만 해서 약함(다른 목소리를 잘 못 걸러요). 내 목소리 등록을 권장해요');
   $('#bEnroll').textContent=m?'다시 등록':'내 목소리 등록'; $('#bEnrollDel').hidden=!m;
 }
 async function enrollVoice(){

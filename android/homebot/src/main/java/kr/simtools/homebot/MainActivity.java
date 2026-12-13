@@ -369,8 +369,15 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        if (stt != null) stt.setPaused(true);
+        super.onPause();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        if (stt != null) stt.setPaused(false);
         web.onResume();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);   // 동작 중에는 화면 꺼짐·화면보호기 방지
         web.setKeepScreenOn(true);

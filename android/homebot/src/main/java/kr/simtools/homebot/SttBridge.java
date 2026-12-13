@@ -32,7 +32,7 @@ final class SttBridge {
     private int gen = 0;
     private final java.util.Set<Integer> mutedStreams = new java.util.HashSet<Integer>();
     private boolean keepMusic = false;
-    private final Runnable unmute = new Runnable() { @Override public void run() { unmuteNow(); } };
+    private boolean paused = false;
 
     SttBridge(Activity a, WebView w) {
         act = a;
@@ -134,7 +134,7 @@ final class SttBridge {
             i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, interim);
             i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
             i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, act.getPackageName());
-            muteBeep(true);
+            muteBeep();
             sr.startListening(i);
             emit("start", "{}");
         } catch (Exception e) {
@@ -170,20 +170,18 @@ final class SttBridge {
             try { s.cancel(); } catch (Exception ignore) { }
             try { s.destroy(); } catch (Exception ignore) { }
         }
-        muteBeep(false);
     }
 
-    /** 음성인식 시작·종료 때 나는 "띠링" 소리를 줄인다. 일부 태블릿은 이 소리가 미디어 음량으로 난다.
-     *  대기 중에는 인식이 계속 다시 켜지므로, 끝난 뒤 잠깐 더 음소거를 유지해야 소리가 새지 않는다. */
-    private void muteBeep(boolean on) {
-        if (am == null) return;
-        main.removeCallbacks(unmute);
-        if (!on) { main.postDelayed(unmute, 900); return; }
+    /** 음성인식 시작·종료 때 나는 "딸랑" 소리를 막는다. 일부 태블릿은 이 소리가 미디어 음량으로 난다.
+     *  대기 중에는 인식이 계속 다시 켜지고 종료음이 늦게 나기도 해서, 한 번 음소거하면 시간이 지나도 풀지 않는다.
+     *  로봇이 소리를 낼 때(sound·keepMusic)와 화면을 벗어날 때만 푼다. */
+    private void muteBeep() {
+        if (am == null || paused) return;
         int[] streams = {AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM, AudioManager.STREAM_MUSIC};
         for (int st : streams) {
             if (st == AudioManager.STREAM_MUSIC && keepMusic) continue;
             try {
-                if (mutedStreams.contains(st) || am.isStreamMute(st)) continue;   // 사용자가 꺼 둔 소리는 건드리지 않음
+                if (am.isStreamMute(st)) continue;   // 이미 꺼져 있으면(사용자가 끈 경우 포함) 그대로
                 am.adjustStreamVolume(st, AudioManager.ADJUST_MUTE, 0);
                 mutedStreams.add(st);
             } catch (Exception ignore) { }
@@ -191,11 +189,16 @@ final class SttBridge {
     }
 
     private void unmuteNow() {
-        main.removeCallbacks(unmute);
         for (int st : mutedStreams) {
             try { am.adjustStreamVolume(st, AudioManager.ADJUST_UNMUTE, 0); } catch (Exception ignore) { }
         }
         mutedStreams.clear();
+    }
+
+    /** 다른 앱·화면으로 나가면 소리를 돌려주고, 돌아올 때까지 음소거하지 않음 */
+    void setPaused(boolean on) {
+        paused = on;
+        if (on) unmuteNow();
     }
 
     /** 로봇이 말하거나 소리를 내기 직전: 인식을 끄고 바로 음소거 해제 */

@@ -810,7 +810,7 @@ function speak(text,opts={}){
 
 /* ============ 음성 입력 (STT) ============ */
 (function(){   // 안드로이드 앱(WebView)용 음성인식 어댑터
-  if(window.SpeechRecognition||window.webkitSpeechRecognition||!window.SimStt) return;
+  if(!window.SimStt) return;     // 앱에서는 웹뷰 자체 인식기가 있어도 앱 인식기를 사용(시작음 제어)
   let cur=null;
   window.__simStt=(ev,d)=>{ if(cur) cur._ev(ev,d); };
   class SimSR{
@@ -829,7 +829,7 @@ function speak(text,opts={}){
   }
   window.SpeechRecognition=SimSR;
 })();
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;     // 앱이면 위에서 SimSR 로 바뀜
 /* ---- 카메라 프레임 캡처 (대화 중 영상 이해용) ---- */
 let ring=[], lastListenEnd=0;   // ring: 카메라를 항상 0.5초마다 작게 찍어 최근 4장만 보관(분석이 필요할 때 인코딩 없이 바로 전송)
 function grabFrame(maxEdge=1280,q=0.8){
@@ -2170,7 +2170,7 @@ function openFaceSheet(){
 function closeFaceSheet(){ if(registering) return; $('#faceSheet').hidden=true; $('#fVideo').srcObject=null; }
 let sctx=null;
 function shutter(){          // 사진 촬영음(찰칵) + 화면 번쩍임
-  window.__shut=(window.__shut||0)+1;
+  window.__shut=(window.__shut||0)+1; sndOn();
   try{
     sctx=sctx||new (window.AudioContext||window.webkitAudioContext)(); if(sctx.state==='suspended') sctx.resume();
     const t=sctx.currentTime;
@@ -3255,7 +3255,7 @@ $('#tvPad').addEventListener('click',e=>{ const b=e.target.closest('[data-tv]');
 
 $('#tVoice').onclick=async()=>{
   const v=$('#sVoice').value, out=$('#voiceOut'), line='안녕하세요, 홈봇이에요. 이 목소리로 이야기할게요.';
-  speakTok++; edgeStop(); try{ speechSynthesis.cancel(); }catch{}
+  speakTok++; edgeStop(); try{ speechSynthesis.cancel(); }catch{} sndOn();
   if(v==='device'){ deviceSpeak(line,speakTok,()=>{}); out.textContent='기기 음성으로 재생합니다.'; return; }
   if(!window.SimEdge){ out.textContent='Edge TTS 는 최신 홈봇 APK에서만 동작해요. ⋮ → 업그레이드로 새 버전을 설치해 주세요.'; return; }
   const old=S.ttsVoice; S.ttsVoice=v; out.textContent='불러오는 중…';

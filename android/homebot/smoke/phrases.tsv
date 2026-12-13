@@ -24,3 +24,23 @@ handover_sarah	사라가 잠시 쉬러 갔어요. 지금부터는 {edge} 대신 
 handover_george	조지가 잠시 쉬러 갔어요. 지금부터는 {edge} 대신 도와드릴게요!
 handover_brian	브라이언이 잠시 쉬러 갔어요. 지금부터는 {edge} 대신 도와드릴게요!
 handover_daniel	다니엘이 잠시 쉬러 갔어요. 지금부터는 {edge} 대신 도와드릴게요!
+tv_up	네, 볼륨 올릴게요.
+tv_down	네, 볼륨 내릴게요.
+tv_mute	네, 음소거할게요.
+tv_pause	네, 멈출게요.
+tv_play	네, 재생할게요.
+tv_home	네, 홈으로 갈게요.
+tv_back	네, 뒤로 갈게요.
+tv_app	네, 앱 열어 드릴게요.
+cal_check	네, 일정 확인해 볼게요.
+wx_check	네, 날씨 확인해 볼게요.
+calc_check	네, 계산해 볼게요.
+wait_sec	잠시만 기다려 주세요.
+alarm_saved	네, 알람을 저장해 둘게요.
+alarm_done	네, 알람이 잘 저장되었어요.
+alarm_del	네, 알람을 삭제했어요.
+alarm_time	알람 시간이에요.
+err_net	인터넷이 연결되어 있지 않아요. 연결을 확인해 주세요.
+err_tv	TV와 연결되어 있지 않아요. 먼저 연결해 주세요.
+err_mic	마이크를 사용할 수 없어요. 권한을 확인해 주세요.
+err_limit	오늘 사용량을 다 썼어요. 내일 다시 이용해 주세요.

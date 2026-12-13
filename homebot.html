@@ -1009,7 +1009,12 @@ const PHR={call_listen:'네, 듣고 있어요.',call_say:'네, 말씀하세요.'
   look_tell:'네, 알아보고 말씀드릴게요.',look_check:'네, 바로 확인해 볼게요.',look_wait:'잠시만요, 찾아볼게요.',
   tv_on:'네, 바로 켤게요.',tv_off:'네, 바로 끌게요.',tv_vol:'네, 볼륨 조절할게요.',tv_run:'네, 바로 실행할게요.',
   done_ok:'네, 처리했습니다.',done_2:'네, 다 됐어요.',done_3:'네, 완료했어요.',done_4:'네, 해 두었어요.',
-  end_ok:'네, 알겠어요.',end_2:'네, 쉬고 있을게요.',end_3:'네, 필요하면 불러 주세요.',err_again:'죄송해요, 다시 한 번 말씀해 주세요.'};
+  end_ok:'네, 알겠어요.',end_2:'네, 쉬고 있을게요.',end_3:'네, 필요하면 불러 주세요.',err_again:'죄송해요, 다시 한 번 말씀해 주세요.',
+  tv_up:'네, 볼륨 올릴게요.',tv_down:'네, 볼륨 내릴게요.',tv_mute:'네, 음소거할게요.',tv_pause:'네, 멈출게요.',
+  tv_play:'네, 재생할게요.',tv_home:'네, 홈으로 갈게요.',tv_back:'네, 뒤로 갈게요.',tv_app:'네, 앱 열어 드릴게요.',
+  cal_check:'네, 일정 확인해 볼게요.',wx_check:'네, 날씨 확인해 볼게요.',calc_check:'네, 계산해 볼게요.',wait_sec:'잠시만 기다려 주세요.',
+  alarm_saved:'네, 알람을 저장해 둘게요.',alarm_done:'네, 알람이 잘 저장되었어요.',alarm_del:'네, 알람을 삭제했어요.',alarm_time:'알람 시간이에요.',
+  err_net:'인터넷이 연결되어 있지 않아요. 연결을 확인해 주세요.',err_tv:'TV와 연결되어 있지 않아요. 먼저 연결해 주세요.',err_mic:'마이크를 사용할 수 없어요. 권한을 확인해 주세요.',err_limit:'오늘 사용량을 다 썼어요. 내일 다시 이용해 주세요.',};
 const EL_VOICES={cgSgspJ2msm6clMCkdW9:['Jessica','제시카','제시카가','jessica'],hpp4J3VqNfWAUOO0d1Us:['Bella','벨라','벨라가','bella'],EXAVITQu4vr4xnSDxMaL:['Sarah','사라','사라가','sarah'],
   JBFqnCBsd6RMkjVDRZzb:['George','조지','조지가','george'],nPczCjzI2devNBz1zQrb:['Brian','브라이언','브라이언이','brian'],onwK4e9ZLuTAKqWW03F9:['Daniel','다니엘','다니엘이','daniel']};
 for(const v of Object.values(EL_VOICES)) PHR['handover_'+v[3]]=v[2]+' 잠시 쉬러 갔어요. 지금부터는 {edge} 대신 도와드릴게요!';
@@ -1019,6 +1024,9 @@ const callAck=()=>PHR[S.ackPhrase==='mix'?pickOf(CALL_KEYS):CALL_KEYS.includes(S
 const lookAck=()=>PHR[pickOf(LOOK_KEYS)], donePhrase=()=>PHR[pickOf(DONE_KEYS)], endAck=()=>PHR[pickOf(END_KEYS)];
 const vary=r=>/^네, .*(할게요|맞출게요|바꿀게요|삭제할게요|끌게요|켤게요)\.$/.test(r)?pickOf(['네, ','네, 알겠어요. ','알겠어요, ','네, 그럴게요. '])+r.slice(3):r;
 const phrKey=new Map(Object.entries(PHR).filter(([k])=>!k.startsWith('handover_')).map(([k,t])=>[t,k]));
+const NEW_KEYS=['tv_up','tv_down','tv_mute','tv_pause','tv_play','tv_home','tv_back','tv_app','cal_check','wx_check','calc_check','wait_sec','alarm_saved','alarm_done','alarm_del','alarm_time','err_net','err_tv','err_mic','err_limit'];
+/* 고정 멘트 뒤에 내용이 붙는 답("네, 알람을 저장해 둘게요. 내일 …")은 앞 멘트를 내장 mp3 로 따로 읽는다 */
+const fixedLead=t=>NEW_KEYS.map(k=>PHR[k]).find(p=>t===p||t.startsWith(p+' '));
 const phrText=(key,voice)=>PHR[key].replace('{edge}',voice==='ko-KR-InJoonNeural'?'인준이':voice==='device'?'기기 음성이':'선희가');
 
 // 내장 mp3: 앱 안(오프라인 사본)은 상대경로를 바로 재생, 웹에서 연 화면은 한 번 받아 IndexedDB 에 저장
@@ -1139,7 +1147,7 @@ async function plainSay(text,tok){
   paintVBadge('device'); await new Promise(ok=>deviceSpeak(text,tok,ok)); return tok===speakTok?'done':'stop';
 }
 async function cloudSpeak(text,tok,fin){
-  const parts=phrKey.has(text)?[text]:chunkText(text);
+  const lead=fixedLead(text), parts=phrKey.has(text)?[text]:lead?[lead,...chunkText(text.slice(lead.length+1))]:chunkText(text);
   for(let i=0;i<parts.length;i++){
     prefetchPart(parts[i+1]);
     const r=await sayOne(parts[i],tok);
@@ -1176,6 +1184,20 @@ function speak(text,opts={}){
     if(cloudVoice()&&!alertActive&&!opts.device&&!registering&&!onbActive){ cloudSpeak(text,tok,fin); return; }   // 얼굴 등록·갱신 안내와 경고는 기기 음성
     deviceSpeak(text,tok,fin);
   });
+}
+
+/* 인터넷·마이크·사용량 안내: 같은 안내는 10분에 한 번, 대화 중이면 잠시 뒤에 */
+const annAt={}; let micWarnT=0;
+async function announce(key,tries=5){
+  if(Date.now()-(annAt[key]||-1e12)<600000) return;
+  if(busy||speaking||registering||onbActive||alertActive){ if(tries>0) setTimeout(()=>announce(key,tries-1),2000); return; }
+  annAt[key]=Date.now();
+  if(!running){      // 시작 전(마이크 없음 등)에는 speak() 가 조용하므로 내장 mp3 를 바로 재생
+    const tok=++speakTok; say(PHR[key],'bot'); sndOn();
+    if(await playFixed(key,elOn()?elVoice():S.ttsVoice,tok)==='none') deviceSpeak(PHR[key],tok,()=>{});
+    return;
+  }
+  busy=true; try{ await speak(PHR[key]); }catch{} finally{ busy=false; lastInteract=performance.now(); if(!alertActive&&running) setFace('idle'); }
 }
 
 /* ============ 음성 입력 (STT) ============ */
@@ -1298,7 +1320,7 @@ class GroqSR{
   _clear(){ this.rec=false; this.pre=[]; this.preMs=0; this.seg=[]; this.loud=0; this.quiet=0; this.voiced=0; this.dur=0; }
   start(){
     sndOn(); Ear.take(this);
-    Ear.open().then(()=>{ if(!running){ this.abort(); Ear.close(); } }).catch(e=>{ if(this.kind==='barge'){ log('끼어들기용 마이크를 열 수 없어 이번 답변은 듣지 않습니다: '+e.message,'warn'); this._end(); return; } this._fail('마이크를 열 수 없음: '+e.message,300e3); });
+    Ear.open().then(()=>{ if(!running){ this.abort(); Ear.close(); } }).catch(e=>{ if(this.kind==='barge'){ log('끼어들기용 마이크를 열 수 없어 이번 답변은 듣지 않습니다: '+e.message,'warn'); this._end(); return; } this._fail('마이크를 열 수 없음: '+e.message,300e3); announce('err_mic'); });
   }
   _pcm(buf){
     if(this.dead||(this.inflight&&!this.continuous)) return;
@@ -1335,6 +1357,7 @@ class GroqSR{
     clearTimeout(tm); this.ac.delete(ac); this.inflight--;
     if(this.dead) return;
     if(status!==200||typeof j.text!=='string'){
+      if(status===429&&j.error==='limit') announce('err_limit');
       if(status===429) this._fail(j.error==='limit'?'오늘 한도 초과':'요청 한도(레이트리밋) 초과',j.error==='limit'?3600e3:Math.min(600,+j.retry||60)*1000);
       else if(status===403) this._fail('등록되지 않은 번호',600e3);
       else this._fail('호출 실패'+(status?' ('+status+(j.detail?' '+String(j.detail).slice(0,60):'')+')':' (연결 안 됨)'),60e3);
@@ -1616,7 +1639,7 @@ function wakeRest(t,headOnly){
 }
 let wakeRec=null, wakeOn=false, wakeGen=0, wakeAt=0, wakeHold=false, wakeBlocked=false;
 let needAck=false;                                   // 호출어와 함께 말한 요청: AI 답 전에 "네"부터
-const ackPrefetch=()=>{ paintVBadge(); const v=elReady()?elVoice():S.ttsVoice; if(!FILE_PAGE) for(const k of [...CALL_KEYS,...LOOK_KEYS,...DONE_KEYS,...END_KEYS,'tv_on','tv_off','tv_vol','tv_run','err_again']) assetBlob(v+'_'+k); if(elOn()&&EDGE_NAMES[S.ttsVoice]) assetBlob(S.ttsVoice+'_handover_'+EL_VOICES[elVoice()][3]); };   // 내장 멘트를 미리 받아 저장
+const ackPrefetch=()=>{ paintVBadge(); const v=elReady()?elVoice():S.ttsVoice; if(!FILE_PAGE) for(const k of [...CALL_KEYS,...LOOK_KEYS,...DONE_KEYS,...END_KEYS,'tv_on','tv_off','tv_vol','tv_run','err_again',...NEW_KEYS]) assetBlob(v+'_'+k); if(elOn()&&EDGE_NAMES[S.ttsVoice]) assetBlob(S.ttsVoice+'_handover_'+EL_VOICES[elVoice()][3]); };   // 내장 멘트를 미리 받아 저장
 const keepSnd=on=>{ try{ window.SimStt&&SimStt.keepMusic&&SimStt.keepMusic(on); }catch{} };
 const sndOn=()=>{ keepSnd(true); if(!ringing) keepSnd(false); };     // 소리를 내기 전 음소거만 해제(듣고 있는 인식기는 건드리지 않음)
 function abortWake(){ try{ wakeRec&&wakeRec.abort(); }catch{} wakeRec=null; }
@@ -1639,7 +1662,7 @@ function startWake(){
         converse(rest?null:callAck(),{heard:rest||null,listen:!rest,pre:standby?'wake':null,preMs:1,wake:true}); return;
       }
     };
-    r.onerror=ev=>{ if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){ if(!wakeBlocked) log('호출어 대기 불가: 마이크 권한을 확인하세요','warn'); wakeBlocked=true; chip('#chipWake','마이크 권한 필요','warn'); } };
+    r.onerror=ev=>{ if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){ if(!wakeBlocked) log('호출어 대기 불가: 마이크 권한을 확인하세요','warn'); wakeBlocked=true; chip('#chipWake','마이크 권한 필요','warn'); announce('err_mic'); } };
     r.onend=()=>{ if(wakeRec===r) wakeRec=null; setTimeout(loop,wakeBlocked?5000:300); };
     try{ r.start(); }catch{ wakeRec=null; setTimeout(loop,1000); }
   };
@@ -2263,7 +2286,8 @@ const INFO_RE=/날씨|기온|몇 ?도|비 ?(와|올|오)|눈 ?(와|올|오)|미�
 function buildSystem(who,text,visNote=''){
   return `당신은 가정용 로봇 "홈봇"입니다. 따뜻하고 간결한 한국어 존댓말로 말하세요. 음성으로 읽히므로 1~2문장으로만 답하고, 목록·이모지·마크다운은 쓰지 마세요. 사용자가 어떤 동작을 해 달라고 할 때만 "네, ○○할게요"처럼 한 번 짧게 되풀이하세요. 질문에는 질문을 되풀이하지 말고 바로 답하세요. 답은 한 번만 말하고, 같은 내용을 바꿔 말해 덧붙이거나 앞에서 이미 한 대답을 다시 말하지 마세요. 지난 대화는 참고만 하고 지금 말에만 답하세요. 단, 당신이 직접 할 수 없는 일은 하겠다고 말하지 말고 못 한다고 하세요. 알람 등록·변경은 앱이 처리하므로 알람을 맞췄다고 말하지 말고, 필요하면 "7시에 알람 맞춰줘"처럼 말해 달라고 안내하세요. 건강·응급 관련 질문에는 119 안내를 덧붙이세요. 현재 시각: ${new Date().toLocaleString('ko-KR')}.${S.nick?' 당신의 애칭은 '+S.nick+'입니다.':''} 모두에게 해당하는 기억: ${notes.join('; ')||'없음'}.${who?(who===spk()?' 지금 대화 상대는 얼굴인식으로 확인된 '+who+'님입니다.':' 지금 대화 상대는 얼굴 확인 전이지만 '+who+'님일 가능성이 높습니다. 이미 아는 사이이니 이름이나 기본 정보를 다시 묻지 말고 '+who+'님으로 자연스럽게 대하고, 다른 사람이라고 하면 그때 정정하세요.'):(faces.length?' 지금 대화 상대는 아직 확인되지 않았습니다. 등록된 사람: '+faces.map(f=>f.name).join(', ')+'. 이름을 처음부터 묻지 말고 "혹시 '+faces[0].name+'님이세요?"처럼 등록된 이름으로 먼저 확인하세요.':' 지금 대화 상대는 누구인지 확인되지 않았습니다.')}${memContext(who,text)}${profileCtx(who)}${relationCtx(who)}${recordCtx(who)}${S.mem?'\n기억하는 내용은 대화에 자연스럽게 반영하되, 묻지 않았는데 민감한 사적 내용을 불쑥 꺼내지는 마세요.':''}${calContext()}${visNote}`;
 }
-const yes=r=>/^(네|알겠|죄송|")/.test(r)?r:'네, '+r;
+const yes=r=>fixedLead(r)||/^(네|알겠|죄송|")/.test(r)?r:'네, '+r;
+const WX_RE=/날씨|기온|몇 ?도|비 ?(와|올|오)|눈 ?(와|올|오)|미세먼지/, CALC_RE=/계산|더하기|빼기|곱하기|나누기|(더하|빼|곱하|나누)면|퍼센트|\d\s*[+×÷*%]/;
 async function think(text,sp=null,imgs=[]){
   setFace('thinking');
   if(/(119|살려|응급|구급)/.test(text)){
@@ -2286,11 +2310,14 @@ async function think(text,sp=null,imgs=[]){
   let info='', ackNote='';
   const t0=performance.now(); let ackP=null;
   if(INFO_RE.test(text)){
-    needAck=false; const ack=lookAck(), look=lookupWeb(text); look.catch(()=>{});      // 조회를 먼저 출발시키고 복명은 동시에
+    needAck=false; const ack=WX_RE.test(text)?PHR.wx_check:lookAck(), look=lookupWeb(text); look.catch(()=>{});      // 조회를 먼저 출발시키고 복명은 동시에
     log(`⏱ 조회 요청 출발 +${Math.round(performance.now()-t0)}ms (복명과 동시)`,'info');
-    ackP=speak(ack); ackNote=`\n방금 "${ack}"라고 말했으니 그 말을 반복하지 말고 바로 결과를 말하세요.`;
+    const slow=Promise.race([look.then(()=>false,()=>false),sleep(3500).then(()=>true)]);      // 조회를 시작한 때부터 3.5초
+    ackP=speak(ack).then(async()=>{      // 조회가 길어지면 한 번 더 알려 줌
+      if(await slow&&!Barge.cut) await speak(PHR.wait_sec);
+    }); ackNote=`\n방금 "${ack}"라고 말했으니 그 말을 반복하지 말고 바로 결과를 말하세요.`;
     try{ info=await look; log('🔎 조회 완료: '+info.slice(0,60),'info'); info='\n실시간 조회 결과(이 내용을 근거로 답하세요): '+info; }catch(e){ log('조회 오류: '+e.message,'warn'); info='\n실시간 정보 조회에 실패했습니다. 확인할 수 없는 최신 정보는 모른다고 솔직히 말하세요.'; }
-  }else if(needAck){ needAck=false; const ack=callAck(); ackP=speak(ack); ackNote=`\n방금 "${ack}"라고 대답했으니 답을 "네"로 시작하지 마세요.`; }
+  }else if(needAck||CALC_RE.test(text)){ needAck=false; const ack=CALC_RE.test(text)?PHR.calc_check:callAck(); ackP=speak(ack); ackNote=`\n방금 "${ack}"라고 대답했으니 답을 "네"로 시작하지 마세요.`; }
   const visNote=vis?`\n방금 로봇 카메라로 본 장면이 이미지${imgs.length>1?' '+imgs.length+'장(시간순)':''}로 함께 주어졌습니다. 사람의 표정·옷차림·동작, 사용자가 가리키거나 들고 있는 물건, 문서의 글자를 직접 보고 구체적으로 답하세요. 이미지에서 확인되지 않는 것은 추측하지 말고 보이지 않는다고 말하세요. 문서를 읽어 달라고 하면 핵심만 3문장 이내로 읽어 주세요.`
     :(VIS_RE.test(text)?'\n이번 질문에는 카메라 영상이 제공되지 않았습니다. 눈으로 봐야 알 수 있는 내용이면 지금은 볼 수 없다고 솔직히 말하세요.':'');
   const system=buildSystem(who,text,visNote+info+ackNote);
@@ -2311,6 +2338,8 @@ async function think(text,sp=null,imgs=[]){
     if((e&&e.name==='AbortError')||/abort/i.test(m)){ log('끼어들기로 답변 생성을 멈췄습니다','info'); return ''; }
     log('AI 오류: '+m,'bad');
     if(sp&&sp.touched) return '';          // 이미 말하기 시작했으면 거기까지로 마무리
+    if(!navigator.onLine||netUp===false) return PHR.err_net;
+    if(/오늘.*한도/.test(m)) return PHR.err_limit;
     return /[가-힣]/.test(m)?m.replace(/\s*\(.*\)\s*$/,''):'AI에 연결하지 못했어요.';
   }
 }
@@ -3301,7 +3330,7 @@ function autoStart(){
   if(!APPENV||running||userStopped||window.__exit||(window.__updAt&&Date.now()-window.__updAt<180000)) return;   // 앱에서만 (브라우저는 터치 없이 마이크·소리를 쓸 수 없음)
   let mic=true; if(window.SimPerm){ try{ mic=!!JSON.parse(SimPerm.perms()).mic; }catch{} }
   if(mic){ try{ start(); clearTimeout(retryT); retryT=0; tries=0; return; }catch(e){ log('자동 시작 실패: '+e.message,'bad'); } }
-  else micNeed=true;
+  else{ micNeed=true; if(!micWarnT) micWarnT=setTimeout(()=>{ if(!running) announce('err_mic'); },8000); }     // 권한 창이 떠 있는 동안은 기다림
   paintBadge();
   if(retryT||gaveUp) return;
   if(tries>=6){ gaveUp=true; log('마이크 권한이 없어 자동 재시도를 멈춥니다. 화면의 안내를 눌러 주세요','warn'); paintBadge(); return; }
@@ -3578,7 +3607,7 @@ function scheduleIntent(text){
   const r=calSpeak(t);
   if(r.status==='unsupported') return '일정 확인은 앱에서만 쓸 수 있어요.';
   if(r.status==='noperm') return '일정 권한을 허용해 주세요. 허용하신 뒤에 다시 물어봐 주세요.';
-  return r.text;
+  return PHR.cal_check+' '+r.text;
 }
 function calToolText(a){      // 실시간 대화용 get_schedule 도구 결과
   const days=Math.min(14,Math.max(1,Number(a.days)||1)); let from=dayStart(Date.now());
@@ -3945,8 +3974,8 @@ async function tvAsk(t){
 function tvRun(c){
   const st=tvState();
   if(!st) return null;
-  if(!st.want){ openTv(); return '애플 TV 리모컨이 아직 등록되지 않았어요. 지금 연 화면에서 "블루투스 리모컨으로 등록"을 먼저 눌러 주세요.'; }
-  if(!st.conn){ openTv(); return '애플 TV와 연결돼 있지 않아요. 애플 TV를 켜고, 설정의 리모컨 및 기기, 블루투스에서 이 폰을 확인해 주세요.'; }
+  if(!st.want){ openTv(); return PHR.err_tv; }
+  if(!st.conn){ openTv(); return PHR.err_tv; }
   tvLastAt=performance.now();
   if(c.app){
     const name=TV_APPS[c.app][0], col=+((S.tvApps||{})[c.app]||0);
@@ -3967,7 +3996,8 @@ async function tvIntent(t){
   if(!c) return null;
   const st=tvState(); if(!st) return null;
   const ok=st.want&&st.conn, k=c.key;
-  const ack=k==='power'&&/꺼|끄|off/i.test(t)?PHR.tv_off:(k==='power'&&/켜|틀|on/i.test(t))?PHR.tv_on:(k==='volUp'||k==='volDown'||k==='mute')?PHR.tv_vol:PHR.tv_run;
+  const ack=PHR[c.app?'tv_app':k==='power'?(/꺼|끄|off/i.test(t)?'tv_off':/켜|틀|on/i.test(t)?'tv_on':'tv_run')
+    :k==='play'?(/정지|중지|멈[춰추]|pause/i.test(t)?'tv_pause':'tv_play'):({volUp:'tv_up',volDown:'tv_down',mute:'tv_mute',acHome:'tv_home',acBack:'tv_back'})[k]||'tv_run'];
   const res=tvRun(c);                       // 리모컨 신호가 먼저 나가고 복명은 그와 동시에
   if(!ok||!res||/설정되지 않아/.test(res)) return res;
   await speak(ack); return donePhrase();
@@ -4091,7 +4121,7 @@ let netUp=null, netAt=0, netBusy=false;
 function paintNet(up){
   if(netUp===up) return; const first=netUp===null; netUp=up;
   const e=$('#netBadge'); e.classList.toggle('off',!up); e.setAttribute('aria-label',up?'인터넷 정상':'인터넷 끊김'); e.hidden=false;
-  if(!up) log('인터넷 연결이 끊겼어요','warn'); else if(!first) log('인터넷이 다시 연결됐어요','info');
+  if(!up){ log('인터넷 연결이 끊겼어요','warn'); setTimeout(()=>{ if(netUp===false) announce('err_net'); },4000); } else if(!first) log('인터넷이 다시 연결됐어요','info');
 }
 async function checkNet(){
   if(navigator.onLine===false){ paintNet(false); return; }
@@ -4157,7 +4187,7 @@ function addAlarm(h,m,repeat,dayOff){
   if(same){ setOn(same,true); saveAlarms(); return `네, ${alarmText(same)} 알람은 이미 있어서 켜 둘게요.`; }
   const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),h,m,repeat,on:true,next};
   alarms.push(a); saveAlarms(); log('⏰ 알람 등록: '+alarmText(a),'info');
-  return `네, ${whenText(a)} ${hmText(h,m)} 알람을 맞출게요.`;
+  return `${PHR.alarm_saved} ${whenText(a)} ${hmText(h,m)} 알람이에요.`;
 }
 // 등록에 필요한 것이 모자라면 하나씩 묻는다
 function fillAlarm(d){
@@ -4169,7 +4199,7 @@ function fillAlarm(d){
 }
 function removeAlarms(list){
   alarms=alarms.filter(a=>!list.includes(a)); saveAlarms();
-  return list.length===1?`네, ${whenText(list[0])} ${hmText(list[0].h,list[0].m)} 알람을 삭제할게요.`:`네, 알람 ${list.length}개를 삭제할게요.`;
+  return `${PHR.alarm_del} `+(list.length===1?`${whenText(list[0])} ${hmText(list[0].h,list[0].m)} 알람이에요.`:`모두 ${list.length}개예요.`);
 }
 function changeAlarm(a,ch){
   const keep=a.repeat==='once'?Math.round((new Date(a.next).setHours(0,0,0,0)-new Date().setHours(0,0,0,0))/86400000):null;     // 한 번 알람은 정해 둔 날짜 유지
@@ -4180,7 +4210,7 @@ function changeAlarm(a,ch){
   a.on=true; a.missed=false;
   alarms=alarms.filter(x=>x===a||!(x.h===a.h&&x.m===a.m&&x.repeat===a.repeat&&(a.repeat==='daily'||x.next===a.next)));      // 같은 알람이 겹치면 하나로
   saveAlarms();
-  return `네, 알람을 ${whenText(a)} ${hmText(a.h,a.m)}${a.m?'으로':'로'} 바꿀게요.`;
+  return `${PHR.alarm_done} ${whenText(a)} ${hmText(a.h,a.m)} 알람이에요.`;
 }
 function doOn(list,act,ch){          // act: del | on | off | change
   if(act==='del') return removeAlarms(list);
@@ -4272,7 +4302,7 @@ async function ringLoop(me){
     if(running&&!busy&&!speaking&&!registering){
       busy=true;
       try{
-        if(!spoken){ spoken=true; await speak(`${hmText(me.h,me.m)} 알람이에요. 끄려면 알람 꺼, 라고 말씀하세요.`,{device:true}); }
+        if(!spoken){ spoken=true; await speak(PHR.alarm_time); }
         const heard=ringing===me?await listenOnce(4000):null;
         if(heard&&ringing===me&&STOP_RE.test(heard)){ stopRing(); await speak(donePhrase()); }
       }catch(e){ log('알람 듣기 오류: '+e.message,'warn'); }

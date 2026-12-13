@@ -30,7 +30,9 @@ final class SttBridge {
     private final AudioManager am;
     private SpeechRecognizer sr;
     private int gen = 0;
-    private boolean muted = false;
+    private final java.util.Set<Integer> mutedStreams = new java.util.HashSet<Integer>();
+    private boolean keepMusic = false;
+    private final Runnable unmute = new Runnable() { @Override public void run() { unmuteNow(); } };
 
     SttBridge(Activity a, WebView w) {
         act = a;
@@ -62,6 +64,7 @@ final class SttBridge {
 
     void destroy() {
         kill();
+        unmuteNow();
     }
 
     private void begin(String lang, boolean interim) {
@@ -170,15 +173,43 @@ final class SttBridge {
         muteBeep(false);
     }
 
-    /** 음성인식을 시작할 때 나는 "띠링" 소리를 가능한 만큼 줄인다(기기에 따라 효과 없음). 로봇 음성(미디어)에는 영향 없음 */
+    /** 음성인식 시작·종료 때 나는 "띠링" 소리를 줄인다. 일부 태블릿은 이 소리가 미디어 음량으로 난다.
+     *  대기 중에는 인식이 계속 다시 켜지므로, 끝난 뒤 잠깐 더 음소거를 유지해야 소리가 새지 않는다. */
     private void muteBeep(boolean on) {
-        if (am == null || on == muted) return;
-        muted = on;
-        int dir = on ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE;
-        int[] streams = {AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM};
+        if (am == null) return;
+        main.removeCallbacks(unmute);
+        if (!on) { main.postDelayed(unmute, 900); return; }
+        int[] streams = {AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM, AudioManager.STREAM_MUSIC};
         for (int st : streams) {
-            try { am.adjustStreamVolume(st, dir, 0); } catch (Exception ignore) { }
+            if (st == AudioManager.STREAM_MUSIC && keepMusic) continue;
+            try {
+                if (mutedStreams.contains(st) || am.isStreamMute(st)) continue;   // 사용자가 꺼 둔 소리는 건드리지 않음
+                am.adjustStreamVolume(st, AudioManager.ADJUST_MUTE, 0);
+                mutedStreams.add(st);
+            } catch (Exception ignore) { }
         }
+    }
+
+    private void unmuteNow() {
+        main.removeCallbacks(unmute);
+        for (int st : mutedStreams) {
+            try { am.adjustStreamVolume(st, AudioManager.ADJUST_UNMUTE, 0); } catch (Exception ignore) { }
+        }
+        mutedStreams.clear();
+    }
+
+    /** 로봇이 말하거나 소리를 내기 직전: 인식을 끄고 바로 음소거 해제 */
+    @JavascriptInterface
+    public void sound() {
+        main.post(new Runnable() { @Override public void run() { kill(); unmuteNow(); } });
+    }
+
+    /** 알람처럼 인식 중에도 들려야 하는 소리가 있을 때 미디어는 음소거하지 않음 */
+    @JavascriptInterface
+    public void keepMusic(final boolean on) {
+        main.post(new Runnable() {
+            @Override public void run() { keepMusic = on; if (on) unmuteNow(); }
+        });
     }
 
     private void emit(final String ev, final String json) {

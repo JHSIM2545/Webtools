@@ -800,7 +800,7 @@ function speak(text,opts={}){
   return new Promise(async res=>{
     if(!running&&!alertActive){ res(); return; }
     if(liveCur) liveCur.finish('안내 음성 출력');      // 실시간 음성과 안내 음성이 동시에 나오지 않게
-    say(text,'bot'); setFace('speaking'); speaking=true; abortWake();
+    say(text,'bot'); setFace('speaking'); speaking=true; abortWake(); sndOn();
     let done=false; const fin=()=>{ if(done) return; done=true; if(tok===speakTok) speaking=false; res(); };
     try{ speechSynthesis.cancel(); }catch{} Pcm.flush(); edgeStop();
     if(useEdge()&&!alertActive&&!opts.device&&!registering&&!onbActive){ edgeSpeak(text,tok,fin); return; }   // 얼굴 등록·갱신 안내와 경고는 기기 음성
@@ -949,6 +949,8 @@ function wakeRest(t){
 let wakeRec=null, wakeOn=false, wakeGen=0, wakeAt=0, wakeHold=false, wakeBlocked=false;
 let needAck=false;                                   // 호출어와 함께 말한 요청: AI 답 전에 "네"부터
 const ackPrefetch=()=>ttsPrefetch(['네.','네, 알아볼게요.']);   // 바로 나오도록 음성을 미리 받아 둠
+const sndOn=()=>{ try{ window.SimStt&&SimStt.sound&&SimStt.sound(); }catch{} };     // 소리를 내기 전 음소거 해제
+const keepSnd=on=>{ try{ window.SimStt&&SimStt.keepMusic&&SimStt.keepMusic(on); }catch{} };
 function abortWake(){ try{ wakeRec&&wakeRec.abort(); }catch{} wakeRec=null; }
 function startWake(){
   if(!SR||!running||wakeOn||wakeHold) return;
@@ -1042,6 +1044,7 @@ async function tgSend(text, blob){
   }catch(e){ return false; }
 }
 function beep(){
+  keepSnd(true); setTimeout(()=>{ if(!ringing) keepSnd(false); },2000);
   try{
     const c=new (window.AudioContext||window.webkitAudioContext)();
     [0,0.35,0.7].forEach(d=>{
@@ -1173,7 +1176,7 @@ function makeSpeaker(){
   const BOUND=/[.!?。！？]+(?=\s|$)|\n/;
   const out=raw=>{
     const t=raw.trim(); if(!t) return;
-    if(!started){ started=true; speaking=true; abortWake(); try{ speechSynthesis.cancel(); }catch{} if(edgeOn){ myTok=++speakTok; edgeStop(); } setFace('speaking'); if(sp.onFirst) sp.onFirst(); }
+    if(!started){ started=true; speaking=true; abortWake(); sndOn(); try{ speechSynthesis.cancel(); }catch{} if(edgeOn){ myTok=++speakTok; edgeStop(); } setFace('speaking'); if(sp.onFirst) sp.onFirst(); }
     all+=(all?' ':'')+t; $('#say').textContent='🤖 '+all;
     pending++;
     if(edgeOn){
@@ -3487,9 +3490,9 @@ async function ringLoop(me){
 function startRing(a){
   ringing={h:a.h,m:a.m,t0:performance.now()};
   $('#ringTime').textContent=hmText(a.h,a.m); $('#ringSheet').hidden=false; log('⏰ 알람: '+hmText(a.h,a.m),'info');
-  ringLoop(ringing);
+  keepSnd(true); ringLoop(ringing);
 }
-function stopRing(){ if(!ringing) return; ringing=null; $('#ringSheet').hidden=true; try{ listenAbort&&listenAbort(); }catch{} }
+function stopRing(){ if(!ringing) return; ringing=null; keepSnd(false); $('#ringSheet').hidden=true; try{ listenAbort&&listenAbort(); }catch{} }
 function checkAlarms(){
   const now=Date.now(); let changed=false;
   for(const a of [...alarms]){

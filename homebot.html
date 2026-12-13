@@ -215,7 +215,8 @@ body.scr-clock.mode-robot.talkface[data-fs=listening] #clock,body.scr-clock.mode
 .fl-card.go .fl-flap.b{animation:flB .3s .3s ease-out forwards}
 @keyframes flT{0%{opacity:1;transform:rotateX(0)}100%{opacity:1;transform:rotateX(-90deg)}}
 @keyframes flB{0%{opacity:1;transform:rotateX(90deg)}100%{opacity:1;transform:rotateX(0)}}
-.fl-ap{position:absolute;left:8px;bottom:6px;z-index:3;font-size:calc(var(--w) * .11);font-weight:700;color:var(--cfg)}
+.fl-ap{position:absolute;right:calc(100% + var(--w) * .06);top:50%;transform:translateY(-50%);white-space:nowrap;font-size:calc(var(--w) * .15);font-weight:800;color:var(--cfg)}
+.ck-flip.ap{--w:min(36cqw,48cqh);padding-left:9cqw}.ck-flip.ap.sec{--w:min(24cqw,48cqh)}.ck-flip.sec:not(.ap){--w:min(27cqw,48cqh)}
 .c-dow{color:var(--cdow,var(--cfg));fill:var(--cdow,var(--cfg))}
 .c-date{color:var(--cdate,var(--cfg));fill:var(--cdate,var(--cfg))}
 .fl-date{margin-top:2cqh;color:var(--cfg);font-size:min(5cqw,6cqh);font-weight:600}
@@ -3158,21 +3159,22 @@ async function fetchWx(){
 const SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcfgd'};
 const SEGP={a:'6,0 50,0 39,11 17,11',b:'56,5 56,46 50,49 45,44 45,16',c:'56,54 56,95 45,84 45,56 50,51',d:'17,89 39,89 50,100 6,100',e:'0,54 6,51 11,56 11,84 0,95',f:'0,5 11,16 11,44 6,49 0,46',g:'8,50 15,44.5 41,44.5 48,50 41,55.5 15,55.5'};
 const digit=(d,x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k})">`+Object.keys(SEGP).map(n=>`<polygon points="${SEGP[n]}" fill-opacity="${(SEG[d]||'').includes(n)?1:.07}"/>`).join('')+'</g>';
-function timeParts(d){ const H=d.getHours(); return {h:CLK.h24?p2(H):String(H%12||12).padStart(2,' '),m:p2(d.getMinutes()),s:p2(d.getSeconds()),ap:CLK.h24?'':(H<12?'AM':'PM'),md:`${d.getMonth()+1}월 ${d.getDate()}일`,dow:CK_DOW[d.getDay()]+'요일'}; }
+function timeParts(d){ const H=d.getHours(); return {h:CLK.h24?p2(H):String(H%12||12).padStart(2,' '),m:p2(d.getMinutes()),s:p2(d.getSeconds()),ap:CLK.h24?'':(H<12?'오전':'오후'),md:`${d.getMonth()+1}월 ${d.getDate()}일`,dow:CK_DOW[d.getDay()]+'요일'}; }
 function sevenTime(t,x,y){      // HH:MM (폭 290 × 높이 100)
   return digit(t.h[0],x,y,1)+digit(t.h[1],x+64,y,1)+`<circle cx="${x+142}" cy="${y+30}" r="7"/><circle cx="${x+142}" cy="${y+70}" r="7"/>`+digit(t.m[0],x+166,y,1)+digit(t.m[1],x+230,y,1);
 }
 function svgDigital(t,wide){
-  const small=[t.ap,CLK.sec?':'+t.s:''].join(' ').trim();
+  const small=CLK.sec?':'+t.s:'';
+  const ap=(x,y,size)=>t.ap?`<text x="${x}" y="${y}" font-size="${size}" font-weight="800">${t.ap}</text>`:'';
   const txt=(x,y,size,str,anchor='middle',w=700)=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="${w}" text-anchor="${anchor}">${str}</text>`;
-  if(wide) return `<svg class="ck-svg" viewBox="0 0 470 140"><g fill="${CLK.fg}">${sevenTime(t,10,20)}${txt(392,48,24,`<tspan class="c-dow">${t.dow}</tspan>`)}<rect x="326" y="66" width="132" height="2"/>${txt(392,100,24,`<tspan class="c-date">${t.md}</tspan>`)}${txt(300,136,15,small,'end')}</g></svg>`;
-  return `<svg class="ck-svg" viewBox="0 0 310 230"><g fill="${CLK.fg}">${sevenTime(t,10,30)}${txt(300,154,18,small,'end')}<rect x="10" y="166" width="290" height="2"/>${txt(10,200,26,`<tspan class="c-date">${t.md}</tspan> <tspan class="c-dow">${t.dow[0]}</tspan>`,'start')}</g></svg>`;
+  if(wide) return `<svg class="ck-svg" viewBox="${t.ap?'-58 0 528 140':'0 0 470 140'}"><g fill="${CLK.fg}"><g class="c-time">${sevenTime(t,10,20)}</g>${ap(-52,118,28)}${txt(392,48,24,`<tspan class="c-dow">${t.dow}</tspan>`)}<rect x="326" y="66" width="132" height="2"/>${txt(392,100,24,`<tspan class="c-date">${t.md}</tspan>`)}${txt(300,136,15,small,'end')}</g></svg>`;
+  return `<svg class="ck-svg" viewBox="${t.ap?'-52 0 362 230':'0 0 310 230'}"><g fill="${CLK.fg}"><g class="c-time">${sevenTime(t,10,30)}</g>${ap(-46,128,26)}${txt(300,154,18,small,'end')}<rect x="10" y="166" width="290" height="2"/>${txt(10,200,26,`<tspan class="c-date">${t.md}</tspan> <tspan class="c-dow">${t.dow[0]}</tspan>`,'start')}</g></svg>`;
 }
 function svgBig(t,wide){
-  const extra=[t.ap,CLK.sec?t.s+'초':''].join(' ').trim();
+  const extra=CLK.sec?t.s+'초':'';
   const T=(x,y,size,str,w)=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="${w}" text-anchor="middle">${str}</text>`;
-  if(wide) return `<svg class="ck-svg" viewBox="0 0 400 180"><g fill="${CLK.fg}">${T(200,128,128,t.h.trim()+':'+t.m,800)}${T(200,164,19,`<tspan class="c-date">${t.md}</tspan> <tspan class="c-dow">${t.dow}</tspan> ${extra}`,500)}</g></svg>`;
-  return `<svg class="ck-svg" viewBox="0 0 220 330"><g fill="${CLK.fg}">${T(110,132,150,t.h.trim(),800)}${T(110,270,150,t.m,200)}${T(110,312,18,`<tspan class="c-date">${t.md}</tspan> <tspan class="c-dow">${t.dow}</tspan> ${extra}`,500)}</g></svg>`;
+  if(wide) return `<svg class="ck-svg" viewBox="${t.ap?'-30 0 460 180':'0 0 400 180'}"><g fill="${CLK.fg}"><g class="c-time">${T(200,128,128,(t.ap?`<tspan font-size="34">${t.ap} </tspan>`:'')+t.h.trim()+':'+t.m,800)}</g>${T(200,164,19,`<tspan class="c-date">${t.md}</tspan> <tspan class="c-dow">${t.dow}</tspan> ${extra}`,500)}</g></svg>`;
+  return `<svg class="ck-svg" viewBox="${t.ap?'-50 0 270 330':'0 0 220 330'}"><g fill="${CLK.fg}">${t.ap?T(-22,52,30,t.ap,800):''}<g class="c-time">${T(110,132,150,t.h.trim(),800)}${T(110,270,150,t.m,200)}</g>${T(110,312,18,`<tspan class="c-date">${t.md}</tspan> <tspan class="c-dow">${t.dow}</tspan> ${extra}`,500)}</g></svg>`;
 }
 const ROMAN=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
 function svgAnalog(t,d){
@@ -3187,7 +3189,7 @@ function svgAnalog(t,d){
   const m=d.getMinutes()+d.getSeconds()/60, h=d.getHours()%12+m/60;
   const hand=(deg,len,w,c)=>`<line x1="100" y1="112" x2="100" y2="${100-len}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" transform="rotate(${deg.toFixed(1)} 100 100)"/>`;
   const rim=f==='minimal'?'':`<circle cx="100" cy="100" r="96" fill="none" stroke="${CLK.fg}" stroke-opacity=".8" stroke-width="${f==='dots'?1:3}"/>`;
-  return `<svg class="ck-svg" viewBox="0 0 200 224"><circle cx="100" cy="100" r="97" fill="${CLK.plate}"/>${rim}${marks}${hand(h*30,48,f==='minimal'?5:7,CLK.fg)}${hand(m*6,70,f==='minimal'?3:4.5,CLK.fg)}${CLK.sec?hand(d.getSeconds()*6,76,1.4,'#ff5b5b'):''}<circle cx="100" cy="100" r="5" fill="${CLK.sec?'#ff5b5b':CLK.fg}"/><text x="100" y="217" fill="${CLK.fg}" font-size="12" font-weight="600" text-anchor="middle"><tspan class="c-date">${t.md}</tspan> <tspan class="c-dow">${t.dow}</tspan>${t.ap?' · '+t.ap:''}</text></svg>`;
+  return `<svg class="ck-svg" viewBox="${t.ap?'-44 0 244 224':'0 0 200 224'}">${t.ap?`<text x="-24" y="30" fill="${CLK.fg}" font-size="19" font-weight="800" text-anchor="middle">${t.ap}</text>`:''}<circle class="c-time" cx="100" cy="100" r="97" fill="${CLK.plate}"/>${rim}${marks}${hand(h*30,48,f==='minimal'?5:7,CLK.fg)}${hand(m*6,70,f==='minimal'?3:4.5,CLK.fg)}${CLK.sec?hand(d.getSeconds()*6,76,1.4,'#ff5b5b'):''}<circle cx="100" cy="100" r="5" fill="${CLK.sec?'#ff5b5b':CLK.fg}"/><text x="100" y="217" fill="${CLK.fg}" font-size="12" font-weight="600" text-anchor="middle"><tspan class="c-date">${t.md}</tspan> <tspan class="c-dow">${t.dow}</tspan></text></svg>`;
 }
 /* 플립 시계: 값이 바뀐 카드만 넘긴다 */
 const flHalf=(cls,v)=>`<div class="fl-half ${cls}"><b>${v}</b></div>`;
@@ -3203,10 +3205,10 @@ function drawFlip(box,t){
   const want='flip'+(CLK.sec?'s':'');
   if(box.dataset.kind!==want){
     box.dataset.kind=want;
-    box.innerHTML=`<div class="ck-flip"${CLK.sec?' style="--w:min(27cqw,48cqh)"':''}><div class="fl-row"><div class="fl-card"></div><div class="fl-card"></div>${CLK.sec?'<div class="fl-card"></div>':''}</div><div class="fl-base"></div><div class="fl-date"></div></div>`;
+    box.innerHTML=`<div class="ck-flip${CLK.sec?' sec':''}"><div class="fl-row c-time"><div class="fl-card"></div><div class="fl-card"></div>${CLK.sec?'<div class="fl-card"></div>':''}</div><div class="fl-base"></div><div class="fl-date"></div></div>`;
   }
   const c=box.querySelectorAll('.fl-card'); setCard(c[0],t.h.trim()); setCard(c[1],t.m); if(c[2]) setCard(c[2],t.s);
-  let ap=c[0].parentNode.querySelector('.fl-ap'); if(!ap){ ap=document.createElement('span'); ap.className='fl-ap'; c[0].parentNode.appendChild(ap); } ap.textContent=t.ap;
+  let ap=c[0].parentNode.querySelector('.fl-ap'); if(!ap){ ap=document.createElement('span'); ap.className='fl-ap'; c[0].parentNode.appendChild(ap); } ap.textContent=t.ap; box.firstElementChild.classList.toggle('ap',!!t.ap);
   const dt=`<span class="c-date">${t.md}</span> <span class="c-dow">${t.dow}</span>`, fd=box.querySelector('.fl-date'); if(fd._h!==dt){ fd._h=dt; fd.innerHTML=dt; }
 }
 function drawClock(box){
@@ -3237,8 +3239,10 @@ setInterval(renderClocks,250);
 /* 시계 화면에서는 잠시 뒤 위·아래 막대를 숨긴다(터치하면 다시 보임) */
 let barT=0;
 function showBars(){ document.body.classList.remove('hidebars'); clearTimeout(barT); if(S.screen==='clock') barT=setTimeout(()=>{ if($('#moreMenu').hidden) document.body.classList.add('hidebars'); else showBars(); },8000); }
+const onTime=e=>e.target.closest('#clock')&&[...$('#clock').querySelectorAll('.c-time')].some(el=>{ const r=el.getBoundingClientRect(); return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom; });
 document.addEventListener('click',e=>{
   if(S.screen!=='clock') return;
+  if(onTime(e)){ e.stopPropagation(); CLK.h24=!CLK.h24; store('homebot.settings',S); renderClocks(); paintScr(); return; }   // 시간을 누르면 12/24시간제 전환
   if(document.body.classList.contains('hidebars')&&e.target.closest('#stage')&&!e.target.closest('#alarmBadge')){ e.stopPropagation(); e.preventDefault(); showBars(); return; }   // 첫 터치는 메뉴만 보이기
   showBars();
 },true);

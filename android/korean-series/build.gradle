@@ -1,0 +1,39 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 야구게임(Korean Series 2026) 전용 독립 APK. 화면(웹)은 GitHub Pages 의 korean_series_2026.html 을 불러오고,
+// 인터넷이 없으면 앱 안에 넣어 둔 사본(assets/korean_series_2026.html)으로 연다.
+def verCode = (project.findProperty('verCode') ?: '1') as int
+def verName = (project.findProperty('verName') ?: '1.0') as String
+
+android {
+    namespace 'kr.simtools.koreanseries'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'kr.simtools.koreanseries'
+        minSdk 26
+        targetSdk 34
+        versionCode verCode
+        versionName verName
+        resValue 'string', 'app_name', 'Korean Series'
+    }
+
+    signingConfigs {
+        sim {
+            storeFile file('../sim-release.jks')
+            storePassword 'SimTools2026x'
+            keyAlias 'sim'
+            keyPassword 'SimTools2026x'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.sim }
+        release { minifyEnabled false; signingConfig signingConfigs.sim }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

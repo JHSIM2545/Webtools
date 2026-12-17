@@ -1,0 +1,54 @@
+name: 야구게임 독립 APK (Korean Series)
+
+on:
+  push:
+    paths:
+      - 'korean_series_2026.html'
+      - 'android/korean-series/**'
+      - 'android/settings.gradle'
+      - 'android/build.gradle'
+      - '.github/workflows/korean-series.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: korean-series-apk
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: 오프라인용 게임 파일을 앱 안에 함께 넣기
+        run: |
+          mkdir -p android/korean-series/src/main/assets
+          cp korean_series_2026.html android/korean-series/src/main/assets/
+          ls -la android/korean-series/src/main/assets/
+      - name: 야구게임 APK 빌드
+        run: >
+          gradle -p android :korean-series:assembleDebug --no-daemon --stacktrace
+          -PverCode=${{ github.run_number }} -PverName=1.0.${{ github.run_number }}
+      - name: 파일 이름 정리
+        run: cp "$(find android/korean-series/build/outputs/apk -name '*.apk' | head -n1)" KoreanSeries.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KoreanSeries-apk
+          path: KoreanSeries.apk
+      - name: 릴리스로 올리기
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view korean-series-latest >/dev/null 2>&1 || gh release create korean-series-latest --title "Korean Series 2026 (야구게임)" --notes "야구게임 전용 APK" --latest=false
+          gh release upload korean-series-latest KoreanSeries.apk --clobber
+          gh release edit korean-series-latest --notes "야구게임(Korean Series 2026) 전용 APK · build ${{ github.run_number }}"

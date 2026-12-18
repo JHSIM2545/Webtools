@@ -330,7 +330,8 @@ public final class BriefReceiver extends BroadcastReceiver {
         String err;
         if ("sys".equals(id)) { AlarmReceiver.sysTone(c, true, 0); return; }
         if ("tts".equals(id)) { sayName(c, usage); return; }
-        if ("voice".equals(id) && voiceFile(c).exists() && voiceFile(c).length() > 1000) err = playMp(c, voiceFile(c), 0, usage);
+        if (SoCoolSound.SOUND_ID.equals(id)) err = playMp(c, null, R.raw.socool_notify, usage);   // 쏘쿨 알림음
+        else if ("voice".equals(id) && voiceFile(c).exists() && voiceFile(c).length() > 1000) err = playMp(c, voiceFile(c), 0, usage);
         else {
             int res = c.getResources().getIdentifier("brief_s_" + id, "raw", c.getPackageName());
             err = res == 0 ? "소리 파일 없음(" + id + ")" : playMp(c, null, res, usage);
@@ -557,14 +558,11 @@ public final class BriefReceiver extends BroadcastReceiver {
         if (!m.optBoolean("on", false) && !m.optBoolean("test", false)) return;
         String[] t = morningText(c, m);
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel("morning_v1") == null) {
-            NotificationChannel ch = new NotificationChannel("morning_v1", "모닝톡", NotificationManager.IMPORTANCE_HIGH);
-            nm.createNotificationChannel(ch);
-        }
+        SoCoolSound.channel(c, "morning_sc", "쏘쿨 모닝톡", NotificationManager.IMPORTANCE_HIGH, "아침 인사·날씨·일정", "morning_v1");
         Intent open = new Intent(c, MainActivity.class).setData(android.net.Uri.parse("simtools://tool/assistant"));
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent tap = PendingIntent.getActivity(c, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "morning_v1") : new android.app.Notification.Builder(c);
+        android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "morning_sc") : new android.app.Notification.Builder(c);
         nb.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(t[0]).setContentText(t[1])
                 .setStyle(new android.app.Notification.BigTextStyle().bigText(t[2])).setContentIntent(tap).setAutoCancel(true);
         if (Build.VERSION.SDK_INT < 26) nb.setPriority(android.app.Notification.PRIORITY_HIGH);

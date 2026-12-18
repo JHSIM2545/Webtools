@@ -32,7 +32,7 @@ import java.util.Calendar;
  */
 public class TripService extends Service {
     private static final String ETA_URL = "https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-trip";
-    private static final String CH_RUN = "trip_run", CH_ALERT = "trip_alert2";
+    private static final String CH_RUN = "trip_run", CH_ALERT = "trip_alert_sc";
     private static final int ID_RUN = 1201, ID_ALERT = 1202;
 
     private volatile boolean running = false;
@@ -59,15 +59,8 @@ public class TripService extends Service {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         NotificationChannel run = new NotificationChannel(CH_RUN, "출발 알림 대기", NotificationManager.IMPORTANCE_LOW);
         run.setDescription("도착 시간에 맞춰 출발 시각을 확인하는 동안 표시돼요");
-        NotificationChannel al = new NotificationChannel(CH_ALERT, "출발 알림", NotificationManager.IMPORTANCE_HIGH);
-        al.enableVibration(true);
-        try {   // SIM Brief 알림음
-            al.setSound(android.net.Uri.parse("android.resource://" + getPackageName() + "/raw/sim_chime"),
-                    new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
-        } catch (Exception ignore) { }
         nm.createNotificationChannel(run);
-        try { nm.deleteNotificationChannel("trip_alert"); } catch (Exception ignore) { }
-        nm.createNotificationChannel(al);
+        SoCoolSound.channel(this, CH_ALERT, "출발 알림", NotificationManager.IMPORTANCE_HIGH, "도착 시간에 맞춘 출발 알림", "trip_alert", "trip_alert2");
     }
 
     private PendingIntent openApp() {

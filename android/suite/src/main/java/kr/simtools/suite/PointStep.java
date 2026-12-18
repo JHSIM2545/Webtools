@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
  */
 final class PointStep {
     private PointStep() {}
-    private static final String PREF = "pointstep", CH = "point_step";
+    private static final String PREF = "pointstep", CH = "point_step_sc";
     private static final int GOAL = 8000, NID = 1303;
     private static final Pattern STEPS = Pattern.compile("([0-9][0-9,]{2,6})\\s*걸음");
 
@@ -114,7 +114,7 @@ final class PointStep {
     private static void notify(Context c, String title, String text, PendingIntent pi, boolean full) {
         try {
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm.getNotificationChannel(CH) == null) nm.createNotificationChannel(new NotificationChannel(CH, "만보기 포인트", NotificationManager.IMPORTANCE_HIGH));
+            SoCoolSound.channel(c, CH, "만보기 포인트", NotificationManager.IMPORTANCE_HIGH, "8,000보 달성 알림", "point_step");
             Notification.Builder b = new Notification.Builder(c, CH).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(text).setAutoCancel(true);
             if (pi != null) { b.setContentIntent(pi); if (full) b.setFullScreenIntent(pi, true); }   // 화면이 꺼져 있거나 잠겨 있으면 앱이 바로 뜬다(전체 화면 알림 허용 필요)
             b.setCategory(Notification.CATEGORY_REMINDER);

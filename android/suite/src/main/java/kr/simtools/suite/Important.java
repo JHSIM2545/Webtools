@@ -20,7 +20,7 @@ import java.util.LinkedHashSet;
  * 설정은 SimBrief.impGet()/impSet() — {on, words:[], people:[]}. 처음에는 보수적인 기본 키워드로 시작하고 말로 고칠 수 있다.
  */
 final class Important {
-    private static final String PREFS = "simimp", CH = "assist_important_v1";
+    private static final String PREFS = "simimp", CH = "assist_important_sc";
     private static final String[] DEF = {"긴급", "급합니다", "급해요", "오늘까지", "내일까지", "마감", "회신 부탁", "회신 요청", "답변 부탁", "연락 주세요", "연락주세요", "전화 주세요", "전화주세요", "입금", "결재 요청", "승인 요청", "장애", "사고", "화재", "응급", "독촉"};
     private static final LinkedHashSet<String> SEEN = new LinkedHashSet<>();
 
@@ -55,11 +55,11 @@ final class Important {
             synchronized (SEEN) { if (!SEEN.add(key)) return; while (SEEN.size() > 120) { SEEN.remove(SEEN.iterator().next()); } }
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) return;
-            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel("assist_sched_v1") == null) nm.createNotificationChannel(new NotificationChannel("assist_sched_v1", "일정이 있는 메시지", NotificationManager.IMPORTANCE_DEFAULT));
+            SoCoolSound.channel(c, "assist_sched_sc", "일정이 있는 메시지", NotificationManager.IMPORTANCE_DEFAULT, "카톡·메일 속 일정", "assist_sched_v1");
             Intent open = new Intent(c, MainActivity.class).setData(Uri.parse("simtools://tool/assistant")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             PendingIntent tap = PendingIntent.getActivity(c, 8402, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             String body = text.length() > 160 ? text.substring(0, 160) + "…" : text;
-            Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "assist_sched_v1") : new Notification.Builder(c);
+            Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "assist_sched_sc") : new Notification.Builder(c);
             nb.setSmallIcon(android.R.drawable.ic_menu_my_calendar).setContentTitle("📅 일정이 있는 메시지 · " + (room == null || room.isEmpty() ? "메시지" : room)).setContentText(body)
                     .setStyle(new Notification.BigTextStyle().bigText(body + "\n눌러서 열면 일정으로 등록할지 물어봐요")).setAutoCancel(true).setContentIntent(tap);
             nm.notify(40000 + (Math.abs((room + text).hashCode()) % 20000), nb.build());
@@ -89,7 +89,7 @@ final class Important {
     private static void post(Context c, String room, String sender, String text, String why, String kind) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null) nm.createNotificationChannel(new NotificationChannel(CH, "중요한 카톡·메일", NotificationManager.IMPORTANCE_HIGH));
+        SoCoolSound.channel(c, CH, "중요한 카톡·메일", NotificationManager.IMPORTANCE_HIGH, "중요한 카톡·메일", "assist_important_v1");
         Intent open = new Intent(c, MainActivity.class).setData(Uri.parse("simtools://tool/assistant")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent tap = PendingIntent.getActivity(c, 8401, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         String who = sender == null || sender.isEmpty() || sender.equals(room) ? "" : sender + ": ";

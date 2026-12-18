@@ -88,7 +88,7 @@ public final class AlarmReceiver extends BroadcastReceiver {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm.getNotificationChannel(CH) == null) {
             NotificationChannel ch = new NotificationChannel(CH, "SIM Assistant 알람·일정", NotificationManager.IMPORTANCE_HIGH);
-            ch.setSound(null, null);   // 소리는 SIM Brief 알림음을 직접 재생
+            ch.setSound(null, null);   // 소리는 앱이 직접 재생(기본: 쏘쿨 알림음 socool_notify, 설정에서 시스템 알람음 등으로 바꿀 수 있음)
             ch.enableVibration(false);
             nm.createNotificationChannel(ch);
         }
@@ -98,10 +98,10 @@ public final class AlarmReceiver extends BroadcastReceiver {
     static void agenda(Context c, String title, String sub, long at) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel("assist_agenda_v1") == null) nm.createNotificationChannel(new NotificationChannel("assist_agenda_v1", "SIM Assistant 일정 요약", NotificationManager.IMPORTANCE_DEFAULT));
+        SoCoolSound.channel(c, "assist_agenda_sc", "SIM Assistant 일정 요약", NotificationManager.IMPORTANCE_DEFAULT, "아침 일정 요약", "assist_agenda_v1");
         Intent open = new Intent(c, MainActivity.class).setData(Uri.parse("simtools://tool/assistant")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent tap = PendingIntent.getActivity(c, 8103, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "assist_agenda_v1") : new android.app.Notification.Builder(c);
+        android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "assist_agenda_sc") : new android.app.Notification.Builder(c);
         String first = sub.contains("\n") ? sub.substring(0, sub.indexOf('\n')) : sub;
         nb.setSmallIcon(android.R.drawable.ic_menu_my_calendar).setContentTitle(title).setContentText(first).setStyle(new android.app.Notification.BigTextStyle().bigText(sub)).setAutoCancel(true).setContentIntent(tap);
         try { nm.notify(8200 + (int) ((at / 60000L) % 500L), nb.build()); } catch (Exception ignore) { /* 무시 */ }
@@ -179,10 +179,10 @@ public final class AlarmReceiver extends BroadcastReceiver {
         try { nm.notify(NID, nb.build()); } catch (Exception ignore) {}
         try { c.startActivity(ringUi); diag(c, "울림 · 알람 화면 실행 요청함"); } catch (Throwable e) { diag(c, "울림 · 알람 화면 실행 막힘(" + e.getClass().getSimpleName() + ") → 전체화면 알림에 의존"); }
         stop = false;
-        String sid = cfg(c).optString("sound", ""); if (cfg(c).optInt("v", 1) < 2) sid = "sys";   // 이전 버전 설정(알림음·심툴즈 음성)이 남아 있어도 알람은 시스템 알람음
+        String sid = cfg(c).optString("sound", ""); if (cfg(c).optInt("v", 1) < 2) sid = "sys"; else if (sid.isEmpty()) sid = SoCoolSound.SOUND_ID;   // 기본은 쏘쿨 알림음   // 이전 버전 설정(알림음·심툴즈 음성)이 남아 있어도 알람은 시스템 알람음
         Vibrator v = (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
         int times = Math.max(1, Math.min(20, cfg(c).optInt("repeat", 6))); boolean vib = cfg(c).optBoolean("vib", true);
-        if (sid.isEmpty() || "sys".equals(sid)) {   // 기본: 알림톡 같은 알림음이 아니라 기기의 시스템 알람음
+        if ("sys".equals(sid)) {   // 시스템 알람음을 고른 경우
             if (v != null && vib) { try { if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createWaveform(new long[]{0, 500, 300, 500, 300, 500}, -1)); else v.vibrate(new long[]{0, 500, 300, 500, 300, 500}, -1); } catch (Exception ignore) {} }
             sysTone(c, false, Math.min(120000L, times * 8000L)); return;
         }

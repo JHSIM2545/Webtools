@@ -33,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ProdJobService extends Service {
     static final String BASE = "https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/";
-    private static final String PREFS = "simjobs", CH_RUN = "job_run", CH_DONE = "job_done";
+    private static final String PREFS = "simjobs", CH_RUN = "job_run", CH_DONE = "job_done_sc";
     private static final int ID_RUN = 1301;
     static volatile boolean vis = false;                                     // SIM Assistant 화면이 보이는 동안 true
     static final Map<Activity, Runnable> L = new ConcurrentHashMap<>();      // 떠 있는 화면에 '결과 왔다' 알리는 콜백
@@ -81,7 +81,7 @@ public class ProdJobService extends Service {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm.getNotificationChannel(CH_RUN) == null) { NotificationChannel r = new NotificationChannel(CH_RUN, "AI 조사 진행 중", NotificationManager.IMPORTANCE_LOW); r.setDescription("AI가 조사하는 동안 표시돼요"); nm.createNotificationChannel(r); }
-        if (nm.getNotificationChannel(CH_DONE) == null) { NotificationChannel d = new NotificationChannel(CH_DONE, "AI 조사 완료", NotificationManager.IMPORTANCE_HIGH); d.setDescription("AI 조사가 끝나면 알려 줘요"); nm.createNotificationChannel(d); }
+        SoCoolSound.channel(c, CH_DONE, "AI 조사 완료", NotificationManager.IMPORTANCE_HIGH, "AI 조사가 끝나면 알려 줘요", "job_done");
     }
 
     static PendingIntent open(Context c) {

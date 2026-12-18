@@ -21,8 +21,11 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
 input:focus{border-color:var(--accent)}
 .bar{display:flex;align-items:center;gap:8px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));background:var(--panel);border-bottom:1px solid var(--line)}
 .bar h1{font-size:18px;font-weight:700;flex:1}
-.sclap{flex:none;width:28px;height:28px;box-sizing:border-box;border-radius:50%;overflow:hidden;background:#fff;border:1.5px solid rgba(74,140,255,.6);box-shadow:0 1px 4px rgba(0,0,0,.3);display:inline-flex;align-items:center;justify-content:center}
-.sclap img{width:100%;height:100%;display:block;border-radius:50%;object-fit:cover}.bar h1 span{color:var(--accent)}
+.sclap{position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);width:56px;height:46px;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2;background:none;border:0;box-shadow:none}
+.sclap img{height:40px;width:auto;max-width:56px;display:block;object-fit:contain}.sclap.work img{height:46px}
+.scpill{position:absolute;left:50%;top:calc(100% + 4px);transform:translateX(-50%);display:none;white-space:nowrap;font-size:12px;font-weight:600;color:#fff;background:rgba(74,140,255,.92);padding:3px 10px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:none;z-index:30}.scpill.on{display:block}
+.bar.scsolo{position:relative;z-index:20}.bar.scsolo h1 img{height:auto!important;width:min(107px,calc(50vw - 92px))!important}
+.bar h1 span{color:var(--accent)}
 .back{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);color:var(--text);text-decoration:none;font-size:20px}
 .iconbtn{width:38px;height:38px;padding:0;font-size:18px;display:flex;align-items:center;justify-content:center}
 .iconbtn.off{opacity:.45}
@@ -287,7 +290,7 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
 (function(){var WV=481;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
-<script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;window.__scLap=function(){var b=document.querySelector('.bar'),h=b&&b.querySelector('h1');if(!h||document.getElementById('scLap'))return;var e=document.createElement('span');e.id='scLap';e.className='sclap';e.title='쏘쿨 작업 중';e.innerHTML='<img src="socool-laptop-blink.gif" alt="쏘쿨 노트북 작업">';h.insertAdjacentElement('afterend',e);};document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';window.__scLap();var bar=document.querySelector('.bar');if(bar&&!document.getElementById('socoolBot')){bar.style.position='relative';var im=document.createElement('img');im.id='socoolBot';im.src='socool-bot.gif';im.alt='';im.style.cssText='position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);height:28px;width:auto;pointer-events:none';bar.appendChild(im);}var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
+<script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;window.__scLap=function(){var b=document.querySelector('.bar');if(!b||document.getElementById('scLap'))return;b.classList.add('scsolo');var e=document.createElement('span');e.id='scLap';e.className='sclap';e.innerHTML='<img src="socool-bot.gif" alt="쏘쿨">';b.appendChild(e);var q=document.createElement('span');q.id='scPill';q.className='scpill';b.appendChild(q);};window.__scState=function(t){var e=document.getElementById('scLap'),q=document.getElementById('scPill');if(!e||!q)return;var w=!!t,im=e.querySelector('img'),src=w?'socool-laptop-transparent.gif':'socool-bot.gif';if(e.classList.contains('work')!==w){e.classList.toggle('work',w);im.src=src;e.title=w?'쏘쿨 작업 중':'쏘쿨';}q.textContent=t||'';q.classList.toggle('on',w);};document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';window.__scLap();var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
 <script src="sync.js?bg=1&v=481" defer></script>
 </head>
 <body>
@@ -1018,12 +1021,12 @@ function startListen(barge) {
   let finalText = '', err = '';
   try { rec = new SR(); } catch (e) { toast('음성 인식을 시작할 수 없어요'); return; }
   rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-  rec.onstart = () => { listening = true; $('btnMic').classList.add('on'); $('listen').classList.add('on'); $('interim').textContent = '듣고 있어요…'; };
+  rec.onstart = () => { listening = true; scSync(); $('btnMic').classList.add('on'); $('listen').classList.add('on'); $('interim').textContent = '듣고 있어요…'; };
   rec.onspeechstart = rec.onsoundstart = () => { if (barge === true) stopSpeak(); };   // 마이크에 소리가 들어오면 안내를 즉시 멈춤
   rec.onresult = ev => { if (barge === true) stopSpeak(); let it = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) finalText += r[0].transcript; else it += r[0].transcript; } $('interim').textContent = (finalText + it).trim() || '듣고 있어요…'; };
   rec.onerror = ev => { err = ev.error || ''; };
   rec.onend = () => {
-    listening = false; $('btnMic').classList.remove('on'); $('listen').classList.remove('on');
+    listening = false; scSync(); $('btnMic').classList.remove('on'); $('listen').classList.remove('on');
     const t = finalText.trim();
     if (barge === true) {   // 안내 문장을 읽는 중에도 대답을 듣는다
       if (t && t.length > 12) { err = ''; finalText = ''; return setTimeout(() => startListen(true), 150); }   // 내 목소리(스피커)가 다시 들어온 긴 문장은 버림
@@ -1967,7 +1970,7 @@ const Busy = (() => {
   }
   let bub = null;
   function start(txt) {
-    n++; if (n > 1) return;
+    n++; window.__scBusyTxt = /찾/.test(txt || '') ? '찾아보는 중…' : '생각 중…'; scSync(); if (n > 1) return;
     if (!LIVE.on) { try { bub = document.createElement('div'); bub.className = 'msg bot busy'; bub.innerHTML = esc(txt || 'AI가 응답을 준비하고 있습니다') + '<span class="dots"><i></i><i></i><i></i></span>'; $('chat').appendChild(bub); scrollEnd(); } catch (e) { bub = null; } }
     if (on()) { cycle(); timer = setInterval(() => { if (!on() || document.hidden) return; cycle(); if (LIVE.on) LIVE.quietUntil = Date.now() + 700; }, 1150); }
     clearTimeout(guard); guard = setTimeout(() => { n = 1; stop(); }, 240000);
@@ -1975,10 +1978,13 @@ const Busy = (() => {
   function stop() {
     if (n > 0) n--; if (n > 0) return;
     clearInterval(timer); timer = null; clearTimeout(guard); if (bub) { try { bub.remove(); } catch (e) {} bub = null; }
+    scSync();
   }
   const all = () => { n = 1; stop(); };
   return { start, stop, all, isOn: () => n > 0 };
 })();
+// SoCool 단독 앱: 상단 정중앙 아이콘 — 대기 중엔 로봇, 생각·작업·듣는 중엔 노트북 GIF + 상태 알약
+function scSync() { try { if (!window.__scState) return; let t = ''; if (Busy.isOn()) t = window.__scBusyTxt || '생각 중…'; else if (listening || (typeof LIVE !== 'undefined' && LIVE.on)) t = '듣고 있어요…'; window.__scState(t); } catch (e) {} }
 async function chatApply(text, out) {   // AI 답(CMD/SAY)을 처리한다. true=처리함, false=기본 엔진으로
   const line = out.split('\n').map(x => x.trim()).find(x => /^(CMD|SAY)\s*:/i.test(x)) || ('SAY: ' + out.split('\n')[0]);
   const body = line.replace(/^(CMD|SAY)\s*:\s*/i, '').trim();
@@ -2008,7 +2014,7 @@ const openAi = () => { location.href = 'index.html?ai=gemini'; };   // AI 연결
    도구(메모·연락처·일정·알람·전화·길안내)는 이 폰 안에서 실행한다. */
 const LURL = window.SIMAS_LIVE_URL || 'wss://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-live';
 const LIVE = { on: false, ws: null, ready: false, handle: '', stream: null, ictx: null, octx: null, node: null, nextT: 0, srcs: [], retries: 0, muted: false, wake: null, cands: [], bub: { me: null, bot: null }, ending: false, reconnecting: false, speaker: ls.get('SIMAS_LIVE_SPK', '1') === '1', vol: Math.max(1, Math.min(4, +ls.get('SIMAS_LIVE_VOL', '2.5') || 2.5)), gain: null, quietUntil: 0, drop: false, an: null, oan: null, raf: 0, dev: ls.get('SIMAS_LIVE_DEV', ''), label: '', autoBt: false, readyAt: 0, loud: 0, wd: 0 };
-const liveSet = (st, ico, talk) => { $('liveState').textContent = st; if (!LIVE.ready) $('liveConnTxt').textContent = st; if (ico) $('liveIco').textContent = ico; $('live').classList.toggle('talk', !!talk); };
+const liveSet = (st, ico, talk) => { $('liveState').textContent = st; if (!LIVE.ready) $('liveConnTxt').textContent = st; if (ico) $('liveIco').textContent = ico; $('live').classList.toggle('talk', !!talk); scSync(); };
 /* 음성 답변 속 '백오십육만팔천원' 같은 한글 금액을 화면에는 숫자(1,568,000원)로 */
 function wonDigits(t) {
   const D = { 영: 0, 공: 0, 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 칠: 7, 팔: 8, 구: 9 }, S4 = { 십: 10, 백: 100, 천: 1000 }, B = { 만: 1e4, 억: 1e8, 조: 1e12 };
@@ -2880,7 +2886,7 @@ function liveEnd(silent) {
   try { camStop(); } catch (e) {}
   try { $('live').classList.remove('conn'); } catch (e) {}
   try { LIVE.busyOn = false; Busy.all(); } catch (e) {}
-  if (!LIVE.on && !silent) return; LIVE.ending = true; LIVE.on = false; try { LIVE.keep = false; window.SimApp && SimApp.liveKeep && SimApp.liveKeep(false); } catch (e) {} try { pmExtractSoon(2500); } catch (e) {}
+  if (!LIVE.on && !silent) return; LIVE.ending = true; LIVE.on = false; scSync(); try { LIVE.keep = false; window.SimApp && SimApp.liveKeep && SimApp.liveKeep(false); } catch (e) {} try { pmExtractSoon(2500); } catch (e) {}
   try { LIVE.ws && LIVE.ws.close(1000); } catch (e) {} LIVE.ws = null; LIVE.ready = false; liveFlush();
   try { LIVE.node && (LIVE.node.port.onmessage = null, LIVE.node.disconnect()); } catch (e) {} LIVE.node = null;
   try { LIVE.stream && LIVE.stream.getTracks().forEach(t => t.stop()); } catch (e) {} LIVE.stream = null;

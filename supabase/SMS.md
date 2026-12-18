@@ -13,7 +13,7 @@ SoCool(assistant 플레이버) · SIM Tools(full 플레이버) 앱이 폰으로 
 
 - 앱에 들어 있는 publishable/anon 키로는 이 테이블을 읽거나 쓸 수 없습니다.
 - 쓰기 키가 유출돼도 읽기는 불가능합니다(쓰기 창구는 건수만 돌려줌). 읽기 키는 앱에 넣지 않습니다.
-- 두 함수 모두 시크릿이 없으면 `503 not configured` 로 닫혀 있습니다.
+- 두 함수 모두 키를 확인할 수 없으면 `503 not configured`, 키가 틀리면 `403 forbidden` 입니다.
 
 ## 1) 테이블 (이미 적용됨)
 
@@ -30,15 +30,25 @@ supabase functions deploy sms-ingest --project-ref gpqlximhoqdybcewdfde --no-ver
 supabase functions deploy sms-read   --project-ref gpqlximhoqdybcewdfde --no-verify-jwt
 ```
 
-## 3) 시크릿 (직접 설정 필요)
+## 3) 키 (Supabase Vault 에 등록됨)
 
-```bash
-openssl rand -hex 32   # → SMS_INGEST_KEY 값(폰에 넣을 활성화 코드)
-openssl rand -hex 32   # → SMS_READ_KEY 값(피클에 넣을 조회 키)
-supabase secrets set --project-ref gpqlximhoqdybcewdfde SMS_INGEST_KEY=<값1> SMS_READ_KEY=<값2>
+키는 `supabase/migrations/20261218010000_sms_keys_vault.sql` 이 Vault 에 무작위로 만들어 두었습니다(값은 저장소에 없음).
+Vault 시크릿은 Edge Function 의 `Deno.env` 로 들어가지 않으므로, 함수는 service role 전용 RPC `public.sms_key_ok(name, given)` 로
+키가 맞는지만 확인합니다(키 값은 돌려주지 않고 true/false 만). Edge Function 시크릿에 같은 이름이 있으면 그쪽이 우선합니다.
+
+값 확인(SQL Editor):
+
+```sql
+select name, decrypted_secret from vault.decrypted_secrets where name in ('SMS_INGEST_KEY','SMS_READ_KEY');
 ```
 
-(대시보드: Project Settings → Edge Functions → Secrets 에서 같은 이름으로 추가해도 됩니다. 16자 이상이어야 합니다.)
+키 교체(유출 의심 시):
+
+```sql
+select vault.update_secret((select id from vault.secrets where name = 'SMS_READ_KEY'), encode(extensions.gen_random_bytes(24), 'hex'));
+```
+
+(SMS_INGEST_KEY 를 바꾸면 폰에서 '문자 서버 저장'을 껐다가 새 코드로 다시 켜야 합니다.)
 
 ## 4) 폰에서 켜기
 

@@ -1,5 +1,5 @@
 // sms-ingest — SoCool / SIM Tools 앱이 휴대폰 수신 문자(SMS/MMS)를 올리는 쓰기 전용 창구.
-// 인증: 헤더 x-sms-ingest-key == 시크릿 SMS_INGEST_KEY (앱에는 들어 있지 않고, 폰에서 '활성화 코드'로 한 번 입력)
+// 인증: 헤더 x-sms-ingest-key == 시크릿 SMS_INGEST_KEY (Edge Function 시크릿, 없으면 Supabase Vault 의 같은 이름) (앱에는 들어 있지 않고, 폰에서 '활성화 코드'로 한 번 입력)
 // 요청: POST { device?: string, rows: Row[] }   (rows 비우면 키 확인만)
 // 응답: { ok, received, inserted }  — 저장된 문자는 절대 돌려주지 않는다(이 키로는 읽을 수 없음).
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -21,6 +21,15 @@ async function keyOk(given: string, want: string | undefined) {
   let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return x === 0;
 }
+// 키 확인: Edge Function 시크릿(Deno.env)이 있으면 그것으로, 없으면 Supabase Vault(public.sms_key_ok, service role 전용 RPC)로.
+async function auth(given: string, name: string): Promise<"ok" | "bad" | "none"> {
+  const env = Deno.env.get(name);
+  if (env) return (await keyOk(given, env)) ? "ok" : "bad";
+  if (!given || given.length < 16) return "bad";
+  const { data, error } = await db.rpc("sms_key_ok", { p_name: name, p_given: given });
+  if (error) return "none";
+  return data === true ? "ok" : "bad";
+}
 const str = (v: unknown, max: number) => (v == null ? null : String(v).slice(0, max));
 const int = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && v !== null && v !== "" ? Math.trunc(n) : null; };
 const ms = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n > 946684800000 && n < 4102444800000 ? n : null; };   // 2000~2100년
@@ -28,9 +37,9 @@ const ms = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
-  const want = Deno.env.get("SMS_INGEST_KEY");
-  if (!want) return json({ error: "not configured" }, 503);
-  if (!(await keyOk(req.headers.get("x-sms-ingest-key") || "", want))) return json({ error: "forbidden" }, 403);
+  const st = await auth(req.headers.get("x-sms-ingest-key") || "", "SMS_INGEST_KEY");
+  if (st === "none") return json({ error: "not configured" }, 503);
+  if (st !== "ok") return json({ error: "forbidden" }, 403);
 
   let b: Any; try { b = await req.json(); } catch { return json({ error: "bad json" }, 400); }
   const list = Array.isArray(b?.rows) ? b.rows : [];

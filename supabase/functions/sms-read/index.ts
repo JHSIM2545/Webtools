@@ -1,5 +1,5 @@
 // sms-read — 외부(피클 등)가 저장된 수신 문자를 주기적으로 가져가는 읽기 전용 창구.
-// 인증: 헤더 x-sms-read-key == 시크릿 SMS_READ_KEY (앱에는 절대 넣지 않는다)
+// 인증: 헤더 x-sms-read-key == 시크릿 SMS_READ_KEY (Edge Function 시크릿, 없으면 Supabase Vault 의 같은 이름) (앱에는 절대 넣지 않는다)
 // 요청: GET  ?after_id=<마지막으로 받은 id>&limit=<1~500, 기본 100>&since=<ISO 시각>&sender=<발신번호 일부>&slot=<0|1>&esim=<true|false>
 //       또는 POST 같은 이름의 JSON 본문
 // 응답: { ok, count, rows:[...](id 오름차순), next_after_id }  → 다음 조회 때 after_id=next_after_id 로 부르면 새 문자만 온다.
@@ -22,14 +22,23 @@ async function keyOk(given: string, want: string | undefined) {
   let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return x === 0;
 }
+// 키 확인: Edge Function 시크릿(Deno.env)이 있으면 그것으로, 없으면 Supabase Vault(public.sms_key_ok, service role 전용 RPC)로.
+async function auth(given: string, name: string): Promise<"ok" | "bad" | "none"> {
+  const env = Deno.env.get(name);
+  if (env) return (await keyOk(given, env)) ? "ok" : "bad";
+  if (!given || given.length < 16) return "bad";
+  const { data, error } = await db.rpc("sms_key_ok", { p_name: name, p_given: given });
+  if (error) return "none";
+  return data === true ? "ok" : "bad";
+}
 const COLS = "id,kind,sender,body,subject,has_attachment,received_at,sent_at,sim_slot,subscription_id,recipient,is_esim,carrier,source,created_at";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "GET" && req.method !== "POST") return json({ error: "method" }, 405);
-  const want = Deno.env.get("SMS_READ_KEY");
-  if (!want) return json({ error: "not configured" }, 503);
-  if (!(await keyOk(req.headers.get("x-sms-read-key") || "", want))) return json({ error: "forbidden" }, 403);
+  const st = await auth(req.headers.get("x-sms-read-key") || "", "SMS_READ_KEY");
+  if (st === "none") return json({ error: "not configured" }, 503);
+  if (st !== "ok") return json({ error: "forbidden" }, 403);
 
   let p: Any = Object.fromEntries(new URL(req.url).searchParams);
   if (req.method === "POST") { try { p = { ...p, ...(await req.json()) }; } catch { /* 쿼리만 사용 */ } }

@@ -330,7 +330,8 @@ public final class BriefReceiver extends BroadcastReceiver {
         String err;
         if ("sys".equals(id)) { AlarmReceiver.sysTone(c, true, 0); return; }
         if ("tts".equals(id)) { sayName(c, usage); return; }
-        if (SoCoolSound.SOUND_ID.equals(id)) err = playMp(c, null, R.raw.socool_notify, usage);   // 쏘쿨 알림음
+        if (SoCoolSound.SOUND_ID.equals(id)) err = playMp(c, null, R.raw.socool_notify, usage);   // 쏘쿨 알림음(기본)
+        else if (SoCoolSound.BABY_ID.equals(id)) err = playMp(c, null, R.raw.socool_baby, usage);   // 쏘쿨 알림음(아기 목소리)
         else if ("voice".equals(id) && voiceFile(c).exists() && voiceFile(c).length() > 1000) err = playMp(c, voiceFile(c), 0, usage);
         else {
             int res = c.getResources().getIdentifier("brief_s_" + id, "raw", c.getPackageName());

@@ -683,6 +683,7 @@ const BriefSnd = (() => {
   const src = () => {
     const id = ls.get('SIMAS_ASND', '') || 'socool';
     if (id === 'socool') return 'brief-sounds/socool_notify.mp3';
+    if (id === 'socool_baby') return 'brief-sounds/socool_baby.mp3';
     let v = ''; try { v = localStorage.getItem('simbrief.voice') || ''; } catch (e) {}
     if (id === 'voice' && v) return 'data:audio/wav;base64,' + v;
     return 'brief-sounds/brief_s_' + (/^(chime|pop|bell|harp|game|morning|synth)$/.test(id) ? id : 'chime') + '.wav';
@@ -5236,7 +5237,7 @@ function setVoice() {
   smBind(bd, 'v_vol', e => { LIVE.vol = +e.value; ls.set('SIMAS_LIVE_VOL', String(LIVE.vol)); if (LIVE.gain) LIVE.gain.gain.value = LIVE.vol; try { $('liveVol').value = LIVE.vol; } catch (x) {} bd.querySelector('#v_volv').textContent = e.value; }, 'input');
 }
 
-const AL_SND = [['socool', '쏘쿨 알림음 (기본)'], ['sys', '시스템 알람음'], ['tts', '심툴즈 (폰 음성)'], ['chime', '차임'], ['pop', '팝'], ['bell', '벨'], ['harp', '하프'], ['game', '게임'], ['morning', '모닝'], ['synth', '신스']];
+const AL_SND = [['socool', '쏘쿨 알림음 (기본)'], ['socool_baby', '쏘쿨 알림음 (아기 목소리)'], ['sys', '시스템 알람음'], ['tts', '심툴즈 (폰 음성)'], ['chime', '차임'], ['pop', '팝'], ['bell', '벨'], ['harp', '하프'], ['game', '게임'], ['morning', '모닝'], ['synth', '신스']];
 function alPreview(id) {
   try { if (window.SimBrief && SimBrief.preview) return SimBrief.preview(id || ''); } catch (e) {}
   const keep = ls.get('SIMAS_ASND', ''); ls.set('SIMAS_ASND', id || ''); BriefSnd.play(); setTimeout(() => ls.set('SIMAS_ASND', keep), 400);

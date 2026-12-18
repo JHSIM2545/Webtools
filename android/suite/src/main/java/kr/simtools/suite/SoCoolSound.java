@@ -15,7 +15,8 @@ import android.os.Build;
 final class SoCoolSound {
     private SoCoolSound() {}
 
-    static final String SOUND_ID = "socool";   // 알람 소리 설정 값(웹 화면 AL_SND / BriefReceiver.play)
+    static final String SOUND_ID = "socool";   // 알람 소리 설정 값(웹 화면 AL_SND / BriefReceiver.play) — 기본 "쏘쿨 쏘쿨"(socool_notify)
+    static final String BABY_ID = "socool_baby";   // 고를 수 있는 다른 쏘쿨 알림음: "쏘~쿨!" 아기 목소리(socool_baby)
 
     static Uri uri(Context c) { return Uri.parse("android.resource://" + c.getPackageName() + "/raw/socool_notify"); }
 

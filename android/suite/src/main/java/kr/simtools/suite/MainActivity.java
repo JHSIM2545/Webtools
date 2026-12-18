@@ -247,6 +247,7 @@ public class MainActivity extends Activity {
         ScanExtra.attach(this, web);
         PipExtra.attach(this, web);
         BriefExtra.attach(this, web);
+        EdgeExtra.attach(this, web);
         KakaoExtra.attach(this, web, key);
         handleAuth(getIntent());
         handleShare(getIntent());

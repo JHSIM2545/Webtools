@@ -1984,7 +1984,7 @@ const Busy = (() => {
   return { start, stop, all, isOn: () => n > 0 };
 })();
 // SoCool 단독 앱: 상단 정중앙 아이콘 — 대기 중엔 로봇, 생각·작업·듣는 중엔 노트북 GIF + 상태 알약
-function scSync() { try { if (!window.__scState) return; let t = ''; if (Busy.isOn()) t = window.__scBusyTxt || '생각 중…'; else if (listening || (typeof LIVE !== 'undefined' && LIVE.on)) t = '듣고 있어요…'; window.__scState(t); } catch (e) {} }
+function scSync() { try { if (!window.__scState) return; let t = ''; if (Busy.isOn()) t = window.__scBusyTxt || '생각 중…'; else if (typeof LIVE !== 'undefined' && LIVE.on && LIVE.srcs && LIVE.srcs.length) t = '말하는 중…'; else if (listening || (typeof LIVE !== 'undefined' && LIVE.on)) t = '듣고 있어요…'; window.__scState(t); } catch (e) {} }
 async function chatApply(text, out) {   // AI 답(CMD/SAY)을 처리한다. true=처리함, false=기본 엔진으로
   const line = out.split('\n').map(x => x.trim()).find(x => /^(CMD|SAY)\s*:/i.test(x)) || ('SAY: ' + out.split('\n')[0]);
   const body = line.replace(/^(CMD|SAY)\s*:\s*/i, '').trim();
@@ -2764,7 +2764,8 @@ function liveMsg(m) {
   if (sc.turnComplete) { LIVE.lastTx = 0; LIVE.uTx = ''; LIVE.drop = false; if (LIVE.busyOn) { LIVE.busyOn = false; Busy.all(); } liveTurnEnd(); }
 }
 function liveOpen() {
-  const ph = gKey(); LIVE.ready = false;
+  if (vEngine() === 'pipe') return vpOpen();
+  LIVE.vp = false; const ph = gKey(); LIVE.ready = false;
   const ws = new WebSocket(LURL); LIVE.ws = ws;
   ws.onopen = () => { try { ws.send(JSON.stringify({ auth: { phone: ph, resume: LIVE.handle || undefined } })); } catch (e) {} };
   ws.onmessage = async ev => { let t = ev.data; if (t instanceof Blob) t = await t.text(); try { liveMsg(JSON.parse(t)); } catch (e) {} };
@@ -2778,6 +2779,234 @@ function liveReconnect(why) {
   LIVE.reconnecting = true; liveSet('다시 연결하는 중…', '🔄', false);
   const old = LIVE.ws; LIVE.ws = null; try { old && old.close(); } catch (e) {}
   const sid = LIVE.sid; setTimeout(() => { if (LIVE.sid !== sid) return; LIVE.reconnecting = false; if (LIVE.on && !LIVE.ending) liveOpen(); }, 600 * LIVE.retries);
+}
+/* ===== 음성 대화 기본 엔진(파이프라인): Groq Whisper 받아쓰기 → Groq LLM(웹검색·도구) → 문장 단위 TTS(ElevenLabs → Edge 선희)
+   Gemini Live 는 설정에서 'Gemini 실시간'을 고른 경우에만 쓴다. 기존 liveMsg·말풍선·로컬 명령·바지인 코드를 그대로 재사용하려고
+   assistant-live 웹소켓과 같은 모양의 가짜 소켓(LIVE.ws)을 끼워 넣는다. */
+const VURL = window.SIMAS_VOICE_URL || 'https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-voice';
+const vEngine = () => (ls.get('SIMAS_VENG', 'pipe') === 'gemini' ? 'gemini' : 'pipe');
+const VNAMES = { jessica: '제시카', bella: '벨라', sunhi: '선희', injoon: '인준' };
+const vVoice = () => { const v = ls.get('SIMAS_VVOICE', 'jessica'); return VNAMES[v] ? v : 'jessica'; };
+const VP = { sid: -1, hist: [], extra: [], tok: 0, active: false, ac: null, q: [], pumping: false, said: '', last: 0, noEleven: 0, eid: 0, lastEng: '', sttQ: Promise.resolve(), toolRes: null,
+  seg: { on: false, pre: [], buf: [], vm: 0, vt: 0, sil: 0, tot: 0, nf: 0.01, bg: 0 } };
+const VP_NUM = '[운영 지침] 숫자·금액·시각·날짜·환율·수량은 한글로 풀어 쓰지 말고 반드시 아라비아 숫자로 쓴다(예: 1,349.90원, 3시 30분, 25도). 검색·도구 결과의 숫자는 소수점과 단위까지 정확히 그대로 옮기고 임의로 바꾸거나 반올림하지 않는다.';
+const vpNorm = s => String(s || '').toLowerCase().replace(/[^가-힣a-z0-9]/g, '');
+function vpEcho(t) {   // 방금 AI가 한 말을 마이크가 다시 받아쓴 경우(스피커 에코)는 버린다
+  const n = vpNorm(t), s = VP.said; if (n.length < 3 || !s) return false;
+  if (s.includes(n)) return true;
+  if (n.length < 6) return false;
+  let hit = 0, tot = 0; for (let i = 0; i + 2 <= n.length; i++) { tot++; if (s.includes(n.substr(i, 2))) hit++; }
+  return tot > 0 && hit / tot >= 0.8 && n.length >= 8;
+}
+function vpOpen() {
+  LIVE.ready = false; LIVE.vp = true;
+  if (VP.sid !== LIVE.sid) {
+    VP.sid = LIVE.sid; const keep = Date.now() - VP.last < 600000 && VP.hist.length;
+    if (!keep) { VP.hist = []; VP.extra = []; VP.said = ''; LIVE.pmSent = false; }
+    VP.seg = { on: false, pre: [], buf: [], vm: 0, vt: 0, sil: 0, tot: 0, nf: 0.01, bg: 0 };
+  }
+  const ws = { readyState: 1, send: s => vpSend(s), close() { ws.readyState = 3; if (LIVE.ws === ws || !LIVE.ws) vpCancel(); } };
+  LIVE.ws = ws;
+  setTimeout(() => { if (LIVE.ws === ws && LIVE.on) liveMsg({ ready: true }); }, 30);
+}
+function vpSend(s) {
+  let o; try { o = JSON.parse(s); } catch (e) { return; }
+  if (o.realtimeInput && o.realtimeInput.audio) { try { vpAudio(unb64(o.realtimeInput.audio.data)); } catch (e) {} return; }
+  if (o.toolResponse) { const f = VP.toolRes; VP.toolRes = null; if (f) f(o.toolResponse.functionResponses || []); return; }
+  if (o.clientContent) {
+    let last = '', greet = false;
+    (o.clientContent.turns || []).forEach(t => {
+      const tx = (t.parts || []).map(p => p.text || '').join('\n').trim(); if (!tx) return;
+      if (t.role === 'model') { if (/^네, (기억하고 있을게요|알겠어요)/.test(tx)) return; vpPush('assistant', tx); return; }
+      if (/^\[운영 지침\]|^\[사용자 기억|\[말하기 규칙\]/.test(tx)) { if (!VP.extra.includes(tx)) VP.extra.push(tx); return; }
+      if (o.clientContent.turnComplete && t === o.clientContent.turns[o.clientContent.turns.length - 1]) { last = tx; greet = /^\[대화 시작\]/.test(tx); return; }
+      vpPush('user', tx);
+    });
+    if (o.clientContent.turnComplete && last) vpTurnText(last, greet);
+  }
+}
+function vpPush(role, content) {
+  const h = VP.hist, p = h[h.length - 1];
+  if (p && p.role === role && typeof p.content === 'string' && !p.tool_calls) p.content += '\n' + content; else h.push({ role, content });
+  VP.last = Date.now();
+}
+function vpMsgs() {
+  let m = VP.hist.slice(-36); while (m.length && m[0].role !== 'user') m.shift(); return m;
+}
+function vpExtra() {
+  const all = VP.extra.join('\n\n'), out = [VP_NUM]; for (let i = 0; i < all.length && out.length < 6; i += 3400) out.push(all.slice(i, i + 3400)); return out;
+}
+/* 마이크 조각(16kHz 100ms) → 말 구간 분리 */
+function vpAudio(ab) {
+  const pc = new Int16Array(ab); let q = 0; for (let i = 0; i < pc.length; i += 4) { const x = pc[i] / 32768; q += x * x; }
+  const lv = Math.sqrt(q / Math.ceil(pc.length / 4)), S = VP.seg, busy = VP.active || LIVE.srcs.length || VP.q.length;
+  const voiced = lv > (busy ? Math.max(0.04, S.nf * 3) : Math.max(0.018, S.nf * 2.4));
+  if (!voiced) S.nf = Math.min(0.05, S.nf * 0.97 + lv * 0.03);
+  if (busy && voiced) { S.bg += 100; const BL = ls.get('SIMAS_BARGE_LV', '2'); if (!LIVE.speaker && ls.get('SIMAS_BARGE', '1') === '1' && S.bg >= (BL === '3' ? 300 : BL === '1' ? 500 : 400)) { S.bg = 0; vpBarge(); } } else if (!voiced) S.bg = 0;
+  if (!S.on) {
+    S.pre.push(ab); if (S.pre.length > 4) S.pre.shift();
+    if (voiced) { S.vm += 100; if (S.vm >= 200) { S.on = true; S.buf = S.pre.slice(); S.pre = []; S.sil = 0; S.tot = S.buf.length * 100; S.vt = S.vm; } } else S.vm = 0;
+    return;
+  }
+  S.buf.push(ab); S.tot += 100; if (voiced) { S.sil = 0; S.vt += 100; } else S.sil += 100;
+  if (S.sil >= 800 || S.tot >= 25000) { const b = S.buf, vt = S.vt; VP.seg = { on: false, pre: [], buf: [], vm: 0, vt: 0, sil: 0, tot: 0, nf: S.nf, bg: 0 }; if (vt >= 400) VP.sttQ = VP.sttQ.then(() => vpStt(b)).catch(() => {}); }
+}
+function vpWav(chunks) {
+  let n = 0; chunks.forEach(c => { n += c.byteLength; }); const o = new Uint8Array(44 + n), dv = new DataView(o.buffer);
+  const w = (p, s) => { for (let i = 0; i < s.length; i++) o[p + i] = s.charCodeAt(i); };
+  w(0, 'RIFF'); dv.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 16000, true); dv.setUint32(28, 32000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, n, true);
+  let p = 44; chunks.forEach(c => { o.set(new Uint8Array(c), p); p += c.byteLength; }); return o;
+}
+async function vpStt(chunks) {
+  if (!LIVE.on || LIVE.muted) return;
+  let j = null;
+  try {
+    const r = await fetch(VURL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: gKey(), op: 'stt', audio: b64(vpWav(chunks)), ext: 'wav' }) });
+    if (r.status === 403) { liveMsg({ error: 'forbidden' }); return; }
+    if (r.status === 429) { toast('받아쓰기 요청이 많아요. 잠시 후 다시 말씀해 주세요', 3500); return; }
+    if (!r.ok) return; j = await r.json();
+  } catch (e) { return; }
+  const t = String(j && j.text || '').trim(); if (t.length < 2 || !LIVE.on) return;
+  if (vpEcho(t)) return;
+  vpTurnUser(t);
+}
+function vpCancel() {
+  VP.tok++; VP.active = false; VP.q = []; try { VP.ac && VP.ac.abort(); } catch (e) {} VP.ac = null; VP.toolRes = null;
+  try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
+}
+function vpBarge() {
+  if (!(VP.active || LIVE.srcs.length || VP.q.length)) return;
+  vpCancel(); liveFlush(); liveMsg({ serverContent: { interrupted: true } });
+}
+async function vpTurnUser(text) {
+  const was = VP.active || LIVE.srcs.length || VP.q.length; vpCancel(); if (was) { liveFlush(); liveMsg({ serverContent: { interrupted: true } }); }
+  const tok = VP.tok;
+  liveMsg({ serverContent: { inputTranscription: { text } } });
+  await new Promise(r => setTimeout(r, 520));   // 로컬 명령(라디오·내비 안내음 등) 판정이 끝날 때까지 잠깐 기다린다
+  if (tok !== VP.tok || !LIVE.on) return;
+  if (LIVE.drop) { liveMsg({ serverContent: { turnComplete: true } }); return; }
+  vpPush('user', text); vpRun(tok);
+}
+function vpTurnText(text, greet) {
+  const was = VP.active || LIVE.srcs.length || VP.q.length; vpCancel(); if (was) { liveFlush(); liveMsg({ serverContent: { interrupted: true } }); }
+  const tok = VP.tok; vpPush('user', text); const ref = VP.hist[VP.hist.length - 1]; vpRun(tok, greet ? ref : null);
+}
+const vpEmoji = /[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}]/gu;
+function vpSay(s, tok) {
+  s = String(s || '').trim(); if (!s) return;
+  VP.said = (VP.said + vpNorm(s)).slice(-600);
+  liveMsg({ serverContent: { outputTranscription: { text: s + ' ' } } });
+  const t = s.replace(vpEmoji, '').replace(/[*_`#>|]/g, '').trim(); if (!/[가-힣a-zA-Z0-9]/.test(t)) return;
+  VP.q.push({ t, p: vpTts(t.slice(0, 380), tok) }); vpPump(tok);
+}
+async function vpPump(tok) {
+  if (VP.pumping) return; VP.pumping = true;
+  try {
+    while (VP.q.length && tok === VP.tok) {
+      const it = VP.q[0], r = await it.p; if (tok !== VP.tok) break; VP.q.shift();
+      if (r && r.buf) vpPlayBuf(r.buf, r.label); else if (r && r.speak) await vpSpeakDev(r.speak, tok);
+    }
+  } finally { VP.pumping = false; }
+}
+function vpPlayBuf(buf, label) {
+  const o = LIVE.octx; if (!o || LIVE.drop || !LIVE.on) return;
+  const src = o.createBufferSource(); src.buffer = buf; src.connect(LIVE.gain || o.destination);
+  const t = Math.max(o.currentTime + 0.02, LIVE.nextT); src.start(t); LIVE.nextT = t + buf.duration;
+  LIVE.srcs.push(src); src.onended = () => { LIVE.srcs = LIVE.srcs.filter(x => x !== src); if (!LIVE.srcs.length) { LIVE.quietUntil = Date.now() + 500; if (LIVE.on) liveSet('듣고 있어요', '🎙', false); } };
+  clearTimeout(LIVE.meT); if (LIVE.busyOn) { LIVE.busyOn = false; Busy.all(); }
+  liveSet('말하는 중' + (label ? ' · ' + label : ''), '🔊', true);
+}
+function vpSpeakDev(text, tok) {
+  return new Promise(res => {
+    try {
+      const idle = () => { if (tok !== VP.tok) return res(); if (LIVE.srcs.length) return setTimeout(idle, 120); const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; if (typeof koVoice !== 'undefined' && koVoice) u.voice = koVoice; u.onend = u.onerror = () => res(); setTimeout(res, 15000); liveSet('말하는 중 · 기기 음성', '🔊', true); speechSynthesis.speak(u); };
+      idle();
+    } catch (e) { res(); }
+  });
+}
+const EDGE_CB = {};
+window.__edgeMp3 = (id, b, err) => { const f = EDGE_CB[id]; delete EDGE_CB[id]; if (f) f(b || null, err); };
+function vpEdgeNative(text, voice) {
+  return new Promise(res => {
+    const id = 'e' + (++VP.eid), to = setTimeout(() => { delete EDGE_CB[id]; res(null); }, 9000);
+    EDGE_CB[id] = b => { clearTimeout(to); res(b); };
+    try { SimEdge.fetch(id, text, voice, 5); } catch (e) { clearTimeout(to); delete EDGE_CB[id]; res(null); }
+  });
+}
+async function vpTtsSrv(body) {
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 12000);
+  try {
+    const r = await fetch(VURL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ phone: gKey(), op: 'tts' }, body)), signal: ac.signal });
+    const j = await r.json().catch(() => ({})); return r.ok && j.audio ? j : { fell: j.fell || j.error || 'tts_fail' };
+  } catch (e) { return { fell: 'timeout' }; } finally { clearTimeout(to); }
+}
+async function vpDecode(b) { try { return await LIVE.octx.decodeAudioData(unb64(b)); } catch (e) { return null; } }
+async function vpTts(text, tok) {
+  const v = vVoice(), eleven = v === 'jessica' || v === 'bella', native = !!(window.SimEdge && SimEdge.fetch);
+  if (eleven && Date.now() > VP.noEleven) {
+    const j = await vpTtsSrv({ text, voice: v, noEdge: true });
+    if (tok !== VP.tok) return null;
+    if (j.audio) { const buf = await vpDecode(j.audio); if (buf) { VP.lastEng = 'eleven'; return { buf, label: VNAMES[v] }; } }
+    const why = j.fell || 'tts_fail', hard = /quota|auth|paid_plan|limit|no_key/.test(why);
+    VP.noEleven = Date.now() + (hard ? 30 * 60000 : 30000);   // 한도·인증 문제면 30분 동안 ElevenLabs 를 건너뛴다
+    if (VP.lastEng !== 'edge') { VP.lastEng = 'edge'; try { toast(VNAMES[v] + ' 목소리를 쓸 수 없어 선희 목소리로 이어가요', 3500); } catch (e) {} }
+  }
+  const ev = v === 'injoon' ? 'ko-KR-InJoonNeural' : 'ko-KR-SunHiNeural', lab = v === 'injoon' ? '인준' : '선희';
+  if (native) { const b = await vpEdgeNative(text, ev); if (tok !== VP.tok) return null; if (b) { const buf = await vpDecode(b); if (buf) { VP.lastEng = 'edge'; return { buf, label: lab }; } } }
+  else { const j = await vpTtsSrv({ text, voice: v === 'injoon' ? 'injoon' : 'sunhi', noEleven: true }); if (tok !== VP.tok) return null; if (j.audio) { const buf = await vpDecode(j.audio); if (buf) { VP.lastEng = 'edge'; return { buf, label: lab }; } } }
+  return { speak: text };
+}
+async function vpRun(tok, greetRef) {
+  VP.active = true; const ac = new AbortController(); VP.ac = ac;
+  let pend = '', fail = '';
+  const cut = force => {
+    for (;;) {
+      pend = pend.replace(/^\s+/, ''); if (!pend) return;
+      const m = pend.match(force ? /^([\s\S]*?[.!?。？！…]+["'”’)\]]*)(\s+|$)/ : /^([\s\S]*?[.!?。？！…]+["'”’)\]]*)\s+/);
+      let s = '';
+      if (m) { s = m[1]; pend = pend.slice(m[0].length); }
+      else if (pend.length > 70) { const k = Math.max(pend.lastIndexOf(',', 70), pend.lastIndexOf(' ', 70)); const at = k > 20 ? k + 1 : 70; s = pend.slice(0, at); pend = pend.slice(at); }
+      else if (force) { s = pend; pend = ''; }
+      else return;
+      vpSay(s, tok);
+    }
+  };
+  try {
+    for (let round = 0; round < 4 && tok === VP.tok; round++) {
+      const r = await fetch(VURL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal, body: JSON.stringify({ phone: gKey(), op: 'chat', messages: vpMsgs(), extra: vpExtra() }) });
+      if (tok !== VP.tok) return;
+      if (r.status === 403) { liveMsg({ error: 'forbidden' }); return; }
+      if (r.status === 429) { fail = '오늘 음성 대화 한도에 도달했어요'; break; }
+      if (!r.ok || !r.body) { fail = '서버에 연결하지 못했어요'; break; }
+      const rd = r.body.getReader(), dec = new TextDecoder(); let sb = '', tools = null, done = false;
+      for (;;) {
+        const { value, done: dn } = await rd.read(); if (dn) break; if (tok !== VP.tok) { try { rd.cancel(); } catch (e) {} return; }
+        sb += dec.decode(value, { stream: true });
+        let i; while ((i = sb.indexOf('\n\n')) >= 0) {
+          const line = sb.slice(0, i); sb = sb.slice(i + 2); if (line.indexOf('data:') !== 0) continue; let ev; try { ev = JSON.parse(line.slice(5)); } catch (e) { continue; }
+          if (ev.d) { pend += ev.d; cut(false); }
+          else if (ev.status === 'search') { if (!LIVE.busyOn) LIVE.busyOn = true; Busy.start('찾아보는 중'); liveSet('웹에서 찾아보는 중…', '🔎', false); }
+          else if (ev.tools) { tools = ev; VP.hist.push.apply(VP.hist, ev.hist || []); }
+          else if (ev.done) { done = true; VP.hist.push.apply(VP.hist, ev.hist || []); }
+          else if (ev.error) { fail = '답변을 만들지 못했어요'; }
+        }
+      }
+      cut(true);
+      if (fail || tok !== VP.tok) break;
+      if (!tools) break;
+      const calls = tools.tools || [], resp = await new Promise(res => { VP.toolRes = res; setTimeout(() => { if (VP.toolRes === res) { VP.toolRes = null; res([]); } }, 90000); liveTools(calls); });
+      if (tok !== VP.tok) return;
+      calls.forEach(c => { const x = resp.find(y => y.id === c.id); VP.hist.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(x ? x.response : { ok: false, error: 'no result' }).slice(0, 5000) }); });
+      VP.last = Date.now();
+    }
+  } catch (e) { if (tok !== VP.tok) return; fail = fail || '연결이 불안정해요'; }
+  if (tok !== VP.tok) return;
+  if (fail) { try { toast(fail + '. 다시 말씀해 주세요', 3500); } catch (e) {} }
+  while ((VP.q.length || VP.pumping) && tok === VP.tok) await new Promise(r => setTimeout(r, 80));
+  if (tok !== VP.tok) return;
+  VP.active = false; VP.last = Date.now();
+  if (greetRef) { const i = VP.hist.indexOf(greetRef); if (i >= 0) VP.hist.splice(i, 1); }
+  liveMsg({ serverContent: { turnComplete: true } });
 }
 const MIC_DENIED = '이 기기의 브라우저가 마이크 사용을 허용하지 않아요.';
 async function micAdvice() {   // 크롬이 기억하는 마이크 권한 상태에 맞는 안내
@@ -2864,7 +3093,7 @@ async function liveStart() {
         const k = Math.max(LIVE.echoK || 1, .3), BL = ls.get('SIMAS_BARGE_LV', '2'), thr = BL === '3' ? Math.max(0.045, o * k * 1.6 + 0.03) : BL === '1' ? Math.max(0.10, o * k * 2.4 + 0.05) : Math.max(0.07, o * k * 2.0 + 0.04);   // 예전(0.12·×2.4+0.05)은 너무 높아 사람 목소리로는 거의 안 끊겼다
         if (m > thr) LIVE.bargeMs += 100; else { LIVE.bargeMs = Math.max(0, LIVE.bargeMs - 200); if (o > 0.02) { const r = m / o; LIVE.echoK = LIVE.echoK ? LIVE.echoK * 0.85 + Math.min(r, 6) * 0.15 : r; } }
         if (LIVE.bargeMs >= (ls.get('SIMAS_BARGE_LV', '2') === '3' ? 300 : ls.get('SIMAS_BARGE_LV', '2') === '1' ? 500 : 400)) {
-          LIVE.bargeMs = 0; LIVE.drop = true; liveFlush(); LIVE.quietUntil = 0; liveSet('듣고 있어요', '🎙', false);
+          LIVE.bargeMs = 0; LIVE.drop = true; liveFlush(); LIVE.quietUntil = 0; if (LIVE.vp) { vpBarge(); LIVE.drop = false; } liveSet('듣고 있어요', '🎙', false);
           const pre = LIVE.pre; LIVE.pre = []; pre.forEach(sendPcm);
         }
       } catch (e) {}
@@ -5227,6 +5456,8 @@ function setOpen(k) { ({ voice: setVoice, alarm: setAlarm, msgr: setMsgr, base: 
 
 function setVoice() {
   const bd = smOpen('🎙 음성대화',
+    smSel('v_eng', '음성 엔진', [['pipe', '기본 · 받아쓰기+AI+웹검색 (무료·저비용)'], ['gemini', 'Gemini 실시간 (유료 크레딧 필요)']], vEngine()) +
+    smSel('v_voice', '목소리', [['jessica', '제시카 (ElevenLabs)'], ['bella', '벨라 (ElevenLabs)'], ['sunhi', '선희 (무료)'], ['injoon', '인준 (무료)']], vVoice()) +
     smSw('v_tts', '음성 답변', '음성으로 물으면 음성으로 답해요', ttsOn) +
     smSw('v_greet', '먼저 인사하며 시작', '음성대화를 켜면 비서가 먼저 말을 걸어요', ls.get('SIMAS_LIVE_GREET', '1') === '1') +
     smSw('v_spk', '스피커폰 모드', '끄면 이어폰 모드(말하는 중에도 끼어들기 쉬워요)', LIVE.speaker) +
@@ -5236,6 +5467,8 @@ function setVoice() {
     '<div class="sm-r"><div class="tx"><b>음성대화 볼륨</b></div><input type="range" id="v_vol" min="1" max="4" step="0.5" value="' + LIVE.vol + '"><span id="v_volv" class="sm-v">' + LIVE.vol + '</span></div>' +
     '<div class="sm-r"><div class="tx"><b>마이크 선택</b><small>여러 마이크가 있을 때 고를 수 있어요</small></div><select id="v_mic"><option value="">자동</option></select></div>');
   (async () => { try { const ms = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId), sel = bd.querySelector('#v_mic'); if (!sel) return; sel.innerHTML = '<option value="">자동</option>' + ms.map((d, i) => '<option value="' + esc(d.deviceId) + '"' + (d.deviceId === LIVE.dev ? ' selected' : '') + '>' + esc(d.label || ('마이크 ' + (i + 1))) + '</option>').join(''); sel.onchange = async () => { LIVE.dev = sel.value; ls.set('SIMAS_LIVE_DEV', LIVE.dev); if (LIVE.on) { toast('마이크를 바꿔 다시 연결해요'); liveEnd(); await sleep(300); liveStart(); } else toast('다음 음성대화부터 적용돼요'); }; } catch (x) {} })();
+  smBind(bd, 'v_eng', e => { ls.set('SIMAS_VENG', e.value); if (LIVE.on) toast('다음 음성대화부터 적용돼요'); });
+  smBind(bd, 'v_voice', e => { ls.set('SIMAS_VVOICE', e.value); VP.noEleven = 0; });
   smBind(bd, 'v_tts', e => { ttsOn = e.checked; ls.set('SIMAS_TTS', ttsOn ? '1' : '0'); if (!ttsOn) stopSpeak(); });
   smBind(bd, 'v_greet', e => ls.set('SIMAS_LIVE_GREET', e.checked ? '1' : '0'));
   smBind(bd, 'v_spk', e => { LIVE.speaker = e.checked; ls.set('SIMAS_LIVE_SPK', e.checked ? '1' : '0'); try { spkLabel(); } catch (x) {} if (LIVE.on) toast('다음 음성대화부터 적용돼요'); });

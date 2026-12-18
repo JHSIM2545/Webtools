@@ -558,11 +558,11 @@ public final class BriefReceiver extends BroadcastReceiver {
         if (!m.optBoolean("on", false) && !m.optBoolean("test", false)) return;
         String[] t = morningText(c, m);
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        SoCoolSound.channel(c, "morning_sc", "쏘쿨 모닝톡", NotificationManager.IMPORTANCE_HIGH, "아침 인사·날씨·일정", "morning_v1");
+        SoCoolSound.channel(c, "morning_sc2", "쏘쿨 모닝톡", NotificationManager.IMPORTANCE_HIGH, "아침 인사·날씨·일정", "morning_v1");
         Intent open = new Intent(c, MainActivity.class).setData(android.net.Uri.parse("simtools://tool/assistant"));
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent tap = PendingIntent.getActivity(c, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "morning_sc") : new android.app.Notification.Builder(c);
+        android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "morning_sc2") : new android.app.Notification.Builder(c);
         nb.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(t[0]).setContentText(t[1])
                 .setStyle(new android.app.Notification.BigTextStyle().bigText(t[2])).setContentIntent(tap).setAutoCancel(true);
         if (Build.VERSION.SDK_INT < 26) nb.setPriority(android.app.Notification.PRIORITY_HIGH);

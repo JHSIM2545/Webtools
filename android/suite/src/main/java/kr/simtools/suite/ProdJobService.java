@@ -33,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ProdJobService extends Service {
     static final String BASE = "https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/";
-    private static final String PREFS = "simjobs", CH_RUN = "job_run", CH_DONE = "job_done_sc";
+    private static final String PREFS = "simjobs", CH_RUN = "job_run", CH_DONE = "job_done_sc2";
     private static final int ID_RUN = 1301;
     static volatile boolean vis = false;                                     // SIM Assistant 화면이 보이는 동안 true
     static final Map<Activity, Runnable> L = new ConcurrentHashMap<>();      // 떠 있는 화면에 '결과 왔다' 알리는 콜백

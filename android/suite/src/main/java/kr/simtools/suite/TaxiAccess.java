@@ -171,8 +171,8 @@ public class TaxiAccess extends AccessibilityService {
         String d = dest, f = fee; dest = null; fee = null; call = false;
         try {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            SoCoolSound.channel(this, "taxi_assist_sc", "대리 호출 도우미", NotificationManager.IMPORTANCE_HIGH, "카카오T 대리 호출 결과", "taxi_assist");
-            nm.notify(1304, new Notification.Builder(this, "taxi_assist_sc").setSmallIcon(android.R.drawable.ic_dialog_info).setAutoCancel(true)
+            SoCoolSound.channel(this, "taxi_assist_sc2", "대리 호출 도우미", NotificationManager.IMPORTANCE_HIGH, "카카오T 대리 호출 결과", "taxi_assist");
+            nm.notify(1304, new Notification.Builder(this, "taxi_assist_sc2").setSmallIcon(android.R.drawable.ic_dialog_info).setAutoCancel(true)
                 .setContentTitle(ok ? (called ? "대리 호출을 눌렀어요" : "도착지·요금을 설정했어요") : "대리 설정을 끝까지 못 했어요")
                 .setContentText(ok ? (called ? "카카오T에서 배정 상태를 확인해 주세요" : "요금과 위치를 확인하고 [대리 호출하기]는 직접 눌러 주세요") : "카카오T에서 남은 부분을 직접 선택해 주세요").build());
         } catch (Throwable e) { /* 무시 */ }

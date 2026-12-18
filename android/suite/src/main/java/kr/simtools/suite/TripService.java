@@ -32,7 +32,7 @@ import java.util.Calendar;
  */
 public class TripService extends Service {
     private static final String ETA_URL = "https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-trip";
-    private static final String CH_RUN = "trip_run", CH_ALERT = "trip_alert_sc";
+    private static final String CH_RUN = "trip_run", CH_ALERT = "trip_alert_sc2";
     private static final int ID_RUN = 1201, ID_ALERT = 1202;
 
     private volatile boolean running = false;

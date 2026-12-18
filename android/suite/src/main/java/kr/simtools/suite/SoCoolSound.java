@@ -10,7 +10,7 @@ import android.os.Build;
 /**
  * 쏘쿨 알림음("쏘~ 쿨~!", res/raw/socool_notify.mp3).
  * SIM Brief 알림음(brief_chime)과 구분되는 SoCool(SIM Assistant) 전용 소리. 알림 채널은 한 번 만든 뒤 소리를 바꿀 수 없으므로
- * 쏘쿨 알림음을 쓰는 채널은 새 ID(…_sc)로 만들고, 예전 채널은 지운다.
+ * 쏘쿨 알림음을 쓰는 채널은 새 ID(…_sc2: 2026-12 "쏘쿨 쏘쿨" 두 번 버전)로 만들고, 예전 채널(…_v1, …_sc)은 지운다.
  */
 final class SoCoolSound {
     private SoCoolSound() {}
@@ -29,6 +29,12 @@ final class SoCoolSound {
         try {
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) return;
+            // 소리 파일을 바꿀 때마다 채널 ID 끝 번호를 올린다(…_sc → …_sc2 → …). 그보다 앞선 쏘쿨 채널은 자동으로 지운다
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(.*_sc)(\\d*)$").matcher(id);
+            if (m.matches()) {
+                int v = m.group(2).isEmpty() ? 1 : Integer.parseInt(m.group(2));
+                for (int k = 1; k < v; k++) { String o = m.group(1) + (k == 1 ? "" : String.valueOf(k)); try { if (nm.getNotificationChannel(o) != null) nm.deleteNotificationChannel(o); } catch (Exception ignore) {} }
+            }
             for (String o : oldIds) { try { if (nm.getNotificationChannel(o) != null) nm.deleteNotificationChannel(o); } catch (Exception ignore) {} }
             if (nm.getNotificationChannel(id) != null) return;
             NotificationChannel ch = new NotificationChannel(id, name + " (쏘쿨 알림음)", importance);

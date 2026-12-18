@@ -98,10 +98,10 @@ public final class AlarmReceiver extends BroadcastReceiver {
     static void agenda(Context c, String title, String sub, long at) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        SoCoolSound.channel(c, "assist_agenda_sc", "SIM Assistant 일정 요약", NotificationManager.IMPORTANCE_DEFAULT, "아침 일정 요약", "assist_agenda_v1");
+        SoCoolSound.channel(c, "assist_agenda_sc2", "SIM Assistant 일정 요약", NotificationManager.IMPORTANCE_DEFAULT, "아침 일정 요약", "assist_agenda_v1");
         Intent open = new Intent(c, MainActivity.class).setData(Uri.parse("simtools://tool/assistant")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent tap = PendingIntent.getActivity(c, 8103, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "assist_agenda_sc") : new android.app.Notification.Builder(c);
+        android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "assist_agenda_sc2") : new android.app.Notification.Builder(c);
         String first = sub.contains("\n") ? sub.substring(0, sub.indexOf('\n')) : sub;
         nb.setSmallIcon(android.R.drawable.ic_menu_my_calendar).setContentTitle(title).setContentText(first).setStyle(new android.app.Notification.BigTextStyle().bigText(sub)).setAutoCancel(true).setContentIntent(tap);
         try { nm.notify(8200 + (int) ((at / 60000L) % 500L), nb.build()); } catch (Exception ignore) { /* 무시 */ }

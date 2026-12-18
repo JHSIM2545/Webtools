@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
  */
 final class PointStep {
     private PointStep() {}
-    private static final String PREF = "pointstep", CH = "point_step_sc";
+    private static final String PREF = "pointstep", CH = "point_step_sc2";
     private static final int GOAL = 8000, NID = 1303;
     private static final Pattern STEPS = Pattern.compile("([0-9][0-9,]{2,6})\\s*걸음");
 

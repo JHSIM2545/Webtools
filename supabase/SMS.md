@@ -1,7 +1,11 @@
 # 문자(SMS/MMS) 서버 저장
 
-SoCool(assistant 플레이버) · SIM Tools(full 플레이버) 앱이 폰으로 받은 문자를 Supabase 프로젝트 `gpqlximhoqdybcewdfde`의
-`public.sms_messages` 에 저장하고, 외부(피클 등)는 별도 읽기 창구로 새 문자를 가져갑니다.
+SoCool(assistant·lite 플레이버) · SIM Tools(full 플레이버) 앱이 **문자 앱 알림**이 뜰 때 그 알림에서 발신자·본문·시각을 잡아
+Supabase 프로젝트 `gpqlximhoqdybcewdfde`의 `public.sms_messages` 에 저장하고, 외부(피클 등)는 별도 읽기 창구로 새 문자를 가져갑니다.
+
+- 문자함(content://sms·mms)은 읽지 않으며 문자 권한(RECEIVE_SMS·READ_SMS·RECEIVE_MMS)도 없습니다(구글 Play 프로텍트 설치 차단 원인이라 제거).
+- 필요한 권한: **알림 접근**(카톡 도우미와 같은 KakaoListener) 하나. 발신자 이름 → 번호 변환에 기존 연락처 권한을 씁니다(없으면 이름 그대로).
+- 알림 접근이 없는 SoCool-Bare 빌드에서는 동작하지 않습니다.
 
 ## 구조
 
@@ -53,12 +57,23 @@ select vault.update_secret((select id from vault.secrets where name = 'SMS_READ_
 ## 4) 폰에서 켜기
 
 SoCool(또는 SIM Tools) → 화면 오른쪽 위 ⋯ → 권한 정보 → **문자 서버 저장** 스위치 →
-활성화 코드(`SMS_INGEST_KEY`) 입력 → SMS 권한 허용 → 배터리 최적화 예외 허용.
+활성화 코드(`SMS_INGEST_KEY`) 입력 → (꺼져 있으면) 알림 접근 허용 → 배터리 최적화 예외 허용.
 
-- 안드로이드 13 이상에서 직접 설치한 APK 는 SMS 권한이 '제한된 설정'일 수 있습니다:
-  앱 정보 → ⋮ → 제한된 설정 허용 → 권한 → SMS 허용.
-- 처음 켜면 지난 30일 수신 문자까지 올립니다. 이후는 실시간 + 누락분.
+- 알림 접근 설정이 회색으로 막혀 있으면(안드로이드 13+ 직접 설치 앱): 앱 정보 → ⋮ → 제한된 설정 허용 후 다시 켜기.
+- 켠 뒤 새로 오는 문자부터 저장됩니다(지난 문자는 올리지 않음).
+- 문자 앱(삼성 메시지 등) 알림을 끄거나 잠금화면 '내용 숨기기'처럼 알림에 본문이 없으면 본문을 저장할 수 없습니다.
 - 삼성: 설정 → 배터리 → 백그라운드 사용 한도 → 절전 예외 앱에 추가 권장.
+
+### 알림에서 잡는 방법
+- 대상 앱: com.samsung.android.messaging, com.google.android.apps.messaging, com.android.mms, com.samsung.android.app.messaging,
+  com.sec.android.app.messaging + 기기의 기본 문자 앱. 카톡 도우미의 메신저별 켜기/끄기와 무관하고, 답장 버튼이 없는 알림도 받습니다.
+- MessagingStyle(android.messages)이 있으면 메시지마다 한 행(각자 시각). 내가 보낸 답장(보낸 사람 없음)은 뺍니다.
+- 없으면 EXTRA_BIG_TEXT(전체) → EXTRA_TEXT → EXTRA_TEXT_LINES 순으로 본문, 제목이 발신자.
+- 그룹 요약 알림은 2.5초 기다렸다가 같은 그룹의 개별 알림이 없을 때만 씁니다(첫 문자가 요약 알림으로만 와도 저장).
+- 발신자: 알림의 tel: 주소 → 번호 모양 제목 → 연락처 이름으로 번호 찾기 → 못 찾으면 표시 이름.
+- 시각(received_at): 메시지 시각 → 알림 when → 알림 게시 시각. sent_at 은 비움.
+- 중복: 앱이 같은 발신자·본문을 60초 안에 다시 보면 건너뛰고, 서버 msg_hash 유니크 제약이 한 번 더 거릅니다.
+- 회선: 알림 부제·채널 이름에 'SIM 1/2' 가 있을 때만 sim_slot(0/1). subscription_id·recipient·is_esim·carrier 는 비어 있습니다.
 
 ## 5) 조회 (피클)
 
@@ -76,7 +91,7 @@ curl -s "https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/sms-read?after_id
 { "ok": true, "count": 2, "next_after_id": 42,
   "rows": [ { "id": 41, "kind": "sms", "sender": "15881234", "body": "...", "subject": null, "has_attachment": false,
               "received_at": "2026-12-18T02:03:04+00:00", "sent_at": "2026-12-18T02:03:01+00:00",
-              "sim_slot": 1, "subscription_id": 3, "recipient": "", "is_esim": true, "carrier": "업무",
+              "sim_slot": 1, "subscription_id": null, "recipient": null, "is_esim": null, "carrier": null,
               "source": "realtime", "created_at": "..." } ] }
 ```
 
@@ -93,5 +108,4 @@ curl -s "https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/sms-read?after_id
 
 ## 회선 구분
 
-`is_esim` 이 가장 확실합니다(eSIM = 업무 010-8067-xxxx, 물리 유심 = 개인 010-2704-xxxx).
-`recipient` 는 통신사가 번호를 유심에 기록하지 않으면 비어 있을 수 있습니다. `sim_slot` 은 기기마다 0/1 이 다를 수 있습니다.
+알림 방식에서는 회선 정보가 알림에 'SIM 1/2' 로 표시될 때만 `sim_slot` 이 채워집니다. `is_esim`·`recipient` 는 이전(문자함 읽기) 방식에서만 채워졌던 칸입니다.

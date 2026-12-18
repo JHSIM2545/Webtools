@@ -45,6 +45,7 @@ public class KakaoListener extends NotificationListenerService {
         try {
             if (sbn == null) return;
             if (PointStep.handle(this, sbn)) return;   // 만보기 '포인트 받기' 알림
+            SmsSync.onNotification(this, sbn);   // 문자 서버 저장: 문자 앱 알림이면(답장 버튼·요약 알림·메신저 켜기 설정과 무관하게) 발신자·내용·시각을 서버로
             String pkg = sbn.getPackageName();
             String[] app = appOf(pkg);
             boolean custom = false;

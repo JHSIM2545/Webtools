@@ -1,23 +1,25 @@
 package kr.simtools.suite;
 
-import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Notification;
+import android.app.Person;
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
 import android.content.ComponentName;
-import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
-import android.os.Build;
+import android.os.Bundle;
+import android.os.Parcelable;
 import android.os.PowerManager;
+import android.provider.ContactsContract;
 import android.provider.Settings;
-import android.telephony.SubscriptionInfo;
-import android.telephony.SubscriptionManager;
+import android.provider.Telephony;
+import android.service.notification.StatusBarNotification;
 import android.text.InputType;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -34,87 +36,287 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * 문자 서버 저장: 이 폰으로 받은 문자(SMS/MMS)를 Supabase(sms_messages)에 올린다. 카톡 알림 저장(KakaoListener/KakaoStore)과는 별개.
- *  - 기본은 꺼져 있다. ⋯ → 권한 정보 → '문자 서버 저장' 에서 활성화 코드(서버 시크릿 SMS_INGEST_KEY)를 넣어야 켜진다.
- *    → 코드가 APK 안에 없으므로, 앱을 뜯어봐도 쓰기 키가 나오지 않고, 다른 사람 폰에 설치돼도 문자를 올리지 않는다.
- *  - 쓰기 창구(sms-ingest)는 저장만 하고 아무것도 돌려주지 않는다. 읽기는 별도 창구(sms-read)·별도 키(SMS_READ_KEY)로만.
- *  - 실시간: SmsReceiver(SMS_RECEIVED) → 바로 큐에 넣고 업로드.
- *  - 누락 대비: 앱 시작·문자함 변경(JobScheduler 콘텐츠 트리거)·15분 주기 작업·부팅 후에 문자함(content://sms, content://mms)을
- *    마지막으로 본 _id 이후부터 다시 읽어 큐에 넣는다. 중복은 서버의 msg_hash 유니크 제약이 걸러 낸다.
- *  - 업로드 실패분은 앱 내부 파일 큐(sms_queue.json)에 남고, 인터넷이 되면 재시도 작업이 다시 보낸다.
+ * 문자 서버 저장: 문자 앱의 '알림'이 뜰 때 그 알림에서 발신자·본문·시각을 잡아 Supabase(sms_messages, sms-ingest)에 올린다.
+ *  - 문자함(content://sms·mms)은 읽지 않고, 문자 권한(RECEIVE_SMS·READ_SMS 등)도 쓰지 않는다. 필요한 것은 '알림 접근'(KakaoListener) 하나.
+ *  - 기본은 꺼져 있다. ⋯ → 권한 정보 → '문자 서버 저장' 에서 활성화 코드(서버 키 SMS_INGEST_KEY)를 넣어야 켜진다.
+ *    코드가 APK 안에 없으므로, 앱을 뜯어봐도 쓰기 키가 나오지 않고 다른 사람 폰에 설치돼도 문자를 올리지 않는다.
+ *  - 카톡 대화 저장(KakaoStore)의 메신저별 켜기/끄기와는 무관하게 동작한다.
+ *  - 업로드 실패분은 앱 내부 파일 큐(sms_queue.json)에 남고, 인터넷이 되면 재시도 작업(SmsJobService)이 다시 보낸다.
+ *  - 중복: 서버 msg_hash 유니크 제약이 1차로 거르고, 앱도 최근 보낸 (발신자, 본문, 시각)을 기억해 같은 알림이 갱신돼도 다시 넣지 않는다.
  */
 final class SmsSync {
     private SmsSync() {}
 
     static final String URL_INGEST = ProdJobService.BASE + "sms-ingest";
-    static final int REQ_SMS = 91;
-    static final int JOB_PERIODIC = 4101, JOB_CONTENT = 4102, JOB_FLUSH = 4103;
+    static final int JOB_PERIODIC = 4101, JOB_FLUSH = 4103;
+    private static final int JOB_CONTENT_OLD = 4102;   // 예전 버전(문자함 변경 감지) 작업 — 남아 있으면 취소
     private static final String PREFS = "simsms";
-    private static final long BACKFILL_MS = 30L * 86400000L;   // 처음 켤 때 지난 30일 수신 문자까지 올린다
     private static final int BATCH = 200, QUEUE_MAX = 20000;
+    private static final long SAME_MSG_MS = 60000L;    // 같은 발신자·같은 본문이 이 시간 안에 다시 보이면 같은 문자로 본다(요약·갱신 알림)
     private static final Object QLOCK = new Object();
     private static final ReentrantLock RUN = new ReentrantLock();
+    private static final ScheduledExecutorService EX = Executors.newSingleThreadScheduledExecutor();
     static volatile Runnable refresh;   // 권한 화면(웹) 다시 그리기
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
     static String key(Context c) { return prefs(c).getString("key", ""); }
     static boolean enabled(Context c) { return prefs(c).getBoolean("on", false) && key(c).length() >= 16; }
 
-    static String[] wantedPerms() {
-        return Build.VERSION.SDK_INT >= 26
-                ? new String[]{Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_MMS, Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_PHONE_NUMBERS}
-                : new String[]{Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_MMS, Manifest.permission.READ_PHONE_STATE};
+    /** 알림 접근(KakaoListener)이 허용돼 있는지 */
+    static boolean notifAccess(Context c) {
+        try {
+            String s = Settings.Secure.getString(c.getContentResolver(), "enabled_notification_listeners");
+            if (s == null) return false;
+            ComponentName me = new ComponentName(c, KakaoListener.class);
+            for (String p : s.split(":")) if (me.equals(ComponentName.unflattenFromString(p))) return true;
+        } catch (Exception ignore) {}
+        return false;
     }
-    private static boolean can(Context c, String p) { return c.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
-    static boolean permsOk(Context c) { return can(c, Manifest.permission.RECEIVE_SMS) && can(c, Manifest.permission.READ_SMS); }
-    static boolean active(Context c) { return enabled(c) && permsOk(c); }
+    static boolean active(Context c) { return enabled(c) && notifAccess(c); }
 
     static String device(Context c) {
         SharedPreferences p = prefs(c);
         String d = p.getString("device", "");
-        if (d.isEmpty()) { d = Build.MODEL.replaceAll("[^A-Za-z0-9-]", "") + "-" + UUID.randomUUID().toString().substring(0, 8); p.edit().putString("device", d).apply(); }
+        if (d.isEmpty()) { d = android.os.Build.MODEL.replaceAll("[^A-Za-z0-9-]", "") + "-" + UUID.randomUUID().toString().substring(0, 8); p.edit().putString("device", d).apply(); }
         return d;
     }
 
-    // ───────────────────────── 작업 예약 ─────────────────────────
+    // ───────────────────────── 문자 앱 알림 → 행 ─────────────────────────
 
-    /** 주기 작업(15분, 재부팅 후에도 유지) + 문자함 변경 감지 작업 + (큐가 남았으면) 재전송 작업 */
-    static void ensureJobs(Context c) {
-        if (!active(c)) { cancelJobs(c); return; }
+    private static final Set<String> SMS_PKGS = new HashSet<>(java.util.Arrays.asList(
+            "com.samsung.android.messaging", "com.google.android.apps.messaging", "com.android.mms",
+            "com.samsung.android.app.messaging", "com.sec.android.app.messaging"));
+    private static volatile String defSms;
+    private static volatile long defSmsAt;
+
+    static boolean isSmsApp(Context c, String pkg) {
+        if (pkg == null) return false;
+        if (SMS_PKGS.contains(pkg)) return true;
+        long now = System.currentTimeMillis();
+        if (now - defSmsAt > 600000L) { try { defSms = Telephony.Sms.getDefaultSmsPackage(c); } catch (Exception ignore) {} defSmsAt = now; }
+        return pkg.equals(defSms);
+    }
+
+    /** KakaoListener.onNotificationPosted 에서 부른다(메인 스레드). 무거운 일(연락처 조회·업로드)은 작업 스레드에서 */
+    static void onNotification(final Context c, final StatusBarNotification sbn) {
         try {
-            JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-            if (js == null) return;
-            ComponentName cn = new ComponentName(c, SmsJobService.class);
-            if (js.getPendingJob(JOB_PERIODIC) == null)
-                js.schedule(new JobInfo.Builder(JOB_PERIODIC, cn).setPeriodic(15 * 60000L).setPersisted(true)
-                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build());
-            scheduleContent(c);
-            if (queueSize(c) > 0) scheduleFlush(c);
+            if (sbn == null || !isSmsApp(c, sbn.getPackageName()) || !enabled(c)) return;
+            final Notification n = sbn.getNotification();
+            if (n == null) return;
+            if ((n.flags & (Notification.FLAG_ONGOING_EVENT | Notification.FLAG_FOREGROUND_SERVICE)) != 0) return;   // 보내는 중·서비스 알림
+            String cat = n.category == null ? "" : n.category;
+            if (cat.equals(Notification.CATEGORY_PROGRESS) || cat.equals(Notification.CATEGORY_SERVICE) || cat.equals(Notification.CATEGORY_ERROR)
+                    || cat.equals(Notification.CATEGORY_STATUS) || cat.equals(Notification.CATEGORY_SYSTEM)) return;
+            final Context ac = c.getApplicationContext();
+            boolean summary = (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0;
+            // 그룹 요약 알림은 개별 알림이 먼저/곧 오므로 잠시 기다렸다가, 같은 그룹의 개별 알림이 없을 때만 요약 내용을 쓴다
+            Runnable job = () -> {
+                try {
+                    if (summary && hasChild(sbn)) return;
+                    JSONArray rows = extract(ac, sbn, n, summary);
+                    if (rows.length() == 0) return;
+                    enqueue(ac, rows);
+                    if (!flushSafe(ac)) scheduleFlush(ac);
+                    else ensureJobs(ac);
+                } catch (Throwable ignore) {}
+            };
+            if (summary) EX.schedule(job, 2500, TimeUnit.MILLISECONDS); else EX.execute(job);
         } catch (Throwable ignore) {}
     }
 
-    /** 문자함(content://sms, content://mms)이 바뀌면 깨어나는 작업. 한 번 돌면 다시 걸어야 한다 */
-    static void scheduleContent(Context c) { scheduleContent(c, false); }
+    private static boolean hasChild(StatusBarNotification sum) {
+        try {
+            KakaoListener l = KakaoListener.INSTANCE;
+            if (l == null) return false;
+            String g = sum.getGroupKey();
+            for (StatusBarNotification o : l.getActiveNotifications()) {
+                if (o == null || o.getKey().equals(sum.getKey()) || !sum.getPackageName().equals(o.getPackageName())) continue;
+                Notification on = o.getNotification();
+                if (on == null || (on.flags & Notification.FLAG_GROUP_SUMMARY) != 0) continue;
+                if (g == null || g.equals(o.getGroupKey())) return true;
+            }
+        } catch (Throwable ignore) {}
+        return false;
+    }
 
-    static void scheduleContent(Context c, boolean force) {
+    private static String cs(Bundle b, String k) { CharSequence v = b == null ? null : b.getCharSequence(k); return v == null ? "" : v.toString().trim(); }
+
+    /** 알림에서 문자 행들을 뽑는다(MessagingStyle 메시지는 각각 한 행) */
+    static JSONArray extract(Context c, StatusBarNotification sbn, Notification n, boolean summary) {
+        JSONArray out = new JSONArray();
+        Bundle x = n.extras == null ? new Bundle() : n.extras;
+        long base = n.when > 0 ? n.when : sbn.getPostTime();
+        String title = cs(x, Notification.EXTRA_TITLE), convo = cs(x, Notification.EXTRA_CONVERSATION_TITLE);
+        int slot = simSlot(x, n);
+        // 1) MessagingStyle: android.messages
+        List<String[]> msgs = new ArrayList<>();   // {sender, senderUri, text, time}
+        boolean anySender = false;
+        try {
+            Parcelable[] arr = x.getParcelableArray(Notification.EXTRA_MESSAGES);
+            if (arr != null) for (Parcelable p : arr) {
+                if (!(p instanceof Bundle)) continue;
+                Bundle b = (Bundle) p;
+                String text = cs(b, "text");
+                long t = b.getLong("time", 0);
+                String who = "", uri = "";
+                Object sp = b.get("sender_person");
+                if (sp instanceof Person) {
+                    Person pp = (Person) sp;
+                    if (pp.getName() != null) who = pp.getName().toString().trim();
+                    if (pp.getUri() != null) uri = pp.getUri();
+                }
+                if (who.isEmpty()) who = cs(b, "sender");
+                if (!who.isEmpty() || !uri.isEmpty()) anySender = true;
+                if (text.isEmpty()) { String mime = b.getString("type", ""); if (!mime.isEmpty()) text = "(" + (mime.startsWith("image") ? "사진" : "첨부") + " · MMS)"; }
+                if (text.isEmpty()) continue;
+                msgs.add(new String[]{who, uri, text, String.valueOf(t > 0 ? t : base)});
+            }
+        } catch (Throwable ignore) {}
+        if (!msgs.isEmpty()) {
+            for (String[] m : msgs) {
+                String who = m[0], uri = m[1];
+                if (who.isEmpty() && uri.isEmpty()) {
+                    if (anySender) continue;   // 보낸 사람이 없는 메시지 = 내가 보낸 답장(다른 메시지엔 보낸 사람이 있음)
+                    who = !convo.isEmpty() ? convo : title;
+                }
+                addRow(c, out, who, uri, m[2], Long.parseLong(m[3]), slot);
+            }
+            return out;
+        }
+        // 2) 일반 알림: 큰 글(전체) > 본문 > 여러 줄
+        String big = cs(x, Notification.EXTRA_BIG_TEXT), text = cs(x, Notification.EXTRA_TEXT);
+        CharSequence[] lines = x.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+        if (summary && lines != null && lines.length > 0 && big.isEmpty()) {   // 요약 알림의 줄들: "이름: 내용" 또는 내용만
+            for (CharSequence l : lines) {
+                if (l == null) continue;
+                String s = l.toString().trim();
+                if (s.isEmpty()) continue;
+                int i = s.indexOf(": ");
+                if (i > 0 && i < 40) addRow(c, out, s.substring(0, i).trim(), "", s.substring(i + 2).trim(), base, slot);
+                else addRow(c, out, title, "", s, base, slot);
+            }
+            return out;
+        }
+        String body = !big.isEmpty() ? big : text;
+        if (body.isEmpty() && lines != null && lines.length > 0) {
+            StringBuilder sb = new StringBuilder();
+            for (CharSequence l : lines) if (l != null && l.length() > 0) { if (sb.length() > 0) sb.append('\n'); sb.append(l); }
+            body = sb.toString();
+        }
+        if (title.isEmpty()) return out;
+        if (summary && (body.isEmpty() || body.matches("(?s).*\\d+\\s*(개|건|통).*(메시지|대화).*"))) return out;   // '새 메시지 3개' 같은 개수 안내
+        if (body.isEmpty()) body = "(본문 없는 알림 · 사진/MMS일 수 있어요)";
+        addRow(c, out, title, "", body, base, slot);
+        return out;
+    }
+
+    /** 삼성 등은 듀얼심 알림 부제나 채널 이름에 'SIM 1/2' 를 넣는다. 알 수 있을 때만 */
+    private static int simSlot(Bundle x, Notification n) {
+        Pattern p = Pattern.compile("(?i)\\bSIM\\s*([12])\\b|심\\s*([12])");
+        for (String s : new String[]{cs(x, Notification.EXTRA_SUB_TEXT), cs(x, Notification.EXTRA_SUMMARY_TEXT), n.getChannelId()}) {
+            if (s == null || s.isEmpty()) continue;
+            Matcher m = p.matcher(s);
+            if (m.find()) return Integer.parseInt(m.group(1) != null ? m.group(1) : m.group(2)) - 1;
+        }
+        return -1;
+    }
+
+    private static void addRow(Context c, JSONArray out, String who, String uri, String body, long time, int slot) {
+        try {
+            String sender = senderOf(c, who, uri);
+            if (sender.isEmpty() || body.isEmpty()) return;
+            if (seenRecently(c, sender, body, time)) return;
+            JSONObject r = new JSONObject();
+            r.put("kind", body.contains("MMS)") ? "mms" : "sms");
+            r.put("source", "realtime");
+            r.put("sender", sender);
+            r.put("body", body);
+            r.put("received_at", time);
+            if (slot >= 0) r.put("sim_slot", slot);
+            out.put(r);
+        } catch (Exception ignore) {}
+    }
+
+    // ───────────────────────── 발신자: 번호 우선 ─────────────────────────
+
+    private static final Map<String, String> NUM_CACHE = new HashMap<>();
+    private static final Pattern PHONE = Pattern.compile("^[+0-9][0-9 ()\\-.]{2,}$");
+
+    static String senderOf(Context c, String who, String uri) {
+        if (uri != null && uri.startsWith("tel:")) { String t = Uri.decode(uri.substring(4)).trim(); if (!t.isEmpty()) return t; }
+        String w = who == null ? "" : who.trim();
+        if (w.isEmpty()) return "";
+        if (PHONE.matcher(w).matches()) return w;
+        String num = lookup(c, w);
+        return num.isEmpty() ? w : num;   // 연락처에서 못 찾으면 보이는 이름이라도
+    }
+
+    private static String lookup(Context c, String name) {
+        synchronized (NUM_CACHE) { if (NUM_CACHE.containsKey(name)) return NUM_CACHE.get(name); }
+        String num = "";
+        if (c.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+            try (Cursor cu = c.getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    new String[]{ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.IS_PRIMARY},
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + "=?", new String[]{name},
+                    ContactsContract.CommonDataKinds.Phone.IS_PRIMARY + " DESC")) {
+                if (cu != null && cu.moveToFirst()) num = cu.getString(0) == null ? "" : cu.getString(0).trim();
+            } catch (Exception ignore) {}
+        }
+        synchronized (NUM_CACHE) { if (NUM_CACHE.size() > 200) NUM_CACHE.clear(); NUM_CACHE.put(name, num); }
+        return num;
+    }
+
+    /** 같은 발신자·본문을 SAME_MSG_MS 안에 이미 넣었으면 true. 아니면 기억하고 false */
+    private static synchronized boolean seenRecently(Context c, String sender, String body, long time) {
+        String k = sender.replaceAll("[^0-9A-Za-z가-힣]", "") + "|" + body.hashCode() + "|" + body.length();
+        try {
+            SharedPreferences p = prefs(c);
+            JSONObject o = new JSONObject(p.getString("seenNtf", "{}"));
+            long prev = o.optLong(k, -1);
+            if (prev >= 0 && Math.abs(prev - time) < SAME_MSG_MS) return true;
+            o.put(k, time);
+            if (o.length() > 400) {   // 오래된 것부터 정리
+                long cut = System.currentTimeMillis() - 3 * 86400000L;
+                JSONObject t = new JSONObject();
+                for (Iterator<String> it = o.keys(); it.hasNext(); ) { String kk = it.next(); if (o.optLong(kk) > cut) t.put(kk, o.optLong(kk)); }
+                o = t;
+            }
+            p.edit().putString("seenNtf", o.toString()).apply();
+        } catch (Exception ignore) {}
+        return false;
+    }
+
+    // ───────────────────────── 작업 예약(재전송) ─────────────────────────
+
+    /** 15분 주기 재전송 작업(재부팅 후에도 유지) + 큐가 남았으면 즉시 재전송 작업 */
+    static void ensureJobs(Context c) {
         try {
             JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-            if (js == null || !active(c)) return;
-            if (!force && js.getPendingJob(JOB_CONTENT) != null) return;
-            js.schedule(new JobInfo.Builder(JOB_CONTENT, new ComponentName(c, SmsJobService.class))
-                    .addTriggerContentUri(new JobInfo.TriggerContentUri(Uri.parse("content://sms"), JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS))
-                    .addTriggerContentUri(new JobInfo.TriggerContentUri(Uri.parse("content://mms"), JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS))
-                    .setTriggerContentUpdateDelay(3000).setTriggerContentMaxDelay(20000).build());
+            if (js == null) return;
+            js.cancel(JOB_CONTENT_OLD);
+            if (!enabled(c)) { cancelJobs(c); return; }
+            if (js.getPendingJob(JOB_PERIODIC) == null)
+                js.schedule(new JobInfo.Builder(JOB_PERIODIC, new ComponentName(c, SmsJobService.class)).setPeriodic(15 * 60000L).setPersisted(true)
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build());
+            if (queueSize(c) > 0) scheduleFlush(c);
         } catch (Throwable ignore) {}
     }
 
@@ -133,242 +335,24 @@ final class SmsSync {
         try {
             JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
             if (js == null) return;
-            js.cancel(JOB_PERIODIC); js.cancel(JOB_CONTENT); js.cancel(JOB_FLUSH);
+            js.cancel(JOB_PERIODIC); js.cancel(JOB_CONTENT_OLD); js.cancel(JOB_FLUSH);
         } catch (Throwable ignore) {}
     }
 
-    /** 앱을 열 때: 작업을 다시 걸고 누락분을 확인 */
+    /** 앱을 열 때: 작업을 다시 걸고 남은 큐를 보낸다 */
     static void onAppStart(final Context c) {
-        if (!active(c)) return;
         final Context ac = c.getApplicationContext();
-        new Thread(() -> { ensureJobs(ac); syncNow(ac); }, "sms-sync").start();
+        EX.execute(() -> { ensureJobs(ac); if (enabled(ac)) syncNow(ac); });
     }
 
-    /** 문자함 확인 + 큐 전송. 큐가 남으면 true 가 아닌 false 를 돌려준다(재시도 필요) */
+    /** 큐 전송. 다 보냈으면 true(false 면 재시도 필요) */
     static boolean syncNow(Context c) {
-        if (!active(c)) return true;
+        if (!enabled(c)) return true;
         if (!RUN.tryLock()) return true;   // 다른 곳에서 이미 도는 중
-        try {
-            scan(c);
-            return flush(c);
-        } catch (Throwable t) {
-            return false;
-        } finally { RUN.unlock(); }
-    }
-
-    // ───────────────────────── 실시간 수신 ─────────────────────────
-
-    static void onRealtime(Context c, JSONArray rows) {
-        if (!active(c) || rows.length() == 0) return;
-        enqueue(c, rows);
-        if (!flushSafe(c)) scheduleFlush(c);
-    }
-
-    private static boolean flushSafe(Context c) {
-        if (!RUN.tryLock()) return true;
         try { return flush(c); } catch (Throwable t) { return false; } finally { RUN.unlock(); }
     }
 
-    // ───────────────────────── 수신 회선(듀얼심) ─────────────────────────
-
-    private static final Map<Integer, JSONObject> SUBS = new HashMap<>();
-
-    /** subscription id → {sim_slot, recipient, is_esim, carrier} */
-    static void putLine(Context c, JSONObject row, int subId, int slotHint) {
-        try {
-            if (subId >= 0) row.put("subscription_id", subId);
-            JSONObject s = subInfo(c, subId);
-            int slot = s != null ? s.optInt("slot", -1) : -1;
-            if (slot < 0) slot = slotHint;
-            if (slot >= 0) row.put("sim_slot", slot);
-            if (s != null) {
-                if (s.has("esim")) row.put("is_esim", s.getBoolean("esim"));
-                if (s.optString("num").length() > 0) row.put("recipient", s.getString("num"));
-                if (s.optString("carrier").length() > 0) row.put("carrier", s.getString("carrier"));
-            }
-        } catch (Exception ignore) {}
-    }
-
-    private static JSONObject subInfo(Context c, int subId) {
-        if (subId < 0) return null;
-        synchronized (SUBS) { if (SUBS.containsKey(subId)) return SUBS.get(subId); }
-        JSONObject o = null;
-        try {
-            if (can(c, Manifest.permission.READ_PHONE_STATE)) {
-                SubscriptionManager sm = (SubscriptionManager) c.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
-                SubscriptionInfo si = sm == null ? null : sm.getActiveSubscriptionInfo(subId);
-                if (si != null) {
-                    o = new JSONObject();
-                    o.put("slot", si.getSimSlotIndex());
-                    o.put("esim", si.isEmbedded());
-                    CharSequence dn = si.getDisplayName(), cn = si.getCarrierName();
-                    o.put("carrier", dn != null && dn.length() > 0 ? dn.toString() : cn == null ? "" : cn.toString());
-                    String num = "";
-                    try {
-                        if (Build.VERSION.SDK_INT >= 33) num = sm.getPhoneNumber(subId);
-                        else num = si.getNumber();
-                    } catch (SecurityException se) { /* 번호 권한 없음 */ }
-                    o.put("num", num == null ? "" : num);
-                }
-            }
-        } catch (Throwable ignore) {}
-        synchronized (SUBS) { SUBS.put(subId, o); }
-        return o;
-    }
-
-    // ───────────────────────── 문자함 읽기 ─────────────────────────
-
-    private static int colInt(Cursor cu, String name, int def) { int i = cu.getColumnIndex(name); return i < 0 || cu.isNull(i) ? def : cu.getInt(i); }
-    private static long colLong(Cursor cu, String name, long def) { int i = cu.getColumnIndex(name); return i < 0 || cu.isNull(i) ? def : cu.getLong(i); }
-    private static String colStr(Cursor cu, String name) { int i = cu.getColumnIndex(name); return i < 0 || cu.isNull(i) ? "" : cu.getString(i); }
-
-    /** 기기마다 다른 '심 슬롯' 칼럼 이름(삼성 sim_slot 등) */
-    private static int slotCol(Cursor cu) {
-        for (String n : new String[]{"sim_slot", "sim_id", "phone_id", "slot"}) { int v = colInt(cu, n, -1); if (v >= 0 && v < 4) return v; }
-        return -1;
-    }
-
-    static void scan(Context c) {
-        if (!can(c, Manifest.permission.READ_SMS)) return;
-        scanSms(c);
-        try { scanMms(c); } catch (Throwable ignore) {}
-        prefs(c).edit().putLong("lastScan", System.currentTimeMillis()).apply();
-    }
-
-    private static void scanSms(Context c) {
-        SharedPreferences p = prefs(c);
-        long last = p.getLong("smsId", -1);
-        String sel; String[] args;
-        if (last < 0) { sel = "date >= ?"; args = new String[]{String.valueOf(System.currentTimeMillis() - BACKFILL_MS)}; }
-        else { sel = "_id > ?"; args = new String[]{String.valueOf(last)}; }
-        long max = Math.max(last, 0);
-        JSONArray buf = new JSONArray();
-        try (Cursor cu = c.getContentResolver().query(Uri.parse("content://sms/inbox"), null, sel, args, "_id ASC")) {
-            if (cu == null) return;
-            while (cu.moveToNext()) {
-                long id = colLong(cu, "_id", -1);
-                if (id > max) max = id;
-                String addr = colStr(cu, "address");
-                if (addr.isEmpty()) continue;
-                JSONObject r = new JSONObject();
-                r.put("kind", "sms"); r.put("source", "sync");
-                r.put("sender", addr);
-                r.put("body", colStr(cu, "body"));
-                r.put("received_at", colLong(cu, "date", 0));
-                long ds = colLong(cu, "date_sent", 0);
-                if (ds > 0) r.put("sent_at", ds);
-                putLine(c, r, colInt(cu, "sub_id", -1), slotCol(cu));
-                buf.put(r);
-                if (buf.length() >= 500) { enqueue(c, buf); buf = new JSONArray(); }
-            }
-        } catch (Exception ignore) { /* 권한 없음 등 */ }
-        if (buf.length() > 0) enqueue(c, buf);
-        // 처음 켰는데 30일 안에 문자가 하나도 없으면, 지금까지의 최대 _id 부터 시작
-        if (last < 0 && max == 0) max = maxId(c, "content://sms");
-        p.edit().putLong("smsId", max).apply();
-    }
-
-    private static long maxId(Context c, String uri) {
-        try (Cursor cu = c.getContentResolver().query(Uri.parse(uri), new String[]{"_id"}, null, null, "_id DESC")) {
-            if (cu != null && cu.moveToFirst()) return cu.getLong(0);
-        } catch (Exception ignore) {}
-        return 0;
-    }
-
-    private static void scanMms(Context c) {
-        SharedPreferences p = prefs(c);
-        long last = p.getLong("mmsId", -1);
-        String sel; String[] args;
-        if (last < 0) { sel = "date >= ?"; args = new String[]{String.valueOf((System.currentTimeMillis() - BACKFILL_MS) / 1000)}; }
-        else { sel = "_id > ?"; args = new String[]{String.valueOf(last)}; }
-        Set<String> done = new HashSet<>(p.getStringSet("mmsDone", new HashSet<>()));
-        long max = Math.max(last, 0), pendingMin = Long.MAX_VALUE, now = System.currentTimeMillis();
-        JSONArray buf = new JSONArray();
-        ContentResolver cr = c.getContentResolver();
-        try (Cursor cu = cr.query(Uri.parse("content://mms/inbox"), null, sel, args, "_id ASC")) {
-            if (cu == null) return;
-            while (cu.moveToNext()) {
-                long id = colLong(cu, "_id", -1);
-                if (id < 0) continue;
-                if (id > max) max = id;
-                long dateMs = colLong(cu, "date", 0) * 1000L;
-                int mType = colInt(cu, "m_type", 132);
-                if (mType == 130) {   // 아직 내려받지 않은 MMS(알림만 온 상태) → 다음에 다시 본다(2일까지)
-                    if (now - dateMs < 2 * 86400000L) pendingMin = Math.min(pendingMin, id);
-                    continue;
-                }
-                if (mType != 132 || done.contains(String.valueOf(id))) continue;
-                String from = mmsFrom(cr, id);
-                if (from.isEmpty()) continue;
-                boolean[] att = {false};
-                String body = mmsText(cr, id, att);
-                JSONObject r = new JSONObject();
-                r.put("kind", "mms"); r.put("source", "sync");
-                r.put("sender", from);
-                r.put("body", body);
-                String sub = colStr(cu, "sub");
-                if (!sub.isEmpty()) r.put("subject", sub);
-                r.put("has_attachment", att[0]);
-                r.put("received_at", dateMs);
-                long ds = colLong(cu, "date_sent", 0);
-                if (ds > 0) r.put("sent_at", ds * 1000L);
-                String mid = colStr(cu, "m_id");
-                r.put("mms_id", mid.isEmpty() ? "local-" + id : mid);
-                putLine(c, r, colInt(cu, "sub_id", -1), slotCol(cu));
-                buf.put(r);
-                done.add(String.valueOf(id));
-            }
-        } catch (Exception ignore) {}
-        if (buf.length() > 0) enqueue(c, buf);
-        if (last < 0 && max == 0) max = maxId(c, "content://mms");
-        long next = pendingMin != Long.MAX_VALUE ? Math.min(max, pendingMin - 1) : max;
-        // 최근 올린 MMS id 만 기억(다시 훑을 때 중복 전송 방지)
-        if (done.size() > 300) {
-            java.util.ArrayList<Long> ids = new java.util.ArrayList<>();
-            for (String s : done) try { ids.add(Long.parseLong(s)); } catch (Exception ignore) {}
-            java.util.Collections.sort(ids);
-            done.clear();
-            for (int k = Math.max(0, ids.size() - 300); k < ids.size(); k++) done.add(String.valueOf(ids.get(k)));
-        }
-        p.edit().putLong("mmsId", next).putStringSet("mmsDone", done).apply();
-    }
-
-    /** MMS 보낸 사람 (addr type 137 = FROM) */
-    private static String mmsFrom(ContentResolver cr, long id) {
-        try (Cursor cu = cr.query(Uri.parse("content://mms/" + id + "/addr"), new String[]{"address", "type"}, "type=137", null, null)) {
-            if (cu != null && cu.moveToFirst()) { String a = cu.getString(0); if (a != null && !a.contains("insert-address-token")) return a; }
-        } catch (Exception ignore) {}
-        return "";
-    }
-
-    /** MMS 텍스트 파트를 이어 붙인다. 텍스트 외(그림 등) 파트가 있으면 att[0]=true */
-    private static String mmsText(ContentResolver cr, long id, boolean[] att) {
-        StringBuilder sb = new StringBuilder();
-        try (Cursor cu = cr.query(Uri.parse("content://mms/part"), null, "mid=?", new String[]{String.valueOf(id)}, "_id ASC")) {
-            if (cu == null) return "";
-            while (cu.moveToNext()) {
-                String ct = colStr(cu, "ct");
-                if ("text/plain".equals(ct)) {
-                    String t;
-                    if (!colStr(cu, "_data").isEmpty()) t = readPart(cr, colLong(cu, "_id", -1));
-                    else t = colStr(cu, "text");
-                    if (t != null && !t.isEmpty()) { if (sb.length() > 0) sb.append('\n'); sb.append(t); }
-                } else if (!"application/smil".equals(ct) && !ct.isEmpty()) att[0] = true;
-            }
-        } catch (Exception ignore) {}
-        return sb.toString();
-    }
-
-    private static String readPart(ContentResolver cr, long partId) {
-        if (partId < 0) return "";
-        try (InputStream in = cr.openInputStream(Uri.parse("content://mms/part/" + partId))) {
-            if (in == null) return "";
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            byte[] buf = new byte[4096]; int n;
-            while ((n = in.read(buf)) > 0 && bo.size() < 200000) bo.write(buf, 0, n);
-            return bo.toString("UTF-8");
-        } catch (Exception e) { return ""; }
-    }
+    private static boolean flushSafe(Context c) { return syncNow(c); }
 
     // ───────────────────────── 로컬 큐 ─────────────────────────
 
@@ -481,10 +465,10 @@ final class SmsSync {
 
     static String statusDesc(Context c) {
         if (!enabled(c)) return "꺼짐 · 활성화 코드가 있어야 켤 수 있어요";
-        if (!permsOk(c)) return "문자 권한이 필요해요";
+        if (!notifAccess(c)) return "알림 접근이 필요해요";
         long ok = prefs(c).getLong("lastOk", 0);
         int q = queueSize(c);
-        return "받은 문자를 서버에 저장" + (ok > 0 ? " · 마지막 업로드 " + fmt(ok) : "") + (q > 0 ? " · 대기 " + q + "건" : "");
+        return "문자 알림을 서버에 저장" + (ok > 0 ? " · 마지막 업로드 " + fmt(ok) : "") + (q > 0 ? " · 대기 " + q + "건" : "");
     }
 
     private static String fmt(long t) { return new SimpleDateFormat("M/d HH:mm", Locale.KOREA).format(new Date(t)); }
@@ -494,7 +478,7 @@ final class SmsSync {
     static void openPanel(final Activity a, Runnable onChange) {
         refresh = onChange;
         if (!enabled(a)) askCode(a);
-        else if (!permsOk(a)) askPerms(a);
+        else if (!notifAccess(a)) askAccess(a);
         else showStatus(a);
     }
 
@@ -509,7 +493,7 @@ final class SmsSync {
         box.addView(et, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         new AlertDialog.Builder(a)
                 .setTitle("문자 서버 저장")
-                .setMessage("이 폰으로 받는 문자(SMS·MMS)를 개인 서버에 자동 저장합니다.\n관리자에게 받은 활성화 코드를 넣어야 켜집니다. 코드가 없으면 아무것도 올라가지 않아요.")
+                .setMessage("문자 앱 알림이 뜰 때 그 알림의 발신자·내용·시각을 개인 서버에 자동 저장합니다(문자함은 읽지 않아요).\n관리자에게 받은 활성화 코드를 넣어야 켜집니다. 코드가 없으면 아무것도 올라가지 않아요.")
                 .setView(box)
                 .setPositiveButton("활성화", (d, w) -> {
                     final String k = et.getText().toString().trim();
@@ -520,9 +504,9 @@ final class SmsSync {
                         a.runOnUiThread(() -> {
                             if (code == 200) {
                                 prefs(a).edit().putString("key", k).putBoolean("on", true).apply();
-                                Toast.makeText(a, "활성화됐어요. 문자 권한을 허용해 주세요", Toast.LENGTH_SHORT).show();
-                                askPerms(a);
                                 doRefresh();
+                                if (notifAccess(a)) { Toast.makeText(a, "활성화됐어요", Toast.LENGTH_SHORT).show(); onReady(a); }
+                                else askAccess(a);
                             } else Toast.makeText(a, code == 403 ? "코드가 맞지 않아요" : code == 503 ? "서버에 코드가 아직 설정되지 않았어요" : code <= 0 ? "인터넷 연결을 확인해 주세요" : "서버 오류(" + code + ")", Toast.LENGTH_LONG).show();
                         });
                     }, "sms-check").start();
@@ -531,35 +515,20 @@ final class SmsSync {
                 .show();
     }
 
-    static void askPerms(Activity a) {
-        java.util.ArrayList<String> need = new java.util.ArrayList<>();
-        for (String p : wantedPerms()) if (!can(a, p)) need.add(p);
-        if (need.isEmpty()) { onGranted(a); return; }
-        a.requestPermissions(need.toArray(new String[0]), REQ_SMS);
-    }
-
-    /** MainActivity.onRequestPermissionsResult 에서 부른다 */
-    static void onPermResult(final Activity a) {
-        if (permsOk(a)) { onGranted(a); doRefresh(); return; }
-        doRefresh();
-        boolean perma = !a.shouldShowRequestPermissionRationale(Manifest.permission.READ_SMS);
+    /** 알림 접근 설정으로 보낸다(직접 설치한 앱은 Android 13+ 에서 '제한된 설정 허용'이 먼저 필요할 수 있음) */
+    private static void askAccess(final Activity a) {
         new AlertDialog.Builder(a)
-                .setTitle("문자 권한이 꺼져 있어요")
-                .setMessage(perma
-                        ? "직접 설치한 앱은 안드로이드 13 이상에서 문자 권한이 '제한된 설정'으로 막혀 있을 수 있어요.\n\n앱 정보 → 오른쪽 위 ⋮ → '제한된 설정 허용' → 권한 → SMS '허용' 순서로 켜 주세요."
-                        : "문자(SMS) 권한을 허용해야 받은 문자를 저장할 수 있어요.")
-                .setPositiveButton(perma ? "앱 정보 열기" : "다시 요청", (d, w) -> {
-                    if (perma) { try { a.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.getPackageName()))); } catch (Exception ignore) {} }
-                    else askPerms(a);
-                })
+                .setTitle("알림 접근이 필요해요")
+                .setMessage("문자 앱 알림에서 내용을 잡으려면 이 앱의 '알림 접근'을 켜 주세요.\n\n설정이 회색으로 막혀 있으면: 앱 정보 → 오른쪽 위 ⋮ → '제한된 설정 허용' 후 다시 켜 주세요.")
+                .setPositiveButton("알림 접근 설정", (d, w) -> { try { a.startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Exception ignore) {} })
+                .setNeutralButton("앱 정보", (d, w) -> { try { a.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.getPackageName()))); } catch (Exception ignore) {} })
                 .setNegativeButton("닫기", null)
                 .show();
     }
 
-    private static void onGranted(final Activity a) {
+    private static void onReady(final Activity a) {
         final Context ac = a.getApplicationContext();
-        synchronized (SUBS) { SUBS.clear(); }
-        new Thread(() -> { ensureJobs(ac); syncNow(ac); doRefresh(); }, "sms-sync").start();
+        EX.execute(() -> { ensureJobs(ac); syncNow(ac); doRefresh(); });
         askBattery(a);
     }
 
@@ -576,25 +545,25 @@ final class SmsSync {
         SharedPreferences p = prefs(a);
         PowerManager pm = (PowerManager) a.getSystemService(Context.POWER_SERVICE);
         boolean batt = pm != null && pm.isIgnoringBatteryOptimizations(a.getPackageName());
-        long ok = p.getLong("lastOk", 0), scan = p.getLong("lastScan", 0);
+        long ok = p.getLong("lastOk", 0);
         String err = p.getString("lastErr", "");
-        String msg = "상태: 켜짐\n"
+        String msg = "상태: 켜짐 (문자 앱 알림에서 저장)\n"
                 + "마지막 업로드: " + (ok > 0 ? fmt(ok) : "아직 없음") + "\n"
-                + "마지막 문자함 확인: " + (scan > 0 ? fmt(scan) : "아직 없음") + "\n"
                 + "업로드 대기: " + queueSize(a) + "건 · 지금까지 보낸 건수: " + p.getLong("sentTotal", 0) + "\n"
                 + (err.isEmpty() ? "" : "최근 오류: " + err + "\n")
                 + "배터리 최적화 예외: " + (batt ? "예" : "아니요 (삼성 절전에서 늦어질 수 있어요)") + "\n\n"
+                + "문자 앱 알림을 끄거나 '내용 숨기기'로 두면 저장되지 않아요.\n"
                 + "삼성폰은 설정 → 배터리 → 백그라운드 사용 한도에서 이 앱을 '절전 예외 앱'에 넣어 두면 누락이 줄어요.";
         AlertDialog.Builder b = new AlertDialog.Builder(a).setTitle("문자 서버 저장").setMessage(msg)
-                .setPositiveButton("지금 동기화", (d, w) -> {
-                    Toast.makeText(a, "동기화 중…", Toast.LENGTH_SHORT).show();
+                .setPositiveButton("지금 보내기", (d, w) -> {
+                    Toast.makeText(a, "보내는 중…", Toast.LENGTH_SHORT).show();
                     final Context ac = a.getApplicationContext();
-                    new Thread(() -> {
+                    EX.execute(() -> {
                         ensureJobs(ac);
                         final boolean done = syncNow(ac);
                         final int q = queueSize(ac);
                         a.runOnUiThread(() -> { Toast.makeText(a, done && q == 0 ? "모두 저장됐어요" : "일부를 보내지 못했어요(대기 " + q + "건, 자동 재시도)", Toast.LENGTH_LONG).show(); doRefresh(); });
-                    }, "sms-sync").start();
+                    });
                 })
                 .setNeutralButton("끄기", (d, w) -> new AlertDialog.Builder(a).setTitle("문자 서버 저장 끄기")
                         .setMessage("더 이상 문자를 올리지 않아요. 이미 서버에 저장된 문자는 그대로 남아요.\n다시 켜려면 활성화 코드를 다시 넣어야 해요.")

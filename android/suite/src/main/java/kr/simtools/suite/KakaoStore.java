@@ -169,10 +169,10 @@ final class KakaoStore {
                     String k = it.next(); JSONObject o = all.getJSONObject(k);
                     if (!o.optBoolean("on") && o.optLong("last") < t) { t = o.optLong("last"); old = k; }
                 }
-                if (old != null) all.remove(old);
+                if (old != null) { all.remove(old); sp(c).edit().remove("m:" + old).apply(); }
             }
             SharedPreferences.Editor ed = sp(c).edit().putString("rooms", all.toString());
-            if (r.optBoolean("on")) {
+            {   // 도착한 메시지는 방을 켜 뒀는지와 상관없이 일단 저장한다(나중에 방을 켜면 이어서 보이고, 지우기는 '대화 지우기'·방 끄기)
                 JSONArray a = fresh(msgs(c, id));
                 for (int i = a.length() - 1; i >= 0 && i >= a.length() - 20; i--) {   // 같은 알림이 다시 올라온 것은 건너뜀
                     JSONObject m = a.getJSONObject(i);
@@ -214,7 +214,7 @@ final class KakaoStore {
 
     static synchronized String messages(Context c, String id) {
         JSONObject r = rooms(c).optJSONObject(id);
-        if (r == null || !r.optBoolean("on")) return "[]";
+        if (r == null) return "[]";   // 꺼 둔 방도 도착한 메시지는 저장돼 있다
         JSONArray a = fresh(msgs(c, id));
         try { for (int i = 0; i < a.length(); i++) a.getJSONObject(i).put("new", a.getJSONObject(i).optLong("at") > r.optLong("read")); } catch (Exception e) { /* 표시만 생략 */ }
         return a.toString();

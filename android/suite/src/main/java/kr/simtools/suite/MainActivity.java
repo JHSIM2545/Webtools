@@ -250,7 +250,8 @@ public class MainActivity extends Activity {
         KakaoExtra.attach(this, web, key);
         handleAuth(getIntent());
         handleShare(getIntent());
-        web.post(() -> AppBridge.askAllOnce(this));   // 처음 설치 후 첫 실행: 필요한 권한을 한 번에 묻는다
+        web.post(() -> AppBridge.askAllOnce(this));
+        SmsSync.onAppStart(this);   // 문자 서버 저장이 켜져 있으면: 작업 다시 걸고 누락분 확인   // 처음 설치 후 첫 실행: 필요한 권한을 한 번에 묻는다
         web.loadUrl(startUrl);
     }
 
@@ -623,6 +624,8 @@ public class MainActivity extends Activity {
             if (ok && pendingSave != null) saveContactNow(pendingSave);
             else if (web != null) web.post(() -> web.evaluateJavascript("window.__simPhoneSaved&&window.__simPhoneSaved(false,'perm')", null));
             pendingSave = null;
+        } else if (code == SmsSync.REQ_SMS) {
+            SmsSync.onPermResult(this);
         } else if (code == AppBridge.REQ_FIRST) {
             AppBridge.askExact(this);
         } else if (code == AppBridge.REQ_APP && appBridge != null) {

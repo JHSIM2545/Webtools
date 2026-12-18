@@ -218,7 +218,7 @@
       const b = e.target.closest && e.target.closest('.simvm-sw'); if (!b || !NA || busy) return;
       const p = list.find(x => x.id === b.dataset.id); if (!p) return;
       if (!p.granted) NA.requestPerm(p.id);
-      else if (p.special) { toast('폰 설정에서 끌 수 있어요'); NA.requestPerm(p.id); }
+      else if (p.special) { if (p.id !== 'sms') toast('폰 설정에서 끌 수 있어요'); NA.requestPerm(p.id); }
       else { ask = p.id; paint(); }
     });
     window.__simAppPerm = (id, ok, perma) => { load(); if (perma) { toast('"다시 묻지 않음" 상태예요. 폰 설정에서 켜 주세요'); setTimeout(() => NA && NA.openSettings(), 900); } else if (!ok) toast('허용하지 않았어요'); };

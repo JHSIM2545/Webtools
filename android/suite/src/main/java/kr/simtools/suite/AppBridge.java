@@ -145,6 +145,12 @@ final class AppBridge {
                 o.put("granted", am != null && am.canScheduleExactAlarms()); o.put("special", true);
                 arr.put(o);
             }
+            {   // 문자 서버 저장(SmsSync): 활성화 코드 + 문자 권한. 기본은 꺼짐
+                JSONObject o = new JSONObject();
+                o.put("id", "sms"); o.put("label", "문자 서버 저장"); o.put("desc", SmsSync.statusDesc(a));
+                o.put("granted", SmsSync.active(a)); o.put("special", true);
+                arr.put(o);
+            }
         } catch (Exception e) { /* 무시 */ }
         return arr.toString();
     }
@@ -155,6 +161,7 @@ final class AppBridge {
             @Override public void run() {
                 try {
                     if ("alarm".equals(id)) { askExact(a); return; }
+                    if ("sms".equals(id)) { SmsSync.openPanel(a, () -> js("window.__simAppPerm&&window.__simAppPerm('sms',true,false)")); return; }
                     String perm = null;
                     for (String[] c : CAT) if (c[0].equals(id)) perm = c[1];
                     if (perm == null) return;

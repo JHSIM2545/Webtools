@@ -54,12 +54,19 @@ jobs:
           -PverCode=${{ github.run_number }} -PbuildTime=$(date +%s)000 -PverName=$(cat VERSION).${{ github.run_number }}
       - name: 라이트 파일 이름 정리
         run: cp "$(find android/suite/build/outputs/apk/lite -name '*.apk' | head -n1)" SoCool-Lite.apk
+      - name: 진단용 APK 빌드 (접근성·알림 접근 모두 없음)
+        run: >
+          gradle -p android :suite:assembleBareDebug --no-daemon --stacktrace
+          -PverCode=${{ github.run_number }} -PbuildTime=$(date +%s)000 -PverName=$(cat VERSION).${{ github.run_number }}
+      - name: 진단용 파일 이름 정리
+        run: cp "$(find android/suite/build/outputs/apk/bare -name '*.apk' | head -n1)" SoCool-Bare.apk
       - uses: actions/upload-artifact@v4
         with:
           name: SoCool-apk
           path: |
             SoCool.apk
             SoCool-Lite.apk
+            SoCool-Bare.apk
       - name: 릴리스로 올리기
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -70,4 +77,6 @@ jobs:
           gh release edit assistant-latest --notes "build=${{ github.run_number }}"
           gh release view assistant-lite >/dev/null 2>&1 || gh release create assistant-lite --title "SoCool 라이트 (접근성 없음)" --notes "SoCool 라이트 APK" --latest=false
           gh release upload assistant-lite SoCool-Lite.apk --clobber
+          gh release view assistant-bare >/dev/null 2>&1 || gh release create assistant-bare --title "SoCool 진단용 (권한 없음)" --notes "진단용" --latest=false
+          gh release upload assistant-bare SoCool-Bare.apk --clobber
           gh release edit assistant-lite --notes "build=${{ github.run_number }}"

@@ -52,10 +52,21 @@ android {
             buildConfigField 'String', 'REL_TAG', '"assistant-lite"'
             buildConfigField 'String', 'APK_FILE', '"SoCool-Lite.apk"'
         }
+        // bare = 접근성 서비스와 알림 접근(카톡 도우미)을 모두 뺀 진단용 빌드. 이것도 설치가 막히면 원인은 권한이 아니다
+        bare {
+            dimension 'edition'
+            applicationId 'kr.simtools.assistant'
+            resValue 'string', 'app_name', 'SoCool'
+            resValue 'string', 'kakao_label', 'SoCool 카톡 도우미'
+            buildConfigField 'String', 'SOLO_TOOL', '"assistant"'
+            buildConfigField 'String', 'REL_TAG', '"assistant-bare"'
+            buildConfigField 'String', 'APK_FILE', '"SoCool-Bare.apk"'
+        }
     }
 
     sourceSets {
         lite { res.srcDirs += 'src/assistant/res' }
+        bare { res.srcDirs += 'src/assistant/res' }
     }
 
     signingConfigs {

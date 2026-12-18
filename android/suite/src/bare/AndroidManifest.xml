@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 진단용: 접근성 서비스·알림 접근 서비스를 모두 뺀 SoCool -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service android:name=".TaxiAccess" tools:node="remove" />
+        <service android:name=".KakaoListener" tools:node="remove" />
+        <activity-alias android:name=".ShareContactAlias" tools:node="remove" />
+        <activity-alias android:name=".ShareRecipeAlias" tools:node="remove" />
+        <activity-alias android:name=".ShareCalendarAlias" tools:node="remove" />
+        <activity-alias android:name=".ShareNoteAlias" tools:node="remove" />
+    </application>
+</manifest>

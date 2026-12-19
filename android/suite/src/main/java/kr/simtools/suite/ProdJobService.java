@@ -129,7 +129,9 @@ public class ProdJobService extends Service {
             JSONObject o = new JSONObject().put("id", id).put("meta", meta).put("code", code).put("resp", resp).put("at", System.currentTimeMillis());
             save(c, o);
             for (Runnable r : L.values()) { try { r.run(); } catch (Throwable ignore) {} }   // 떠 있는 화면이 있으면 바로 가져가게
-            if (!vis) done(c, id, label, code, resp);
+            // 기억 정리(assistant-mem)는 조용한 뒷정리다 — 결과가 와도 알림을 띄우지 않는다(실패해도 앱이 다시 시도한다)
+            boolean quiet = false; try { quiet = "assistant-mem".equals(new JSONObject(meta).optString("fn")); } catch (Throwable ignore) {}
+            if (!vis && !quiet) done(c, id, label, code, resp);
         } catch (Throwable ignore) {}
     }
 

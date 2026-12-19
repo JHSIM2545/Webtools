@@ -31,7 +31,9 @@ function composeSys(b: Any): string {
     `3) 보내는 사람 서명이 주어지면 마지막 줄에 그대로 넣는다. 없으면 서명은 쓰지 않는다.\n` +
     `4) 사용자가 주지 않은 사실(날짜, 금액, 효과, 연락처, 장소)은 절대 만들지 않는다.\n` +
     `5) 새해 인사·명절·계절 등 시기별 문안에는 구체적인 연도(예: 2026년, 2027년, 올해가 몇 년인지)를 절대 쓰지 않는다. "새해", "올 한 해", "한 해" 같은 표현만 쓴다.\n` +
-    `6) 마크다운, 따옴표 감싸기, 설명 문장 없이 JSON만 출력한다.\n` +
+    `6) 받는 사람 자리표시자는 정확히 {수신자} 다섯 글자(수·신·자)로만 쓴다. {수선자}·{수신인}·{이름} 같은 다른 철자나 변형은 쓰지 않는다.\n` +
+    `7) 한국어(한글)와 숫자·기본 문장부호만 쓴다. 한자(一年 등)·일본어·중국어 등 외국 문자는 절대 섞지 않는다.\n` +
+    `8) 마크다운, 따옴표 감싸기, 설명 문장 없이 JSON만 출력한다.\n` +
     `출력 형식: {"variants":[{"label":"2~4자 문안 특징","text":"문자 본문"},{"label":"...","text":"..."},{"label":"...","text":"..."}]}`;
 }
 
@@ -51,7 +53,7 @@ const editSys = (channel: string) =>
   `너는 한국어 문자 메시지 편집 도우미다. 사용자가 준 ${channel === "kakao" ? "카카오톡 메시지" : "SMS/LMS 문자"} 원문을 요청한 대로만 고쳐 쓴다.\n` +
   `규칙:\n1) {수신자} 같은 중괄호 표시는 앱이 이름으로 바꿔 넣는 자리이므로 반드시 그대로 유지한다.\n` +
   `2) 원문에 있는 사실(날짜, 시간, 장소, 금액, 연락처, 상품 정보)은 바꾸거나 새로 만들지 않는다. 맞춤법 교정 요청이면 내용과 어투를 바꾸지 않는다.\n` +
-  `3) 맨 끝의 서명 줄이 있으면 그대로 둔다.\n4) 구체적인 연도(예: 2026년, 2027년)는 새로 쓰지 않는다(원문에 있던 것은 유지).\n5) 설명, 마크다운, 따옴표 없이 JSON만 출력한다: {"text":"고친 문자 전문"}`;
+  `3) 맨 끝의 서명 줄이 있으면 그대로 둔다.\n4) 구체적인 연도(예: 2026년, 2027년)는 새로 쓰지 않는다(원문에 있던 것은 유지).\n5) {수신자} 철자를 바꾸지 않고, 한자·일본어 등 외국 문자는 쓰지 않는다.\n6) 설명, 마크다운, 따옴표 없이 JSON만 출력한다: {"text":"고친 문자 전문"}`;
 
 function parseObj(raw: string): Any | null {
   let s = String(raw || "").trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
@@ -95,11 +97,14 @@ async function groqJson(sys: string, usr: string, accept: (o: Any) => boolean, w
   return null;
 }
 
+// 가벼운 후처리: {수선자}·{수신인} 같은 자리표시자 유사 오타를 {수신자}로 바로잡고, 한자·가나가 섞이면 그 글자만 뺀다.
+const fix = (t: string) => t.replace(/\{\s*수[선신][자인]\s*\}/g, "{수신자}").replace(/\{\s*수신\s*자\s*\}/g, "{수신자}").replace(/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/g, "");
+
 export async function compose(b: Any): Promise<{ status: number; body: Any }> {
   const why: string[] = [];
   const r = await groqJson(composeSys(b), composeUser(b), (o) => Array.isArray(o.variants) && o.variants.some((v: Any) => typeof v?.text === "string" && v.text.trim()), why);
   if (!r) return { status: 502, body: { error: "ai", why } };
-  const variants = (r.obj.variants as Any[]).map((x) => ({ label: String(x.label || "").slice(0, 12), text: String(x.text || "").trim().slice(0, 1200) })).filter((x) => x.text).slice(0, 3);
+  const variants = (r.obj.variants as Any[]).map((x) => ({ label: String(x.label || "").slice(0, 12), text: fix(String(x.text || "")).trim().slice(0, 1200) })).filter((x) => x.text).slice(0, 3);
   return { status: 200, body: { variants, model: r.model } };
 }
 
@@ -109,5 +114,5 @@ export async function edit(b: Any): Promise<{ status: number; body: Any }> {
   const why: string[] = [];
   const r = await groqJson(editSys(String(b.channel || "")), `[원문]\n${text}\n\n[요청]\n${instruction}`, (o) => typeof o.text === "string" && !!o.text.trim(), why);
   if (!r) return { status: 502, body: { error: "ai", why } };
-  return { status: 200, body: { text: String(r.obj.text).trim().slice(0, 2000), model: r.model } };
+  return { status: 200, body: { text: fix(String(r.obj.text)).trim().slice(0, 2000), model: r.model } };
 }

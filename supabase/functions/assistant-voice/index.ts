@@ -165,7 +165,7 @@ const coolUntil = new Map<string, number>();   // 429·400 이 난 모델은 잠
 const cool = (m: string, ms: number) => coolUntil.set(m, Date.now() + ms);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let rr = 0;   // 요청마다 시작 모델을 돌려 세 모델의 한도를 골고루 쓴다
-async function* llm(sys: string, msgs: Any[], why: string[], tools: Any[] = TOOLS): AsyncGenerator<Ev> {
+async function* llm(sys: string, msgs: Any[], why: string[], tools: Any[] = TOOLS, rl: { sec: number } = { sec: 0 }): AsyncGenerator<Ev> {   // rl.sec: 이번 요청에서 Groq 이 알려 준 429 재시도 대기(초)
   const key = Deno.env.get("GROQ_API_KEY"); if (!key) { why.push("groq:nokey"); return; }
   const all0 = uniq([Deno.env.get("GROQ_VOICE_MODEL"), ...MODELS]), k0 = rr++ % all0.length, all = all0.slice(k0).concat(all0.slice(0, k0));
   const live = all.filter((m) => (coolUntil.get(m) || 0) < Date.now());
@@ -185,6 +185,7 @@ async function* llm(sys: string, msgs: Any[], why: string[], tools: Any[] = TOOL
         clearTimeout(timer); const t = await r.text(); const ra = Number(r.headers.get("retry-after")) || 0;
         why.push(r.status + "[" + model + "]" + (r.status === 400 || r.status === 404 ? t.slice(0, 80) : ""));
         if (r.status === 401 || r.status === 403) return;
+        if (r.status === 429) rl.sec = Math.max(rl.sec, ra || 8);
         if (r.status === 429 && ra > 0 && ra <= 2 && !retried) { retried = true; await sleep(ra * 1000 + 100); continue; }
         cool(model, r.status === 429 ? Math.min(Math.max(ra, 20), 60) * 1000 : 10 * 60_000);
         break;
@@ -216,15 +217,15 @@ async function* llm(sys: string, msgs: Any[], why: string[], tools: Any[] = TOOL
 
 function cleanMsgs(raw: unknown): Any[] {
   const out: Any[] = [];
-  for (const m of (Array.isArray(raw) ? raw : []).slice(-16) as Any[]) {
+  for (const m of (Array.isArray(raw) ? raw : []).slice(-10) as Any[]) {   // 최근 10개만 — 프롬프트 토큰 절약
     if (m?.role === "user" || m?.role === "assistant") {
-      const o: Any = { role: m.role, content: String(m.content ?? "").slice(0, 1200) };
+      const o: Any = { role: m.role, content: String(m.content ?? "").slice(0, 600) };
       if (m.role === "assistant" && Array.isArray(m.tool_calls) && m.tool_calls.length) {
         o.tool_calls = m.tool_calls.slice(0, 6).map((c: Any) => ({ id: String(c.id || "").slice(0, 60), type: "function", function: { name: String(c.function?.name || "").slice(0, 60), arguments: String(c.function?.arguments || "{}").slice(0, 3000) } }));
         if (!o.content) o.content = null;
       } else if (!o.content) continue;
       out.push(o);
-    } else if (m?.role === "tool") out.push({ role: "tool", tool_call_id: String(m.tool_call_id || "").slice(0, 60), content: String(m.content ?? "").slice(0, 3000) });
+    } else if (m?.role === "tool") out.push({ role: "tool", tool_call_id: String(m.tool_call_id || "").slice(0, 60), content: String(m.content ?? "").slice(0, 1800) });
   }
   while (out.length && out[0].role !== "user") out.shift();   // 도구 짝이 끊긴 앞부분은 버린다
   return out;
@@ -236,23 +237,32 @@ async function chat(d: string, body: Any): Promise<Response> {
   if (!ok) return json({ error: "forbidden" }, 403);
   if (lim) return json({ error: "limit" }, 429);
   const textMode = body.mode === "text";   // 글(타이핑) 대화: 글용 지시문 + 글 전용 도구(수정·삭제·타이머 등) 사용
-  const sys = instruction((Array.isArray(body.extra) ? body.extra : []).slice(0, 6).map((x: unknown) => String(x).slice(0, 2000)).filter((_: string, i: number, a: string[]) => a.slice(0, i + 1).join("").length <= 4000), textMode);
+  // 기억 정보([사용자 기억 …])를 먼저 넣고, 합계 1700자 안으로 추린다 — Groq 무료 분당 토큰(TPM)을 아끼려고(429 방지)
+  const exAll = (Array.isArray(body.extra) ? body.extra : []).map((x: unknown) => String(x)).sort((a, b) => Number(b.includes("사용자 기억")) - Number(a.includes("사용자 기억")));
+  const exFit: string[] = []; let exLen = 0;
+  for (const raw of exAll) { if (exLen >= 1700) break; const x = raw.slice(0, Math.min(2000, 1700 - exLen)); if (!x) continue; exFit.push(x); exLen += x.length; }   // 남은 만큼 잘라서라도 기억을 먼저 채운다
+  const sys = instruction(exFit, textMode);
   const tools = textMode ? TOOLS_TEXT : TOOLS;
   const enc = new TextEncoder(), t0 = Date.now(), why: string[] = [];
   const stream = new ReadableStream({
     async start(ctrl) {
       const send = (o: unknown) => { try { ctrl.enqueue(enc.encode("data: " + JSON.stringify(o) + "\n\n")); } catch { /* 끊김 */ } };
-      const hist: Any[] = []; let gotAny = false, gotText = false;
+      const hist: Any[] = []; let gotAny = false, gotText = false; const rl = { sec: 0 };   // 429 retry-after(초)
       try {
         for (let round = 0; round < 3; round++) {
           let text = ""; let calls: { id: string; name: string; args: string }[] = [];
-          for (let attempt = 0; attempt < 2; attempt++) {   // 답도 도구 호출도 없으면(전 모델 429·빈 응답) 잠깐 뒤 한 번 더
-            for await (const ev of llm(sys, [...msgs, ...hist], why, tools)) {
+          for (let attempt = 0; attempt < 3; attempt++) {   // 답도 도구 호출도 없으면(전 모델 429·빈 응답) 기다렸다 다시 — 429 면 Groq 이 알려 준 retry-after 만큼 쉰다
+            rl.sec = 0;
+            for await (const ev of llm(sys, [...msgs, ...hist], why, tools, rl)) {
               if (ev.d) { gotAny = true; gotText = true; text += ev.d; send({ d: ev.d, ...(round === 0 && text === ev.d ? { m: ev.model, t: Date.now() - t0 } : {}) }); }
               if (ev.calls) calls = ev.calls;
             }
-            if (text.trim() || calls.length) break;
-            if (attempt === 0) await sleep(1500);
+            if (text.trim() || calls.length || attempt === 2) break;
+            const el = Date.now() - t0;
+            const waitMs = Math.min(20000, Math.max(1200, rl.sec > 0 ? rl.sec * 1000 + 400 : 1500 * (attempt + 1)));
+            if (el + waitMs > 55000) break;   // 너무 오래 걸리면 여기서 멈추고 클라이언트가 다시 시도하게 한다
+            send({ status: "wait", ms: waitMs });   // 앱: "잠시 뒤 다시 시도하고 있어요"
+            await sleep(waitMs);
           }
           if (!calls.length) { if (text.trim()) hist.push({ role: "assistant", content: text }); break; }
           gotAny = true;
@@ -267,7 +277,7 @@ async function chat(d: string, body: Any): Promise<Response> {
             ctrl.close(); return;
           }
         }
-        if (!gotText) { console.error("chat fail", why.slice(0, 8).join(",")); send({ error: "ai", detail: why.slice(0, 6).join(",") }); }
+        if (!gotText) { console.error("chat fail", why.slice(0, 8).join(",")); send({ error: "ai", detail: why.slice(0, 6).join(","), retry: rl.sec || 0 }); }
         send({ done: 1, hist, ms: Date.now() - t0 });
       } catch (e) { send({ error: "ai", detail: String(e).slice(0, 80) }); }
       try { ctrl.close(); } catch { /* */ }

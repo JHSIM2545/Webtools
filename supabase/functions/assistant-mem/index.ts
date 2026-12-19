@@ -139,7 +139,7 @@ Deno.serve(async (req: Request) => {
   let body: Any; try { body = JSON.parse(await req.text()); } catch { return json({ error: "bad json" }, 400); }
   const d = String(body.phone || "").replace(/\D/g, "");
   if (d.length < 9) return json({ error: "forbidden", none: true }, 403);
-  const turns = (Array.isArray(body.turns) ? body.turns : []).slice(-30).map((x: Any) => ({ r: x?.r === "me" ? "me" : "bot", t: txt(x?.t, 400) })).filter((x: Any) => x.t);
+  const turns = (Array.isArray(body.turns) ? body.turns : []).slice(-16).map((x: Any) => ({ r: x?.r === "me" ? "me" : "bot", t: txt(x?.t, 240) })).filter((x: Any) => x.t);   // 최근 16개·240자만 — Groq 분당 토큰(TPM) 절약
   if (!turns.some((x: Any) => x.r === "me")) return json({ ok: true, none: true, profile: {}, family: [], situ: [], summary: "" });
   const [ok, lim] = await Promise.all([phoneOk(d), overLimit(d, "assistant-mem", "mem", 1, 600)]);
   if (!ok) return json({ error: "forbidden", none: true }, 403);
@@ -150,12 +150,12 @@ Deno.serve(async (req: Request) => {
   const hh = String(k.getUTCHours()).padStart(2, "0"), mm = String(k.getUTCMinutes()).padStart(2, "0");
   const mem = {
     profile: body.mem?.profile && typeof body.mem.profile === "object" ? body.mem.profile : {},
-    family: Array.isArray(body.mem?.family) ? body.mem.family.slice(0, 20) : [],
-    situ: Array.isArray(body.mem?.situ) ? body.mem.situ.slice(0, 25) : [],
+    family: Array.isArray(body.mem?.family) ? body.mem.family.slice(0, 8) : [],
+    situ: Array.isArray(body.mem?.situ) ? body.mem.situ.slice(0, 14) : [],
   };
   const user = [
     `[오늘] ${today} (${wd}) ${hh}:${mm} KST`,
-    "[지금 기억] " + JSON.stringify(mem).slice(0, 2600),
+    "[지금 기억] " + JSON.stringify(mem).slice(0, 1200),
     "[대화]",
     ...turns.map((x: Any) => (x.r === "me" ? "사용자: " : "비서: ") + x.t),
   ].join("\n");

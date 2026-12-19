@@ -3036,11 +3036,11 @@ async function liveFail(msg, denied) {
   lastFailMsg = text; lastFailAt = Date.now(); toast(denied ? '마이크가 허용되지 않았어요' : '실시간 연결 실패: ' + msg, 4200);
 }
 const BT_RE = /bluetooth|블루투스|hands-?free|handsfree|hfp|\bbt\b|\bcar\b|차량|카오디오|carplay|android ?auto|uconnect/i;
-async function liveAcq() {   // 마이크 열기. 차량·블루투스 마이크면 에코 제거를 켜서 다시 연다
+async function liveAcq() {   // 마이크 열기. 차량·블루투스 마이크면 에코 제거 제약만 바꾼다 — 트랙을 끊었다 다시 열지 않는다(마이크를 껐다 켜면 다른 앱 음성인식이 끊긴다)
   const mk = aec => navigator.mediaDevices.getUserMedia({ audio: Object.assign({ echoCancellation: aec, noiseSuppression: true, autoGainControl: true, channelCount: 1 }, LIVE.dev ? { deviceId: { exact: LIVE.dev } } : {}) });
   let st; try { st = await mk(!LIVE.speaker); } catch (e) { if (LIVE.dev) { LIVE.dev = ''; ls.set('SIMAS_LIVE_DEV', ''); st = await mk(!LIVE.speaker); } else throw e; }
-  const lab = (st.getAudioTracks ? (st.getAudioTracks()[0] || {}).label : '') || '';
-  if (LIVE.speaker && BT_RE.test(lab)) { LIVE.autoBt = true; LIVE.speaker = false; try { st.getTracks().forEach(t => t.stop()); } catch (e) {} st = await mk(true); }
+  const tr0 = st.getAudioTracks ? st.getAudioTracks()[0] : null, lab = (tr0 && tr0.label) || '';
+  if (LIVE.speaker && BT_RE.test(lab)) { LIVE.autoBt = true; LIVE.speaker = false; try { if (tr0 && tr0.applyConstraints) await tr0.applyConstraints({ echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }); } catch (e) {} }
   LIVE.label = lab; return st;
 }
 async function liveDevices() {
@@ -3051,12 +3051,28 @@ async function liveDevices() {
   } catch (e) {}
 }
 $('liveDev').onchange = async () => { LIVE.dev = $('liveDev').value; ls.set('SIMAS_LIVE_DEV', LIVE.dev); toast('마이크를 바꿔 다시 연결해요'); liveEnd(); await sleep(300); liveStart(); };
-/* 통화·다른 앱에서 돌아왔을 때: 연결·마이크·오디오 중 하나라도 죽었으면 전체를 새로 시작한다 (대화 맥락은 이어받기 시도) */
+/* 통화·다른 앱에서 돌아왔을 때: 마이크는 끄지 않고 그대로 둔 채, 멈춘 것만 그 자리에서 되살린다.
+   · AudioContext 가 멈췄으면 resume() 만 한다 — 마이크 트랙(track.stop·enabled=false)은 건드리지 않는다
+   · 마이크 트랙이 살아 있으면 스트림을 유지한 채 세션만 다시 맺는다(liveOpen) — 끼어들기·에코 억제는 소프트웨어(vpEcho·임계값·중복 발화 거르기)로만 한다
+   · 마이크 트랙이 실제로 끊겼을 때(readyState=ended)나 몇 번 해도 안 될 때만 새로 시작한다 */
 async function liveRecover(why, force) {
   if (!LIVE.on || LIVE.ending || LIVE.recovering) return;
   const tr = LIVE.stream && LIVE.stream.getAudioTracks && LIVE.stream.getAudioTracks()[0];
-  const ok = LIVE.ws && LIVE.ws.readyState === 1 && LIVE.ready && tr && tr.readyState === 'live' && !tr.muted && LIVE.ictx && LIVE.ictx.state === 'running';
-  if (ok && !force && !LIVE.needRecover) return;
+  const micLive = !!(tr && tr.readyState === 'live');
+  try { if (LIVE.ictx && LIVE.ictx.state === 'suspended') await LIVE.ictx.resume(); } catch (e) {}
+  try { if (LIVE.octx && LIVE.octx.state === 'suspended') await LIVE.octx.resume(); } catch (e) {}
+  const ok = LIVE.ws && LIVE.ws.readyState === 1 && LIVE.ready && micLive && LIVE.ictx && LIVE.ictx.state === 'running';
+  if (ok && !LIVE.needRecover) { LIVE.recoverN = 0; return; }
+  if (micLive && !force) {   // 마이크 트랙은 살아 있다 → 마이크는 그대로 두고 세션만 다시 맺는다
+    if ((LIVE.recoverN = (LIVE.recoverN || 0) + 1) > 3) { LIVE.recoverN = 0; LIVE.needRecover = false; return liveFail('실시간 연결이 계속 끊겨요'); }
+    LIVE.recovering = true; LIVE.needRecover = false;
+    try { $('live').classList.add('on', 'conn'); $('liveConnTxt').textContent = '다시 연결하는 중…'; } catch (e) {}
+    LIVE.ready = false; try { liveOpen(); } catch (e) {}
+    await sleep(900);
+    LIVE.recovering = false;
+    if (LIVE.on && LIVE.ws && LIVE.ws.readyState === 1 && LIVE.ready) { LIVE.recoverN = 0; return; }
+    if (LIVE.recoverN < 3) return;
+  }
   if ((LIVE.recoverN = (LIVE.recoverN || 0) + 1) > 4) { LIVE.recoverN = 0; LIVE.needRecover = false; return liveFail('실시간 연결이 계속 끊겨요'); }
   LIVE.recovering = true; LIVE.needRecover = false; const keep = LIVE.handle;
   try { $('live').classList.add('on', 'conn'); $('liveConnTxt').textContent = '다시 연결하는 중…'; } catch (e) {}

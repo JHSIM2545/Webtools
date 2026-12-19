@@ -164,9 +164,10 @@ const MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
 const coolUntil = new Map<string, number>();   // 429·400 이 난 모델은 잠깐 건너뛴다(고정 1순위로 붙잡지 않는다)
 const cool = (m: string, ms: number) => coolUntil.set(m, Date.now() + ms);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+let rr = 0;   // 요청마다 시작 모델을 돌려 세 모델의 한도를 골고루 쓴다
 async function* llm(sys: string, msgs: Any[], why: string[]): AsyncGenerator<Ev> {
   const key = Deno.env.get("GROQ_API_KEY"); if (!key) { why.push("groq:nokey"); return; }
-  const all = uniq([Deno.env.get("GROQ_VOICE_MODEL"), ...MODELS]);
+  const all0 = uniq([Deno.env.get("GROQ_VOICE_MODEL"), ...MODELS]), k0 = rr++ % all0.length, all = all0.slice(k0).concat(all0.slice(0, k0));
   const live = all.filter((m) => (coolUntil.get(m) || 0) < Date.now());
   for (const model of (live.length ? live : all).slice(0, 4)) {
     const oss = /gpt-oss/.test(model), big = /120b/.test(model);
@@ -185,7 +186,7 @@ async function* llm(sys: string, msgs: Any[], why: string[]): AsyncGenerator<Ev>
         why.push(r.status + "[" + model + "]" + (r.status === 400 || r.status === 404 ? t.slice(0, 80) : ""));
         if (r.status === 401 || r.status === 403) return;
         if (r.status === 429 && ra > 0 && ra <= 2 && !retried) { retried = true; await sleep(ra * 1000 + 100); continue; }
-        cool(model, r.status === 429 ? Math.min(Math.max(ra, 5), 60) * 1000 : 10 * 60_000);
+        cool(model, r.status === 429 ? Math.min(Math.max(ra, 20), 60) * 1000 : 10 * 60_000);
         break;
       }
       const acc: Record<number, { id: string; name: string; args: string }> = {};
@@ -239,13 +240,17 @@ async function chat(d: string, body: Any): Promise<Response> {
   const stream = new ReadableStream({
     async start(ctrl) {
       const send = (o: unknown) => { try { ctrl.enqueue(enc.encode("data: " + JSON.stringify(o) + "\n\n")); } catch { /* 끊김 */ } };
-      const hist: Any[] = []; let gotAny = false;
+      const hist: Any[] = []; let gotAny = false, gotText = false;
       try {
         for (let round = 0; round < 3; round++) {
           let text = ""; let calls: { id: string; name: string; args: string }[] = [];
-          for await (const ev of llm(sys, [...msgs, ...hist], why)) {
-            if (ev.d) { gotAny = true; text += ev.d; send({ d: ev.d, ...(round === 0 && text === ev.d ? { m: ev.model, t: Date.now() - t0 } : {}) }); }
-            if (ev.calls) calls = ev.calls;
+          for (let attempt = 0; attempt < 2; attempt++) {   // 답도 도구 호출도 없으면(전 모델 429·빈 응답) 잠깐 뒤 한 번 더
+            for await (const ev of llm(sys, [...msgs, ...hist], why)) {
+              if (ev.d) { gotAny = true; gotText = true; text += ev.d; send({ d: ev.d, ...(round === 0 && text === ev.d ? { m: ev.model, t: Date.now() - t0 } : {}) }); }
+              if (ev.calls) calls = ev.calls;
+            }
+            if (text.trim() || calls.length) break;
+            if (attempt === 0) await sleep(1500);
           }
           if (!calls.length) { if (text.trim()) hist.push({ role: "assistant", content: text }); break; }
           gotAny = true;
@@ -260,7 +265,7 @@ async function chat(d: string, body: Any): Promise<Response> {
             ctrl.close(); return;
           }
         }
-        if (!gotAny) { console.error("chat fail", why.slice(0, 8).join(",")); send({ error: "ai", detail: why.slice(0, 6).join(",") }); }
+        if (!gotText) { console.error("chat fail", why.slice(0, 8).join(",")); send({ error: "ai", detail: why.slice(0, 6).join(",") }); }
         send({ done: 1, hist, ms: Date.now() - t0 });
       } catch (e) { send({ error: "ai", detail: String(e).slice(0, 80) }); }
       try { ctrl.close(); } catch { /* */ }

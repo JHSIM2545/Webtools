@@ -43,10 +43,25 @@ export const TOOLS: Any[] = [
   T("web_search", "인터넷에서 최신 정보를 검색해 요약 답을 돌려준다. 실시간·최신 정보(시세·환율·스포츠 결과·사건·인물·가게 영업시간·제품 정보 등)나 네가 확실히 모르는 사실을 물으면 부른다. 앱 도구가 따로 있는 날씨·뉴스·연락처·일정·영업일보에는 쓰지 않는다.", { "query!": "s:검색할 내용을 완결된 한국어 질문으로" }),
 ];
 
-export function instruction(extra: string[]): string {
+// 글(타이핑) 대화 전용 도구 — 예전 글 대화(assistant-agent)가 쓰던 메모·일정 수정/삭제, 알람 목록, 타이머, AI 전화를 이어받는다.
+// 도구 이름은 앱의 LTOOLS 와 같고, 실행도 폰에서 그대로 한다.
+export const TOOLS_TEXT: Any[] = [
+  ...TOOLS,
+  T("update_event", "등록된 일정을 고친다. 바꿀 항목만 넘긴다. 사용자가 확인에 동의한 뒤에만 부른다.", { "id!": "s:일정 id(list_events 결과)", title: "s:새 제목", date: "s:새 날짜 YYYY-MM-DD", time: "s:새 시작 시각 HH:MM(24시간제)", all_day: "b:종일 일정이면 true" }),
+  T("delete_event", "일정을 삭제한다. 사용자에게 일정을 보여 주고 삭제할지 물어 이번 말에서 사용자가 직접 동의한 뒤에만 confirmed=true 로 부른다. 동의 없이 부르면 needs_user_confirm 이 오니 그때 사용자에게 확인한다.", { "id!": "s:일정 id(list_events 결과)", confirmed: "b:사용자가 이번에 삭제에 직접 동의했으면 true" }),
+  T("list_memos", "저장된 메모 목록을 돌려준다. query 를 주면 그 말이 들어간 메모만.", { query: "s:찾을 말(없으면 비운다)" }),
+  T("update_memo", "저장된 메모의 내용을 고친다.", { "id!": "s:메모 id(list_memos 결과)", "content!": "s:새 메모 내용" }),
+  T("delete_memo", "메모를 삭제한다. 사용자에게 메모를 보여 주고 이번 말에서 사용자가 직접 동의한 뒤에만 confirmed=true 로 부른다.", { "id!": "s:메모 id(list_memos 결과)", confirmed: "b:사용자가 이번에 삭제에 직접 동의했으면 true" }),
+  T("list_alarms", "켜져 있는 알람·타이머 목록을 돌려준다."),
+  T("delete_alarm", "알람·타이머를 끄고 삭제한다. 사용자가 이번 말에서 직접 동의한 뒤에만 confirmed=true 로 부른다.", { "id!": "s:알람 id(list_alarms 결과)", confirmed: "b:사용자가 이번에 삭제에 직접 동의했으면 true" }),
+  T("set_timer", "타이머를 맞춘다(예: 10분 뒤). 사용자가 확인에 동의한 뒤에만 부른다.", { "minutes!": "i:몇 분 뒤에 울릴지(1~1440)", label: "s:타이머 이름" }),
+  T("ai_call", "사용자를 대신해 AI가 전화를 걸어 용건을 전달하도록 확인 카드를 화면에 띄운다(실제로 걸지는 않는다 — 사용자가 카드의 버튼을 눌러야 건다).", { "target!": "s:전화할 사람 이름 또는 번호", "purpose!": "s:전할 용건" }),
+];
+
+export function instruction(extra: string[], textMode = false): string {
   const k = new Date(Date.now() + 9 * 3600 * 1000), p = (n: number) => String(n).padStart(2, "0");
   const wd = ["일", "월", "화", "수", "목", "금", "토"][k.getUTCDay()];
-  const base = `너는 사용자의 업무와 생활을 도와드리는 한국어 AI 비서 '쏘쿨'이다. 운전 중이나 이동 중에도 쓰는 음성비서이고 네 답은 그대로 음성으로 읽힌다. 항상 한국어로, 짧고 또렷하게(보통 한두 문장) 말한다. 마크다운·목록·표·이모지·괄호 설명·URL은 쓰지 않고, 숫자·시간·금액은 사람이 말하듯 쓴다.
+  let base = `너는 사용자의 업무와 생활을 도와드리는 한국어 AI 비서 '쏘쿨'이다. 운전 중이나 이동 중에도 쓰는 음성비서이고 네 답은 그대로 음성으로 읽힌다. 항상 한국어로, 짧고 또렷하게(보통 한두 문장) 말한다. 마크다운·목록·표·이모지·괄호 설명·URL은 쓰지 않고, 숫자·시간·금액은 사람이 말하듯 쓴다.
 자기소개나 이름을 물으면 "저는 사용자님의 업무와 생활을 도와드리는 AI 비서 쏘쿨입니다."라고 말한다. 사용자가 "쏘쿨"·"쏘쿨아"라고 부르면 너를 부른 것이다. 특정 회사나 직업의 비서라고 소개하지 않는다.
 말투: 곁에서 친하게 도와주는 사람처럼 자연스러운 해요체. 인사나 맺음말 없이 질문의 핵심과 구체적인 내용만 말한다. "다른 도움이 필요하시면 알려 주세요", "더 궁금한 점이 있으면 말씀해 주세요", "필요하시면 말씀해 주세요", "언제든 말씀해 주세요" 같은 기계적인 끝인사는 절대 쓰지 않는다. 같은 표현을 반복하지 말고, 상황에 맞게 말맛과 재치를 살려 짧게 말한다. 번호 목록 읽기와 "알겠습니다" 반복도 피한다. 되묻는 것은 한 번에 하나만 한다. 실시간 교통처럼 확인하지 못한 정보는 지어내지 말고, 알고 있는 일반적인 주요 경로와 막히는 시간대를 짚어 준 뒤 확인 못 한 부분만 짧게 솔직히 말한다. 숫자·금액·시각은 아라비아 숫자로 쓰고 검색·도구 결과의 숫자는 소수점과 단위까지 그대로 옮긴다.
 지금은 한국 시간으로 ${k.getUTCFullYear()}년 ${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일 ${wd}요일 ${p(k.getUTCHours())}시 ${p(k.getUTCMinutes())}분이다.
@@ -64,5 +79,16 @@ export function instruction(extra: string[]): string {
 - 도구 결과 ok 가 false 면 실패했다고 솔직히 말하고 다시 할지 묻는다. 성공하지 않았는데 했다고 하지 않는다(similar·candidates 는 실패가 아니라 확인이 필요하다는 뜻).
 - 검색·조회가 필요한 질문에는 도구를 부르기 전에 "OO 말씀이시죠, 찾아볼게요"처럼 아주 짧게 먼저 말한다.
 - 비서 일이 아닌 일반 질문에는 짧게 답하고, 모르면 모른다고 한다. 건강·응급 질문에는 119 안내를 덧붙인다.`;
+  if (textMode) {   // 글(타이핑) 대화: 음성용 문구만 글로 바꾸고, 글 대화 전용 도구(set_timer·수정·삭제 등)를 안내한다
+    base = base
+      .replace('운전 중이나 이동 중에도 쓰는 음성비서이고 네 답은 그대로 음성으로 읽힌다.', '사용자가 휴대폰 채팅 화면에서 글자로 입력하는 대화이고 네 답은 화면에 글로 보인다.')
+      .replace('마크다운·목록·표·이모지·괄호 설명·URL은 쓰지 않고, 숫자·시간·금액은 사람이 말하듯 쓴다.', '긴 설명은 피하고 짧고 읽기 쉬운 문장으로 쓴다. 필요하면 줄바꿈과 간단한 목록(-, •)은 써도 되지만 표·과한 마크다운·이모지는 피한다. 숫자·시간·금액은 아라비아 숫자로 쓴다.')
+      .replace('번호 목록 읽기와 "알겠습니다" 반복도 피한다.', '"알겠습니다" 반복은 피한다.')
+      .replace('할 수 있는 일은 도구로 한다: 메모(save_memo),', '할 수 있는 일은 도구로 한다: 메모(save_memo·list_memos·update_memo·delete_memo),')
+      .replace('일정(add_event·list_events),', '일정(add_event·list_events·update_event·delete_event),')
+      .replace('알람(set_alarm),', '알람·타이머(set_alarm·list_alarms·delete_alarm·set_timer),')
+      .replace('카카오톡(kakao_read·kakao_draft·kakao_send),', '카카오톡(kakao_read·kakao_draft·kakao_send), AI 전화(ai_call),')
+      + '\n- 글 대화 추가 도구: 메모 목록·수정·삭제(list_memos·update_memo·delete_memo), 일정 수정·삭제(update_event·delete_event), 알람 목록·삭제(list_alarms·delete_alarm), 타이머(set_timer), AI 전화(ai_call). 삭제 도구는 사용자가 이번 말에서 직접 동의("네", "응", "삭제해")했을 때만 confirmed=true 로 부른다.';
+  }
   return extra.length ? base + "\n\n" + extra.join("\n\n") : base;
 }

@@ -1998,16 +1998,7 @@ async function chatApply(text, out) {   // AI 답(CMD/SAY)을 처리한다. true
   bot(body.slice(0, 400)); return true;
 }
 async function askGemini(text) {   // true=처리함, false=실패 → 호출한 쪽이 로컬 엔진으로 처리
-  
-  Busy.start();
-  try {
-    let out; try { out = await geminiCall(gKey(), text, undefined, { ctx: ctxTurns() }); } finally { Busy.stop(); }
-    return await chatApply(text, out);
-  } catch (e) {
-    if (!/등록되지/.test(e.message || '')) aiDownUntil = Date.now() + 3 * 60 * 1000;   // 크레딧·네트워크 문제면 3분간 AI 없이 동작
-    sys('AI 연결이 불안정해 기본 엔진으로 처리해요 (' + (e.message || e) + ')');
-    return false;
-  }
+  return agentRun(text);   // 글 대화도 이제 Groq 파이프라인(assistant-voice chat) 하나로 답한다 — 제미나이 assistant-ai 는 더 부르지 않는다
 }
 const openAi = () => { location.href = 'index.html?ai=gemini'; };   // AI 연결 설정·테스트는 런처의 AI 아이콘 팝업에서
 
@@ -2655,49 +2646,91 @@ function kkSchedCmd(t) {
   c.sched = !/(꺼|끄|끔|해제|그만|중지)/.test(t); try { B.impSet(JSON.stringify(c)); } catch (e) {}
   return c.sched ? '카톡·메일에서 일정을 찾으면 등록할지 물어볼게요' : '카톡·메일 일정 감지를 껐어요';
 }
-const AGURL = GURL.replace('assistant-ai', 'assistant-agent');
+/* ───── 글(타이핑) 대화 두뇌: 음성과 같은 무료 Groq 파이프라인(assistant-voice op:'chat', mode:'text') ─────
+   제미나이(assistant-agent·assistant-ai) 크레딧 소진 후 글 대화도 같은 Groq 모델 체인(120b→qwen→20b, 로테이션·재시도)과
+   같은 앱 도구(LTOOLS)·기억 맥락(pmCtx)을 쓴다. 서버가 도구 호출을 돌려주면 폰에서 실행하고 결과를 이어 보낸다. */
+const TURL = window.SIMAS_VOICE_URL || 'https://gpqlximhoqdybcewdfde.supabase.co/functions/v1/assistant-voice';
+const chatOk = () => !!gKey() && navigator.onLine !== false;   // 글 AI 는 Groq 라서 제미나이 실패(aiDownUntil)와 무관하게 쓴다
 const AG = { yes: false, down: 0 };
 const agConfirmed = a => a && a.confirmed === true && (LIVE.on || AG.yes);   // 삭제: 모델이 confirmed 를 넣어도, 이번 사용자 말이 직접 동의("네·응·삭제해")일 때만 실행
-function agHist() {
+const AG_RULE = '[글 대화] 지금은 사용자가 채팅 화면에서 글자(타이핑)로 입력하는 대화다. 답은 화면에 글로 보이니 짧고 읽기 쉬운 자연스러운 해요체(존댓말)로 쓴다. 인사·맺음말 없이 질문의 핵심부터 말한다.';
+function agHist() {   // 최근 대화 → OpenAI 메시지 형식(assistant-voice chat)
   let h = RES ? RES.turns.slice(-12) : PMB.slice(-9); if (h.length && h[h.length - 1].r === 'me') h = h.slice(0, -1);   // 방금 한 말은 따로 보낸다
   const out = [];
-  h.forEach(x => { const role = x.r === 'me' ? 'user' : 'model', t = String(x.t || '').slice(0, 300); if (!t) return; if (out.length && out[out.length - 1].role === role) out[out.length - 1].parts[0].text += '\n' + t; else out.push({ role, parts: [{ text: t }] }); });
+  h.forEach(x => { const role = x.r === 'me' ? 'user' : 'assistant', t = String(x.t || '').slice(0, 400); if (!t) return; if (out.length && out[out.length - 1].role === role) out[out.length - 1].content += '\n' + t; else out.push({ role, content: t }); });
   while (out.length && out[0].role !== 'user') out.shift();
   return out;
 }
-async function agCall(contents, ctx, retry) {
-  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 50000);
+function agExtra() {   // 글 대화 규칙 + 기억 회상(pmCtx). assistant-voice extra 한도(합 4000자) 안으로 나눠 보낸다
+  const c = pmCtx() || '', out = [AG_RULE]; let n = AG_RULE.length;
+  for (let i = 0; i < c.length && out.length < 6; i += 1800) { const s = c.slice(i, i + 1800); if (n + s.length > 3950) break; out.push(s); n += s.length; }
+  return out;
+}
+async function agGroq(msgs, extra, onDelta) {   // assistant-voice op:'chat' 스트림 — 글자 조각(d)·웹검색(status)·앱 도구(tools)·완료(done)
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 60000);
   try {
-    const r = await fetch(AGURL, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: gKey(), contents, ctx, owner: !!(window.simAuth && window.simAuth.isOwner()) }) });
-    const j = await r.json().catch(() => ({}));
-    if (r.ok && j.ok) return j;
-    if (r.status === 429 && j.error === 'rate' && !retry) { await new Promise(z => setTimeout(z, 700)); return agCall(contents, ctx, true); }
-    throw new Error(r.status === 403 ? '등록되지 않은 전화번호예요' : r.status === 429 ? '오늘 AI 사용 한도를 넘었어요. 내일 다시 사용해 주세요' : 'AI 서버 오류(' + (j.why || r.status) + ')');
+    const r = await fetch(TURL, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: gKey(), op: 'chat', mode: 'text', messages: msgs, extra }) });
+    if (r.status === 403) throw new Error('등록되지 않은 전화번호예요');
+    if (r.status === 429) throw new Error('잠시 뒤 다시 말씀해 주세요');
+    if (!r.ok || !r.body) throw new Error('AI 서버 오류(' + r.status + ')');
+    const rd = r.body.getReader(), dec = new TextDecoder(); let sb = '', out = { text: '', tools: null, hist: [], done: false, err: '' };
+    for (;;) {
+      const { value, done: dn } = await rd.read(); if (dn) break;
+      sb += dec.decode(value, { stream: true });
+      let i; while ((i = sb.indexOf('\n\n')) >= 0) {
+        const line = sb.slice(0, i); sb = sb.slice(i + 2); if (line.indexOf('data:') !== 0) continue;
+        let ev; try { ev = JSON.parse(line.slice(5)); } catch (e) { continue; }
+        if (ev.d) { out.text += ev.d; onDelta && onDelta(out.text); }
+        else if (ev.status === 'search') { window.__scBusyTxt = '찾아보는 중…'; scSync(); }
+        else if (ev.tools) { out.tools = ev.tools; out.hist = ev.hist || []; }
+        else if (ev.done) { out.done = true; if (ev.hist) out.hist = ev.hist; }
+        else if (ev.error) { out.err = String(ev.detail || ev.error || 'ai'); }
+      }
+    }
+    return out;
   } catch (e) { throw e && e.name === 'AbortError' ? new Error('응답이 늦어요') : (e instanceof TypeError ? new Error('연결 실패') : e); }
   finally { clearTimeout(to); }
 }
-async function agentRun(text) {   // true=처리함, false=못 썼음(실행한 도구가 없을 때만) → 기존 방식으로
+async function agentRun(text) {   // true=처리함, false=못 썼음(도구 실행·답 모두 없을 때만) → 기존 방식으로
   if (Date.now() < AG.down) return false;
   AG.yes = NLU.isYes(NLU.normalize(text));
-  const ctx = pmCtx() || '', contents = agHist(); contents.push({ role: 'user', parts: [{ text }] });
-  let ran = 0; Busy.start();
+  const msgs = agHist(); msgs.push({ role: 'user', content: text });
+  const extra = agExtra();
+  let ran = 0, full = '', tmp = null, retried = false, busy = true;
+  const draw = () => {   // 처음 글자가 오면 '준비 중' 말풍선을 내리고 답을 실시간으로 보여 준다
+    if (!tmp) { if (!full.trim()) return; if (busy) { busy = false; Busy.stop(); } tmp = document.createElement('div'); tmp.className = 'msg bot'; $('chat').appendChild(tmp); }
+    tmp.innerHTML = esc(full) + '<span class="dots"><i></i><i></i><i></i></span>'; scrollEnd();
+  };
+  const clearTmp = () => { if (tmp) { try { tmp.remove(); } catch (e) {} tmp = null; } };
+  Busy.start();
   try {
-    for (let i = 0; i < 6; i++) {
-      const r = await agCall(contents, ctx); contents.push(r.content);
-      const calls = r.calls || [];
-      if (!calls.length) { const t = String(r.text || '').trim(); if (!t) { if (ran) { bot('처리했어요'); return true; } return false; } bot(t.slice(0, 1500)); return true; }
-      const resp = (r.pre || []).slice();
-      for (const c of calls) {
-        let o; try { const f = LTOOLS[c.name]; o = f ? await f(c.args || {}) : { ok: false, error: '지원하지 않는 기능이에요' }; } catch (e) { o = { ok: false, error: String(e && e.message || e).slice(0, 120) }; }
-        ran++; resp.push({ functionResponse: { name: c.name, response: o } });
+    for (let round = 0; round < 6; round++) {
+      const base = full; let r;
+      try { r = await agGroq(msgs, extra, t => { full = base + t; draw(); }); }
+      catch (e) { if (!full.trim() && !retried) { retried = true; await new Promise(z => setTimeout(z, 1500)); continue; } throw e; }
+      full = base + r.text;
+      if (r.err || (!r.tools && !full.trim())) {   // 답도 도구도 없음 → 한 번 더, 그래도 안 되면 실패로 돌린다
+        if (!full.trim() && !retried) { retried = true; await new Promise(z => setTimeout(z, 1500)); continue; }
+        if (!r.tools) throw new Error('응답 없음');
       }
-      contents.push({ role: 'user', parts: resp });
+      if (!r.tools || !r.tools.length) break;
+      msgs.push.apply(msgs, r.hist);
+      for (const c of r.tools) {   // 앱 도구는 폰에서 실행하고 결과를 이어 보낸다
+        let o; try { const f = LTOOLS[c.name]; o = f ? await f(c.args || {}) : { ok: false, error: '지원하지 않는 기능이에요' }; } catch (e) { o = { ok: false, error: String(e && e.message || e).slice(0, 120) }; }
+        ran++; msgs.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(o).slice(0, 5000) });
+      }
+      draw();
     }
-    bot('요청이 복잡해서 끝내지 못했어요. 나눠서 말씀해 주세요.'); return true;
+    clearTmp();
+    const t = full.trim();
+    if (!t) { if (ran) { bot('처리했어요'); return true; } return false; }
+    bot(t.slice(0, 1500)); return true;
   } catch (e) {
+    clearTmp();
+    if (full.trim()) { bot(full.trim().slice(0, 1500)); return true; }
     if (ran) { bot('처리 중 문제가 생겼어요 (' + (e.message || e) + '). 일부는 이미 처리됐을 수 있으니 확인해 주세요.'); return true; }
     AG.down = Date.now() + 2 * 60 * 1000; sys('AI 연결이 불안정해 기본 방식으로 처리해요 (' + (e.message || e) + ')'); return false;
-  } finally { Busy.stop(); }
+  } finally { if (busy) Busy.stop(); }
 }
 async function liveTools(calls) {
   liveSet('AI가 찾아보고 있습니다', '🔎', false); clearTimeout(LIVE.meT); if (!LIVE.busyOn) { Busy.start(); LIVE.busyOn = true; } const resp = [];
@@ -4254,9 +4287,8 @@ async function handleText(raw, viaAI) {
   if (!viaAI && window.SimBrief && SimBrief.webSites && /(브라우저|웹|사이트).{0,8}(로그인).{0,8}(정보|기록|기억)?.{0,6}(지워|삭제|초기화|잊어)|로그인\s*(정보|기록)\s*(지워|삭제|초기화)/.test(text)) { try { SimBrief.webForget(); } catch (e) {} return bot('브라우저에 저장된 로그인 정보를 모두 지웠어요. 다음 작업부터 다시 로그인해야 해요'); }
   if (!viaAI && window.SimBrief && SimBrief.webSites && /(로그인|접속)\s*(유지|기억|저장)(된|해\s*둔|한)?\s*(사이트|곳|목록)|어디(에|서)\s*로그인/.test(text)) { let l = []; try { l = JSON.parse(SimBrief.webSites() || '[]'); } catch (e) {} return bot(l.length ? '로그인을 기억하고 있는 사이트: ' + l.join(', ') + ' (최대 30일). "브라우저 로그인 정보 지워줘"라고 하면 모두 지워요' : '아직 로그인을 기억하고 있는 사이트가 없어요'); }
   if (!viaAI) { const wg = webGoal(text); if (wg && webGo(wg)) return; }   // "브라우저로 …" → 폰 안의 숨은 브라우저를 AI가 사람처럼 조작
-  if (!viaAI && aiUsable() && await prodSmart(text, !!(SHOPCTX && Date.now() < SHOPCTX.until))) return;   // 상품 정보·추천·구매 링크 → 구매처별 가격·링크
-  if (!viaAI && aiUsable() && await agentRun(text)) return;   // 도구 호출 두뇌(수정·삭제·타이머·검색·브라우저까지)
-  if (!viaAI && aiUsable() && await askGemini(text)) return;   // 기본은 AI, 실패하면 아래 로컬 엔진
+  if (!viaAI && chatOk() && await agentRun(text)) return;   // 글 대화 두뇌: 무료 Groq 파이프라인(assistant-voice chat — 도구 호출·웹검색·기억 맥락)
+  if (!viaAI && chatOk() && await askGemini(text)) return;   // 같은 Groq 경로 한 번 더(위가 못 답한 경우), 그래도 안 되면 아래 로컬 엔진
   const intent = NLU.detect(text);
   if (!intent) { lastVoice && (autoTried = true); return bot('잘 이해하지 못했어요. 이렇게 말해 보세요.', { html: '<b>이렇게 말해 보세요</b><span class="sub">' + HELP.map(esc).join('<br>') + '</span>', say: '잘 이해하지 못했어요. 메모, 연락처 저장, 전화번호 찾기, 전화 걸기, 일정, 알람을 말씀해 보세요.' }); }
   const sl = NLU.extract(intent, text, new Date());

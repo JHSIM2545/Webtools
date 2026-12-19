@@ -7,7 +7,7 @@
 // Secrets: GROQ_API_KEY(필수) / ELEVENLABS_API_KEY(선택) / GROQ_VOICE_MODEL·GROQ_SEARCH_MODEL(선택)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { edgeTts } from "./edge.ts";
-import { instruction, TOOLS } from "./tools.ts";
+import { instruction, TOOLS, TOOLS_TEXT } from "./tools.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "POST,OPTIONS", "Access-Control-Max-Age": "86400" };
 const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
@@ -165,7 +165,7 @@ const coolUntil = new Map<string, number>();   // 429·400 이 난 모델은 잠
 const cool = (m: string, ms: number) => coolUntil.set(m, Date.now() + ms);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let rr = 0;   // 요청마다 시작 모델을 돌려 세 모델의 한도를 골고루 쓴다
-async function* llm(sys: string, msgs: Any[], why: string[]): AsyncGenerator<Ev> {
+async function* llm(sys: string, msgs: Any[], why: string[], tools: Any[] = TOOLS): AsyncGenerator<Ev> {
   const key = Deno.env.get("GROQ_API_KEY"); if (!key) { why.push("groq:nokey"); return; }
   const all0 = uniq([Deno.env.get("GROQ_VOICE_MODEL"), ...MODELS]), k0 = rr++ % all0.length, all = all0.slice(k0).concat(all0.slice(0, k0));
   const live = all.filter((m) => (coolUntil.get(m) || 0) < Date.now());
@@ -178,7 +178,7 @@ async function* llm(sys: string, msgs: Any[], why: string[]): AsyncGenerator<Ev>
       try {
         r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, signal: ac.signal,
-          body: JSON.stringify({ model, stream: true, temperature: 0.6, max_completion_tokens: big ? 1800 : 1000, tools: TOOLS, tool_choice: "auto", ...(oss ? { reasoning_effort: "low", include_reasoning: false } : { reasoning_effort: "none" }), messages: [{ role: "system", content: sys }, ...msgs] }),
+          body: JSON.stringify({ model, stream: true, temperature: 0.6, max_completion_tokens: big ? 1800 : 1000, tools, tool_choice: "auto", ...(oss ? { reasoning_effort: "low", include_reasoning: false } : { reasoning_effort: "none" }), messages: [{ role: "system", content: sys }, ...msgs] }),
         });
       } catch { clearTimeout(timer); why.push("net[" + model + "]"); break; }
       if (!r.ok) {
@@ -235,7 +235,9 @@ async function chat(d: string, body: Any): Promise<Response> {
   const [ok, lim] = await Promise.all([phoneOk(d), overLimit(d, "assistant-voice", "chat", 1, 1500)]);
   if (!ok) return json({ error: "forbidden" }, 403);
   if (lim) return json({ error: "limit" }, 429);
-  const sys = instruction((Array.isArray(body.extra) ? body.extra : []).slice(0, 6).map((x: unknown) => String(x).slice(0, 2000)).filter((_: string, i: number, a: string[]) => a.slice(0, i + 1).join("").length <= 4000));
+  const textMode = body.mode === "text";   // 글(타이핑) 대화: 글용 지시문 + 글 전용 도구(수정·삭제·타이머 등) 사용
+  const sys = instruction((Array.isArray(body.extra) ? body.extra : []).slice(0, 6).map((x: unknown) => String(x).slice(0, 2000)).filter((_: string, i: number, a: string[]) => a.slice(0, i + 1).join("").length <= 4000), textMode);
+  const tools = textMode ? TOOLS_TEXT : TOOLS;
   const enc = new TextEncoder(), t0 = Date.now(), why: string[] = [];
   const stream = new ReadableStream({
     async start(ctrl) {
@@ -245,7 +247,7 @@ async function chat(d: string, body: Any): Promise<Response> {
         for (let round = 0; round < 3; round++) {
           let text = ""; let calls: { id: string; name: string; args: string }[] = [];
           for (let attempt = 0; attempt < 2; attempt++) {   // 답도 도구 호출도 없으면(전 모델 429·빈 응답) 잠깐 뒤 한 번 더
-            for await (const ev of llm(sys, [...msgs, ...hist], why)) {
+            for await (const ev of llm(sys, [...msgs, ...hist], why, tools)) {
               if (ev.d) { gotAny = true; gotText = true; text += ev.d; send({ d: ev.d, ...(round === 0 && text === ev.d ? { m: ev.model, t: Date.now() - t0 } : {}) }); }
               if (ev.calls) calls = ev.calls;
             }

@@ -2004,7 +2004,7 @@ async function geminiCall(phone, text, mode, extra) {
 }
 /* ───── AI 처리 중 표시 + 효과음("뚜둑뚜두 뚜둑뚜두") ───── */
 /* 상단 캐릭터 말풍선에 띄우는 짧은 진행 문구: 무엇을 하고 있는지(생각 중·찾아보는 중·일정 조회 중·답변 만드는 중 …) */
-const SC_TOOL_TXT = { list_events: '일정 조회 중…', add_event: '일정 정리 중…', update_event: '일정 정리 중…', delete_event: '일정 정리 중…', list_alarms: '알람 확인 중…', set_alarm: '알람 설정 중…', set_timer: '타이머 설정 중…', delete_alarm: '알람 정리 중…', get_daily_report: '영업일보 확인 중…', ask_sales: '영업일보 확인 중…', get_weather: '날씨 확인 중…', get_news: '뉴스 찾는 중…', list_memos: '메모 확인 중…', save_memo: '메모 저장 중…', update_memo: '메모 정리 중…', delete_memo: '메모 정리 중…', recall: '기억 확인 중…', remember: '기억 저장 중…', find_contact: '연락처 확인 중…', call_contact: '전화 준비 중…', ai_call: '전화 준비 중…', search_product: '상품 찾는 중…', browse_web: '찾아보는 중…', find_recipe: '레시피 찾는 중…', read_recipe: '레시피 찾는 중…', kakao_read: '카톡 확인 중…', kakao_draft: '답장 준비 중…', find_destination: '길 찾는 중…', get_eta: '길 찾는 중…', start_navigation: '길 찾는 중…', set_arrival: '도착 알림 준비 중…' };
+const SC_TOOL_TXT = { draft_message: '문구 쓰는 중…', edit_message: '문구 다듬는 중…', list_events: '일정 조회 중…', add_event: '일정 정리 중…', update_event: '일정 정리 중…', delete_event: '일정 정리 중…', list_alarms: '알람 확인 중…', set_alarm: '알람 설정 중…', set_timer: '타이머 설정 중…', delete_alarm: '알람 정리 중…', get_daily_report: '영업일보 확인 중…', ask_sales: '영업일보 확인 중…', get_weather: '날씨 확인 중…', get_news: '뉴스 찾는 중…', list_memos: '메모 확인 중…', save_memo: '메모 저장 중…', update_memo: '메모 정리 중…', delete_memo: '메모 정리 중…', recall: '기억 확인 중…', remember: '기억 저장 중…', find_contact: '연락처 확인 중…', call_contact: '전화 준비 중…', ai_call: '전화 준비 중…', search_product: '상품 찾는 중…', browse_web: '찾아보는 중…', find_recipe: '레시피 찾는 중…', read_recipe: '레시피 찾는 중…', kakao_read: '카톡 확인 중…', kakao_draft: '답장 준비 중…', find_destination: '길 찾는 중…', get_eta: '길 찾는 중…', start_navigation: '길 찾는 중…', set_arrival: '도착 알림 준비 중…' };
 const scToolText = n => SC_TOOL_TXT[n] || (/^(save_|add_|update_|delete_|set_|cancel_|remember$)/.test(String(n || '')) ? '정리 중…' : '생각 중…');
 function scPhrase(t) { t = String(t || ''); if (!t) return '생각 중…'; if (/답변|만들/.test(t)) return '답변 만드는 중…'; if (/날씨/.test(t)) return '날씨 확인 중…'; if (/뉴스/.test(t)) return '뉴스 찾는 중…'; if (/일정/.test(t)) return '일정 조회 중…'; if (/메모/.test(t)) return '메모 확인 중…'; if (/연락처|전화번호/.test(t)) return '연락처 확인 중…'; if (/통화|전화/.test(t)) return '전화 준비 중…'; if (/요약/.test(t)) return '요약 중…'; if (/찾|검색|웹/.test(t)) return '찾아보는 중…'; if (/조회|확인|정리/.test(t)) return '조회 중…'; return '생각 중…'; }
 const scBusySet = t => { window.__scBusyTxt = t || '생각 중…'; scSync(); };
@@ -2214,7 +2214,82 @@ function liveCallTo(c) {
   setTimeout(() => { try { location.href = 'tel:' + no.replace(/[^0-9+]/g, ''); } catch (e) {} }, 700);
   return { ok: true, name: c.name, number: no, note: '화면의 전화 버튼도 함께 떴어요' };
 }
+/* ───── 도구함 ①: 문자·카톡 초안(draft_message·edit_message) — 기존 화면은 열지 않고, 채팅 카드(문안 3개 → 본문 카드)로만 보여 준다. 보내기는 사용자가 카드에서 직접 ───── */
+const DM = { a: null, vars: [], cur: '', ch: 'sms', rc: '', num: '', busy: false };
+const dmBytes = t => { let n = 0; for (const c of String(t || '')) n += c.charCodeAt(0) < 128 ? 1 : 2; return n; };   // 문자 바이트(한글 2) — 90 넘으면 LMS
+const dmRc = r => { r = String(r || '').trim(); if (!r) return '고객님'; return /(님|씨|사장|대표|선생|교수|원장|팀장|부장|과장|실장|이사|사모|여러분)$/.test(r) ? r : r + '님'; };
+const dmPers = t => String(t || '').replace(/\{수신자\}/g, dmRc(DM.rc)).replace(/\{이름\}/g, String(DM.rc || '고객').replace(/님$/, '')).replace(/\{직함\}|\{회사\}/g, '').trim();
+async function dmCall(op, payload) {   // assistant-voice op:'draft'|'draft_edit' (기존 message-ai 는 Gemini 한도로 실패해 같은 규칙을 Groq 체인으로 옮겼다)
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 40000);
+  try {
+    const r = await fetch(VURL, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ phone: gKey(), op }, payload)) });
+    const j = await r.json().catch(() => ({})); if (r.ok) return j;
+    throw new Error(r.status === 403 ? '등록되지 않은 전화번호예요' : r.status === 429 ? '오늘 AI 사용 한도를 넘었거나 잠시 뒤 다시 해 주세요' : 'AI 응답 실패 (' + r.status + ')');
+  } catch (e) { throw e && e.name === 'AbortError' ? new Error('응답이 너무 늦어요') : e; } finally { clearTimeout(to); }
+}
+function dmBtns(host, list) {   // 눌러도 카드가 사라지지 않는 버튼 줄
+  const w = document.createElement('div'); w.className = 'btns';
+  list.forEach(b => { const x = document.createElement(b.href ? 'a' : 'button'); x.className = (b.href ? 'btn' : '') + (b.primary ? ' primary' : ''); if (b.href) x.href = b.href; x.textContent = b.label; if (b.fn) x.onclick = ev => { if (!b.href) ev.preventDefault(); b.fn(x); }; w.appendChild(x); });
+  host.appendChild(w); return w;
+}
+function dmVarCard(vars) {
+  const d = addMsg('bot', '<b>✉️ ' + (DM.ch === 'kakao' ? '카톡' : '문자') + ' 초안 ' + vars.length + '개</b><span class="sub">마음에 드는 문안을 골라 주세요. 아직 보내지 않았어요.</span>');
+  vars.forEach((v, i) => {
+    const t = dmPers(v.text), row = document.createElement('div'); row.style.cssText = 'margin-top:9px;padding-top:8px;border-top:1px solid rgba(0,0,0,.12)';
+    row.innerHTML = '<small style="opacity:.7">' + (i + 1) + '. ' + esc(v.label || '문안') + '</small><div style="white-space:pre-wrap;margin:3px 0 0">' + esc(t.length > 160 ? t.slice(0, 160) + '…' : t) + '</div>';
+    dmBtns(row, [{ label: '이 문안으로', primary: true, fn: () => dmBody(t) }]); d.appendChild(row);
+  });
+  dmBtns(d, [{ label: '다시 쓰기', fn: b => dmRegen(b) }]); return d;
+}
+function dmBody(text) {
+  DM.cur = text; const n = dmBytes(text), kind = n <= 90 ? 'SMS' : 'LMS';
+  const d = addMsg('bot', '<b>📝 ' + (DM.ch === 'kakao' ? '카톡 문안' : '문자 문안') + '</b><div style="white-space:pre-wrap;margin-top:6px;user-select:text">' + esc(text) + '</div><span class="sub">' + [...text].length + '자' + (DM.ch === 'sms' ? ' · ' + n + '바이트 · ' + kind : '') + ' · 아직 보내지 않았어요</span>');
+  const sms = 'sms:' + (DM.num || '') + '?body=' + encodeURIComponent(text);
+  const list = [{ label: '복사', primary: true, fn: async () => toast((await copyText(text)) ? '복사했어요' : '복사하지 못했어요') }];
+  if (DM.ch === 'sms') list.push({ label: '문자 앱 열기', href: sms });
+  list.push({ label: DM.ch === 'kakao' ? '카톡으로 공유' : '공유', fn: async () => { try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; } toast((await copyText(text)) ? '공유창을 열 수 없어 복사했어요' : '공유하지 못했어요'); } });
+  list.push({ label: '다시 쓰기', fn: b => dmRegen(b) });
+  [['더 짧게', '더 짧게'], ['더 정중하게', '더 정중하게']].forEach(x => list.push({ label: x[0], fn: b => dmEditRun(x[1], b) }));
+  dmBtns(d, list); return d;
+}
+async function dmRegen(btn) {
+  if (DM.busy || !DM.a) return toast('다시 쓸 초안이 없어요'); DM.busy = true; if (btn) btn.disabled = true;
+  try { const j = await dmCall('draft', DM.a), v = (j.variants || []).slice(0, 3); if (!v.length) throw new Error('문구를 만들지 못했어요'); DM.vars = v; dmVarCard(v); }
+  catch (e) { toast('초안 실패: ' + (e.message || e), 4200); } finally { DM.busy = false; if (btn) btn.disabled = false; }
+}
+async function dmEditRun(ins, btn) {
+  if (DM.busy || !DM.cur) return toast('고칠 문안이 없어요'); DM.busy = true; if (btn) btn.disabled = true;
+  try { const j = await dmCall('draft_edit', { text: DM.cur, instruction: ins, channel: DM.ch }), t = String(j.text || '').trim(); if (!t) throw new Error('빈 응답이에요'); dmBody(dmPers(t)); }
+  catch (e) { toast('다듬기 실패: ' + (e.message || e), 4200); } finally { DM.busy = false; if (btn) btn.disabled = false; }
+}
 const LTOOLS = {
+  async draft_message(a) {   // 문자·카톡 초안: 문안 3개를 채팅 카드로(보내지 않는다)
+    if (!gKey()) return { ok: false, error: '문구를 쓰려면 등록된 전화번호가 필요해요(✨에서 등록)' };
+    if (DM.busy) return { ok: false, error: '아직 앞의 초안을 만드는 중이에요' };
+    const kind = ({ greet: '인사', product: '상품소개', schedule: '일정안내' })[String(a.kind || 'greet')] || '인사', ch = /kakao|카톡|카카오/i.test(String(a.channel || '')) ? 'kakao' : 'sms';
+    const sub = kind === '인사' ? (['안부', '생일축하', '새해인사', '연말연시', '추석'].find(x => String(a.sub || '').includes(x)) || '안부') : '';
+    const extra = String(a.extra || '').trim().slice(0, 600);
+    const pl = { kind, sub, tone: ['formal', 'friendly', 'brief'].includes(a.tone) ? a.tone : 'formal', length: ['short', 'mid', 'long'].includes(a.length) ? a.length : 'mid', channel: ch, sender: OWNER_NAME(), recipient: String(a.recipient || '').trim().slice(0, 40), extra: kind === '인사' ? extra : '', material: kind === '상품소개' ? extra : '', schedule: kind === '일정안내' ? extra : '' };
+    if (kind === '상품소개' && !extra) return { ok: false, error: '소개할 상품 내용을 사용자에게 물어보세요' };
+    if (kind === '일정안내' && !extra) return { ok: false, error: '안내할 일정(날짜·시간·장소)을 사용자에게 물어보세요' };
+    DM.busy = true;
+    try {
+      const j = await dmCall('draft', pl), v = (j.variants || []).slice(0, 3); if (!v.length) return { ok: false, error: '문구를 만들지 못했어요' };
+      DM.a = pl; DM.vars = v; DM.ch = ch; DM.rc = pl.recipient; DM.num = ''; DM.cur = '';
+      try { if (pl.recipient) { const res = (await lookupContacts({ name: pl.recipient.replace(/(님|씨|사장님|대표님)$/, '') })).filter(c => c.mobile); if (res.length === 1) DM.num = res[0].mobile.replace(/[^0-9+]/g, ''); } } catch (e) {}
+      dmVarCard(v);
+      return { ok: true, count: v.length, labels: v.map(x => x.label || ''), recipient: pl.recipient, channel: ch, note: '초안 ' + v.length + '개를 화면 카드로 띄웠다. 문안 전문은 읽지 말고 "초안 세 개를 띄웠어요, 골라 주세요" 정도로 한 문장만 말한다. 아직 보내지 않았고 보내기는 사용자가 카드에서 직접 한다' };
+    } catch (e) { return { ok: false, error: String((e && e.message) || e) }; } finally { DM.busy = false; }
+  },
+  async edit_message(a) {   // 초안 다듬기
+    const ins = String(a.instruction || '').trim(); if (!ins) return { ok: false, error: '어떻게 고칠지 알려 주세요' };
+    const text = String(a.text || '').trim() || DM.cur; if (!text) return { ok: false, error: '고칠 초안이 없어요. 먼저 문구를 만들고 문안을 골라야 해요' };
+    if (!gKey()) return { ok: false, error: '문구를 쓰려면 등록된 전화번호가 필요해요(✨에서 등록)' };
+    if (a.channel) DM.ch = /kakao|카톡|카카오/i.test(String(a.channel)) ? 'kakao' : 'sms';
+    if (DM.busy) return { ok: false, error: '아직 앞의 초안을 만드는 중이에요' }; DM.busy = true;
+    try { const j = await dmCall('draft_edit', { text, instruction: ins, channel: DM.ch }), t = String(j.text || '').trim(); if (!t) return { ok: false, error: '빈 응답이에요' }; dmBody(dmPers(t)); return { ok: true, note: '고친 문안을 화면 카드로 띄웠다. 전문은 읽지 말고 한 문장으로만 알린다. 아직 보내지 않았다' }; }
+    catch (e) { return { ok: false, error: String((e && e.message) || e) }; } finally { DM.busy = false; }
+  },
   async save_memo(a) {
     const c = String(a.content || '').trim(); if (!c) return { ok: false, error: '내용이 비었어요' };
     await put('memos', { id: rid(), content: c, created: new Date().toISOString() }); renderAll();

@@ -2,12 +2,14 @@
 //   op:'stt'   Groq Whisper(whisper-large-v3, 한도·지연이면 turbo) 음성인식
 //   op:'chat'  Groq gpt-oss-20b(실패 시 120b → llama) 스트리밍 답변 + 앱 도구 호출 + 내장 웹검색(web_search)
 //   op:'tts'   ElevenLabs(제시카 기본) → 한도·오류면 즉시 Edge TTS(선희, 무료) 로 폴백. 응답에 쓴 엔진·목소리를 알려 준다
+//   op:'draft' / 'draft_edit'  문자·카톡 초안 문안 3개 / 다듬기(Groq 모델 체인, 보내지는 않는다)
 //   op:'status' 지금 쓸 수 있는 엔진
 // 인증: 등록된 전화번호(app_users.phone) — assistant-ai·assistant-live 와 같은 방식. 키는 전부 서버 시크릿.
 // Secrets: GROQ_API_KEY(필수) / ELEVENLABS_API_KEY(선택) / GROQ_VOICE_MODEL·GROQ_SEARCH_MODEL(선택)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { edgeTts } from "./edge.ts";
 import { instruction, TOOLS, TOOLS_TEXT } from "./tools.ts";
+import { compose as draftCompose, edit as draftEdit } from "./draft.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "POST,OPTIONS", "Access-Control-Max-Age": "86400" };
 const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
@@ -296,6 +298,13 @@ Deno.serve(async (req: Request) => {
     case "stt": return await stt(d, body);
     case "tts": return await tts(d, body);
     case "chat": return await chat(d, body);
+    case "draft": case "draft_edit": {
+      const [ok, lim] = await Promise.all([phoneOk(d), overLimit(d, "assistant-voice", "draft", 1, 300)]);
+      if (!ok) return json({ error: "forbidden" }, 403);
+      if (lim) return json({ error: "limit" }, 429);
+      const r = body.op === "draft" ? await draftCompose(body) : await draftEdit(body);
+      return json(r.body, r.status);
+    }
     case "status":
       if (!(await phoneOk(d))) return json({ error: "forbidden" }, 403);
       return json({ groq: !!Deno.env.get("GROQ_API_KEY"), eleven: !!Deno.env.get("ELEVENLABS_API_KEY") && Date.now() >= elevenDownUntil, elevenWhy: Date.now() < elevenDownUntil ? elevenWhy : "", edge: Date.now() >= edgeDownUntil });

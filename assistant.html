@@ -19,7 +19,7 @@ button.danger{color:var(--danger)}
 button:disabled{opacity:.5;cursor:default}
 input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:22px;padding:11px 16px;outline:none;width:100%}
 input:focus{border-color:var(--accent)}
-.bar{display:flex;align-items:center;gap:8px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));background:var(--panel);border-bottom:1px solid var(--line)}
+.bar{position:sticky;top:0;z-index:100;display:flex;align-items:center;gap:8px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));background:var(--panel);border-bottom:1px solid var(--line)}
 .bar h1{font-size:18px;font-weight:700;flex:1}
 .sclap{position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top)/2);transform:translate(-50%,-50%);width:56px;height:46px;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2;background:none;border:0;box-shadow:none}
 .sclap img{height:40px;width:auto;max-width:56px;display:block;object-fit:contain}.sclap.work img{height:46px}
@@ -172,7 +172,7 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #ring h2{font-size:26px}#ring p{color:var(--sub);font-size:15px;line-height:1.6}
 #ring .btns{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap;justify-content:center}
 #ring .btns button{padding:14px 22px;font-size:16px;border-radius:14px}
-#live{position:fixed;inset:0;z-index:95;background:var(--bg,#0f1117);display:none;flex-direction:column;align-items:center;padding:calc(14px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));text-align:center}
+#live{position:fixed;inset:var(--barh,56px) 0 0 0;z-index:95;background:var(--bg,#0f1117);display:none;flex-direction:column;align-items:center;padding:26px 18px calc(18px + env(safe-area-inset-bottom));text-align:center}
 #live.on{display:flex}
 #liveTop:focus{outline:none}
 #liveTop{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:44px}
@@ -1984,7 +1984,9 @@ const Busy = (() => {
   return { start, stop, all, isOn: () => n > 0 };
 })();
 // SoCool 단독 앱: 상단 정중앙 아이콘 — 대기 중엔 로봇, 생각·작업·듣는 중엔 노트북 GIF + 상태 알약
-function scSync() { try { if (!window.__scState) return; let t = ''; if (Busy.isOn()) t = window.__scBusyTxt || '생각 중…'; else if (typeof LIVE !== 'undefined' && LIVE.on && LIVE.srcs && LIVE.srcs.length) t = '말하는 중…'; else if (listening || (typeof LIVE !== 'undefined' && LIVE.on)) t = '듣고 있어요…'; window.__scState(t); } catch (e) {} }
+const barH = () => { try { const b = document.querySelector('.bar'); if (b) document.documentElement.style.setProperty('--barh', Math.ceil(b.getBoundingClientRect().height) + 'px'); } catch (e) {} };
+addEventListener('resize', barH); addEventListener('load', barH); setTimeout(barH, 300); setTimeout(barH, 1500);
+function scSync() { barH(); try { if (!window.__scState) return; let t = ''; if (Busy.isOn()) t = window.__scBusyTxt || '생각 중…'; else if (typeof LIVE !== 'undefined' && LIVE.on && LIVE.srcs && LIVE.srcs.length) t = '말하는 중…'; else if (listening || (typeof LIVE !== 'undefined' && LIVE.on)) t = '듣고 있어요…'; window.__scState(t); } catch (e) {} }
 async function chatApply(text, out) {   // AI 답(CMD/SAY)을 처리한다. true=처리함, false=기본 엔진으로
   const line = out.split('\n').map(x => x.trim()).find(x => /^(CMD|SAY)\s*:/i.test(x)) || ('SAY: ' + out.split('\n')[0]);
   const body = line.replace(/^(CMD|SAY)\s*:\s*/i, '').trim();
@@ -2081,7 +2083,13 @@ function livePlay(b64data) {
     liveSet('말하는 중', '🔊', true);
   } catch (e) {}
 }
-function liveFlush() { LIVE.srcs.forEach(x => { try { x.onended = null; x.stop(); } catch (e) {} }); LIVE.srcs = []; LIVE.nextT = 0; }
+function liveFlush() {
+  const old = LIVE.srcs; LIVE.srcs = []; LIVE.nextT = 0;
+  if (LIVE.vp && LIVE.octx && LIVE.gain && old.length) {   // 파이프라인: 20ms 페이드로 끊어 '뚝' 소리를 없앤다
+    try { const o = LIVE.octx, t = o.currentTime, g = LIVE.gain.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 0.02); old.forEach(x => { try { x.onended = null; x.stop(t + 0.03); } catch (e) {} }); g.setValueAtTime(LIVE.vol, t + 0.06); LIVE.fadeT = t + 0.07; return; } catch (e) {}
+  }
+  old.forEach(x => { try { x.onended = null; x.stop(); } catch (e) {} });
+}
 const liveSend = o => { try { if (LIVE.ws && LIVE.ws.readyState === 1) LIVE.ws.send(JSON.stringify(o)); } catch (e) {} };
 
 /* 도구 실행 — 서버(Gemini)가 부르면 이 폰의 데이터에 실제로 적용한다 */
@@ -2799,7 +2807,7 @@ function vpEcho(t) {   // 방금 AI가 한 말을 마이크가 다시 받아쓴 
   return tot > 0 && hit / tot >= 0.8 && n.length >= 8;
 }
 function vpOpen() {
-  LIVE.ready = false; LIVE.vp = true;
+  vpCancel(); LIVE.ready = false; LIVE.vp = true;
   if (VP.sid !== LIVE.sid) {
     VP.sid = LIVE.sid; const keep = Date.now() - VP.last < 600000 && VP.hist.length;
     if (!keep) { VP.hist = []; VP.extra = []; VP.said = ''; LIVE.pmSent = false; }
@@ -2834,7 +2842,7 @@ function vpMsgs() {
   let m = VP.hist.slice(-36); while (m.length && m[0].role !== 'user') m.shift(); return m;
 }
 function vpExtra() {
-  const all = VP.extra.join('\n\n'), out = [VP_NUM]; for (let i = 0; i < all.length && out.length < 6; i += 3400) out.push(all.slice(i, i + 3400)); return out;
+  const all = VP.extra.join('\n\n'), out = [VP_NUM]; for (let i = 0; i < all.length && out.length < 3; i += 1900) out.push(all.slice(i, i + 1900)); return out;
 }
 /* 마이크 조각(16kHz 100ms) → 말 구간 분리 */
 function vpAudio(ab) {
@@ -2868,6 +2876,7 @@ async function vpStt(chunks) {
   } catch (e) { return; }
   const t = String(j && j.text || '').trim(); if (t.length < 2 || !LIVE.on) return;
   if (vpEcho(t)) return;
+  const nt = vpNorm(t), now = Date.now(); if (nt && nt === VP.lastTxt && now - VP.lastTxtAt < 7000) return; VP.lastTxt = nt; VP.lastTxtAt = now;   // 같은 말이 연달아 오면 한 번만
   vpTurnUser(t);
 }
 function vpCancel() {
@@ -2911,7 +2920,7 @@ async function vpPump(tok) {
 function vpPlayBuf(buf, label) {
   const o = LIVE.octx; if (!o || LIVE.drop || !LIVE.on) return;
   const src = o.createBufferSource(); src.buffer = buf; src.connect(LIVE.gain || o.destination);
-  const t = Math.max(o.currentTime + 0.02, LIVE.nextT); src.start(t); LIVE.nextT = t + buf.duration;
+  const t = Math.max(o.currentTime + 0.02, LIVE.nextT, LIVE.fadeT || 0); src.start(t); LIVE.nextT = t + buf.duration;
   LIVE.srcs.push(src); src.onended = () => { LIVE.srcs = LIVE.srcs.filter(x => x !== src); if (!LIVE.srcs.length) { LIVE.quietUntil = Date.now() + 500; if (LIVE.on) liveSet('듣고 있어요', '🎙', false); } };
   clearTimeout(LIVE.meT); if (LIVE.busyOn) { LIVE.busyOn = false; Busy.all(); }
   liveSet('말하는 중' + (label ? ' · ' + label : ''), '🔊', true);
@@ -2958,7 +2967,7 @@ async function vpTts(text, tok) {
 }
 async function vpRun(tok, greetRef) {
   VP.active = true; const ac = new AbortController(); VP.ac = ac;
-  let pend = '', fail = '';
+  let pend = '', fail = '', said = 0, retried = false;
   const cut = force => {
     for (;;) {
       pend = pend.replace(/^\s+/, ''); if (!pend) return;
@@ -2968,16 +2977,17 @@ async function vpRun(tok, greetRef) {
       else if (pend.length > 70) { const k = Math.max(pend.lastIndexOf(',', 70), pend.lastIndexOf(' ', 70)); const at = k > 20 ? k + 1 : 70; s = pend.slice(0, at); pend = pend.slice(at); }
       else if (force) { s = pend; pend = ''; }
       else return;
-      vpSay(s, tok);
+      vpSay(s, tok); said++;
     }
   };
   try {
-    for (let round = 0; round < 4 && tok === VP.tok; round++) {
-      const r = await fetch(VURL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal, body: JSON.stringify({ phone: gKey(), op: 'chat', messages: vpMsgs(), extra: vpExtra() }) });
+    for (let round = 0; round < 6 && tok === VP.tok; round++) {
+      if (fail) { if (said || retried) break; retried = true; fail = ''; await new Promise(r => setTimeout(r, 1500)); if (tok !== VP.tok) return; }
+      let r; try { r = await fetch(VURL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal, body: JSON.stringify({ phone: gKey(), op: 'chat', messages: vpMsgs(), extra: vpExtra() }) }); } catch (e) { if (tok !== VP.tok) return; fail = '연결이 불안정해요'; continue; }
       if (tok !== VP.tok) return;
       if (r.status === 403) { liveMsg({ error: 'forbidden' }); return; }
-      if (r.status === 429) { fail = '오늘 음성 대화 한도에 도달했어요'; break; }
-      if (!r.ok || !r.body) { fail = '서버에 연결하지 못했어요'; break; }
+      if (r.status === 429) { fail = '요청이 많아요'; continue; }
+      if (!r.ok || !r.body) { fail = '서버에 연결하지 못했어요'; continue; }
       const rd = r.body.getReader(), dec = new TextDecoder(); let sb = '', tools = null, done = false;
       for (;;) {
         const { value, done: dn } = await rd.read(); if (dn) break; if (tok !== VP.tok) { try { rd.cancel(); } catch (e) {} return; }
@@ -2992,7 +3002,8 @@ async function vpRun(tok, greetRef) {
         }
       }
       cut(true);
-      if (fail || tok !== VP.tok) break;
+      if (tok !== VP.tok) break;
+      if (fail) { if (said) fail = ''; else continue; }
       if (!tools) break;
       const calls = tools.tools || [], resp = await new Promise(res => { VP.toolRes = res; setTimeout(() => { if (VP.toolRes === res) { VP.toolRes = null; res([]); } }, 90000); liveTools(calls); });
       if (tok !== VP.tok) return;
@@ -3001,7 +3012,7 @@ async function vpRun(tok, greetRef) {
     }
   } catch (e) { if (tok !== VP.tok) return; fail = fail || '연결이 불안정해요'; }
   if (tok !== VP.tok) return;
-  if (fail) { try { toast(fail + '. 다시 말씀해 주세요', 3500); } catch (e) {} }
+  if (fail && !said) { try { toast(fail + '. 다시 말씀해 주세요', 3500); } catch (e) {} }
   while ((VP.q.length || VP.pumping) && tok === VP.tok) await new Promise(r => setTimeout(r, 80));
   if (tok !== VP.tok) return;
   VP.active = false; VP.last = Date.now();

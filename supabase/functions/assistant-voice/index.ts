@@ -133,7 +133,7 @@ async function webSearch(q: string): Promise<string> {
   const kst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().replace("T", " ").slice(0, 16);
   const sys = `현재 한국 시각 ${kst}. 반드시 웹검색으로 최신 정보를 확인한 뒤 한국어로 핵심만 2문장 이내로, 숫자·날짜를 포함해 말하듯이 답한다. 검색은 짧게 한두 번만 한다. 목록·표·마크다운·이모지·출처 표기는 쓰지 않는다. 검색에서 확인되지 않은 내용은 모른다고 말한다.`;
   const t0 = Date.now();
-  for (const model of uniq([Deno.env.get("GROQ_SEARCH_MODEL"), "openai/gpt-oss-20b", "openai/gpt-oss-120b"])) {
+  for (const model of uniq([Deno.env.get("GROQ_SEARCH_MODEL"), "openai/gpt-oss-120b", "openai/gpt-oss-20b"])) {
     const left = 26000 - (Date.now() - t0); if (left < 4000) break;
     try {
       const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -160,52 +160,70 @@ async function* sseData(r: Response): AsyncGenerator<string> {
   } finally { try { await reader.cancel(); } catch { /* */ } }
 }
 type Ev = { d?: string; calls?: { id: string; name: string; args: string }[]; model?: string };
-let goodModel = "";
+const MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
+const coolUntil = new Map<string, number>();   // 429·400 이 난 모델은 잠깐 건너뛴다(고정 1순위로 붙잡지 않는다)
+const cool = (m: string, ms: number) => coolUntil.set(m, Date.now() + ms);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function* llm(sys: string, msgs: Any[], why: string[]): AsyncGenerator<Ev> {
   const key = Deno.env.get("GROQ_API_KEY"); if (!key) { why.push("groq:nokey"); return; }
-  for (const model of uniq([goodModel, Deno.env.get("GROQ_VOICE_MODEL"), "openai/gpt-oss-20b", "openai/gpt-oss-120b", "llama-3.3-70b-versatile"]).slice(0, 4)) {
-    const oss = /gpt-oss/.test(model), ac = new AbortController(); let first = false; const timer = setTimeout(() => ac.abort(), 8000);
-    let r: Response;
-    try {
-      r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, signal: ac.signal,
-        body: JSON.stringify({ model, stream: true, temperature: 0.6, max_completion_tokens: 700, tools: TOOLS, tool_choice: "auto", ...(oss ? { reasoning_effort: "low", include_reasoning: false } : {}), messages: [{ role: "system", content: sys }, ...msgs] }),
-      });
-    } catch { clearTimeout(timer); why.push("net[" + model + "]"); continue; }
-    if (!r.ok) { clearTimeout(timer); const t = await r.text(); why.push(r.status + "[" + model + "]" + (r.status === 400 ? t.slice(0, 80) : "")); if (r.status === 401 || r.status === 403) return; continue; }
-    const acc: Record<number, { id: string; name: string; args: string }> = {};
-    try {
-      for await (const data of sseData(r)) {
-        if (data === "[DONE]") break;
-        let j: Any; try { j = JSON.parse(data); } catch { continue; }
-        const dl = j?.choices?.[0]?.delta; if (!dl) continue;
-        if (!first && (dl.content || dl.tool_calls)) { first = true; clearTimeout(timer); goodModel = model; }
-        if (typeof dl.content === "string" && dl.content) yield { d: dl.content, model };
-        for (const tc of dl.tool_calls || []) {
-          const i = tc.index ?? 0, a = acc[i] || (acc[i] = { id: "", name: "", args: "" });
-          if (tc.id) a.id = tc.id; if (tc.function?.name) a.name += tc.function.name; if (tc.function?.arguments) a.args += tc.function.arguments;
-        }
+  const all = uniq([Deno.env.get("GROQ_VOICE_MODEL"), ...MODELS]);
+  const live = all.filter((m) => (coolUntil.get(m) || 0) < Date.now());
+  for (const model of (live.length ? live : all).slice(0, 4)) {
+    const oss = /gpt-oss/.test(model), big = /120b/.test(model);
+    let retried = false;
+    for (;;) {
+      const ac = new AbortController(); let first = false; const timer = setTimeout(() => ac.abort(), 9000);
+      let r: Response;
+      try {
+        r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, signal: ac.signal,
+          body: JSON.stringify({ model, stream: true, temperature: 0.6, max_completion_tokens: big ? 1800 : 1000, tools: TOOLS, tool_choice: "auto", ...(oss ? { reasoning_effort: "low", include_reasoning: false } : { reasoning_effort: "none" }), messages: [{ role: "system", content: sys }, ...msgs] }),
+        });
+      } catch { clearTimeout(timer); why.push("net[" + model + "]"); break; }
+      if (!r.ok) {
+        clearTimeout(timer); const t = await r.text(); const ra = Number(r.headers.get("retry-after")) || 0;
+        why.push(r.status + "[" + model + "]" + (r.status === 400 || r.status === 404 ? t.slice(0, 80) : ""));
+        if (r.status === 401 || r.status === 403) return;
+        if (r.status === 429 && ra > 0 && ra <= 2 && !retried) { retried = true; await sleep(ra * 1000 + 100); continue; }
+        cool(model, r.status === 429 ? Math.min(Math.max(ra, 5), 60) * 1000 : 10 * 60_000);
+        break;
       }
-    } catch { /* 중간 끊김 */ }
-    clearTimeout(timer);
-    const calls = Object.values(acc).filter((c) => c.name);
-    if (calls.length) { yield { calls: calls.map((c, n) => ({ id: c.id || "call_" + Date.now().toString(36) + n, name: c.name, args: c.args || "{}" })), model }; return; }
-    if (first) return;
-    why.push("empty[" + model + "]"); goodModel = "";
+      const acc: Record<number, { id: string; name: string; args: string }> = {};
+      let fin = "";
+      try {
+        for await (const data of sseData(r)) {
+          if (data === "[DONE]") break;
+          let j: Any; try { j = JSON.parse(data); } catch { continue; }
+          const ch = j?.choices?.[0]; if (ch?.finish_reason) fin = ch.finish_reason;
+          const dl = ch?.delta; if (!dl) continue;
+          if (!first && (dl.content || dl.tool_calls)) { first = true; clearTimeout(timer); }
+          if (typeof dl.content === "string" && dl.content) yield { d: dl.content, model };
+          for (const tc of dl.tool_calls || []) {
+            const i = tc.index ?? 0, a = acc[i] || (acc[i] = { id: "", name: "", args: "" });
+            if (tc.id) a.id = tc.id; if (tc.function?.name) a.name += tc.function.name; if (tc.function?.arguments) a.args += tc.function.arguments;
+          }
+        }
+      } catch { /* 중간 끊김 */ }
+      clearTimeout(timer);
+      const calls = Object.values(acc).filter((c) => c.name);
+      if (calls.length) { yield { calls: calls.map((c, n) => ({ id: c.id || "call_" + Date.now().toString(36) + n, name: c.name, args: c.args || "{}" })), model }; return; }
+      if (first) return;
+      why.push((fin === "length" ? "length" : "empty") + "[" + model + "]"); break;
+    }
   }
 }
 
 function cleanMsgs(raw: unknown): Any[] {
   const out: Any[] = [];
-  for (const m of (Array.isArray(raw) ? raw : []).slice(-40) as Any[]) {
+  for (const m of (Array.isArray(raw) ? raw : []).slice(-16) as Any[]) {
     if (m?.role === "user" || m?.role === "assistant") {
-      const o: Any = { role: m.role, content: String(m.content ?? "").slice(0, 3000) };
+      const o: Any = { role: m.role, content: String(m.content ?? "").slice(0, 1200) };
       if (m.role === "assistant" && Array.isArray(m.tool_calls) && m.tool_calls.length) {
         o.tool_calls = m.tool_calls.slice(0, 6).map((c: Any) => ({ id: String(c.id || "").slice(0, 60), type: "function", function: { name: String(c.function?.name || "").slice(0, 60), arguments: String(c.function?.arguments || "{}").slice(0, 3000) } }));
         if (!o.content) o.content = null;
       } else if (!o.content) continue;
       out.push(o);
-    } else if (m?.role === "tool") out.push({ role: "tool", tool_call_id: String(m.tool_call_id || "").slice(0, 60), content: String(m.content ?? "").slice(0, 6000) });
+    } else if (m?.role === "tool") out.push({ role: "tool", tool_call_id: String(m.tool_call_id || "").slice(0, 60), content: String(m.content ?? "").slice(0, 3000) });
   }
   while (out.length && out[0].role !== "user") out.shift();   // 도구 짝이 끊긴 앞부분은 버린다
   return out;
@@ -216,7 +234,7 @@ async function chat(d: string, body: Any): Promise<Response> {
   const [ok, lim] = await Promise.all([phoneOk(d), overLimit(d, "assistant-voice", "chat", 1, 1500)]);
   if (!ok) return json({ error: "forbidden" }, 403);
   if (lim) return json({ error: "limit" }, 429);
-  const sys = instruction((Array.isArray(body.extra) ? body.extra : []).slice(0, 6).map((x: unknown) => String(x).slice(0, 3500)));
+  const sys = instruction((Array.isArray(body.extra) ? body.extra : []).slice(0, 6).map((x: unknown) => String(x).slice(0, 2000)).filter((_: string, i: number, a: string[]) => a.slice(0, i + 1).join("").length <= 4000));
   const enc = new TextEncoder(), t0 = Date.now(), why: string[] = [];
   const stream = new ReadableStream({
     async start(ctrl) {
@@ -242,7 +260,7 @@ async function chat(d: string, body: Any): Promise<Response> {
             ctrl.close(); return;
           }
         }
-        if (!gotAny) send({ error: "ai", detail: why.slice(0, 6).join(",") });
+        if (!gotAny) { console.error("chat fail", why.slice(0, 8).join(",")); send({ error: "ai", detail: why.slice(0, 6).join(",") }); }
         send({ done: 1, hist, ms: Date.now() - t0 });
       } catch (e) { send({ error: "ai", detail: String(e).slice(0, 80) }); }
       try { ctrl.close(); } catch { /* */ }

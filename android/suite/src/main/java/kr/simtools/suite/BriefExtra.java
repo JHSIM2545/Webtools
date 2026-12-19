@@ -43,6 +43,10 @@ final class BriefExtra {
         @JavascriptInterface public boolean setMorning(String json) {
             try { new JSONObject(json); BriefReceiver.prefs(a).edit().putString("morning", json).apply(); BriefReceiver.scheduleAll(a); return true; } catch (Exception e) { return false; }
         }
+        /** 모닝톡이 알림으로 보낸 내용 목록(JSON 배열: [{at, title, first, body}]) — 화면이 채팅창·대화 기록에 남긴다 */
+        @JavascriptInterface public String morningOut() { return BriefReceiver.morningOutList(a); }
+        /** 화면이 기록에 남긴 모닝톡을 목록에서 지운다(at 으로 구분) */
+        @JavascriptInterface public void morningOutAck(double at) { BriefReceiver.morningOutAck(a, (long) at); }
         /** 모닝톡을 지금 바로 한 번 띄워 본다(설정 화면의 '지금 테스트') */
         @JavascriptInterface public void testMorning() {
             new Thread(new Runnable() { @Override public void run() { try { JSONObject m = BriefReceiver.morningCfg(a); m.put("test", true); BriefReceiver.prefs(a).edit().putString("morning", m.toString()).apply(); BriefReceiver.postMorning(a); m.remove("test"); BriefReceiver.prefs(a).edit().putString("morning", m.toString()).apply(); } catch (Exception ignore) {} } }).start();

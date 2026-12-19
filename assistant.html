@@ -57,6 +57,10 @@ input:focus{border-color:var(--accent)}
 .msg.bot{max-width:88%;background:var(--bot-bg,#0ea5e9);color:var(--bot-fg,#031a2b);border:0;border-top-left-radius:4px;align-self:flex-start}
 .msg.me{background:var(--me-bg,#fee500);color:var(--me-fg,#191919);border:0;border-top-right-radius:4px;align-self:flex-end;font-weight:500}
 .msg.sys{align-self:center;background:none;color:var(--sub);font-size:12.5px;text-align:center;max-width:94%}
+.msg.sys.sep{font-size:11.5px;opacity:.85;padding:2px 10px}
+.msg.morning{max-width:88%;background:var(--bot-bg,#0ea5e9);color:var(--bot-fg,#031a2b);border:0;border-top-left-radius:4px;align-self:flex-start}
+.msg .mlab,.kb .mlab{display:block;font-size:11px;font-weight:700;letter-spacing:.2px;opacity:.72;margin-bottom:2px}
+.lsep{align-self:center;text-align:center;font-size:11.5px;color:var(--sub,#93a0b8);padding:3px 8px;opacity:.85}
 .msg .sub{display:block;color:var(--sub);font-size:12.5px;margin-top:2px}
 .msg .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
 .msg .btns button,.msg .btns a.btn{padding:7px 13px;border-radius:99px;font-size:13.5px}
@@ -240,6 +244,7 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #histAct{display:none;gap:10px;padding:10px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #2a3145}#hist.det #histAct{display:flex}#histAct button{flex:1;padding:12px;border-radius:12px;background:#161b28;border:1px solid #2a3145;color:var(--text);font-size:14px;font-weight:600}#histAct button.pr{background:var(--accent);border-color:var(--accent);color:#031a2b}
 #histBody{flex:1;overflow-y:auto;padding:12px 14px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
 #histBody .ses{align-self:stretch;text-align:center;color:var(--sub);font-size:12px;margin:14px 0 4px}
+#histBody .ses.sep{margin:4px 0;font-size:11.5px;opacity:.85}
 #histBody .row{display:flex;flex-direction:column;gap:8px}
 #histBody .lst{background:#101626;border:1px solid #2a3145;border-radius:12px;padding:12px;text-align:left;color:var(--text);font-size:14px;line-height:1.45}#histBody .lst small{display:block;color:var(--sub);font-size:12px;margin-top:3px}
 #liveActs{display:flex;flex-direction:column;gap:8px;align-items:center}
@@ -985,10 +990,44 @@ function mtOpen() {
   q('mtX').onclick = close; ov.addEventListener('click', e => { if (e.target === ov) close(); });
   const save = async () => { const v = { on: q('mtOn').checked, t: q('mtT').value || '07:30' }; ls.set(MT.k, JSON.stringify(v)); const ok = await mtSync(); return ok; };
   q('mtOk').onclick = async () => { const ok = await save(); toast(!mtNative() ? '저장했어요 (앱을 업데이트하면 알림이 와요)' : ok ? (q('mtOn').checked ? '모닝톡을 ' + q('mtT').value + '에 보내드릴게요' : '모닝톡을 껐어요') : '저장에 실패했어요'); close(); };
-  q('mtTest').onclick = async () => { if (!mtNative()) return toast('앱을 최신 버전으로 업데이트해 주세요'); await save(); try { SimBrief.testMorning(); toast('잠시 뒤 알림이 와요'); } catch (e) { toast('테스트에 실패했어요'); } };
+  q('mtTest').onclick = async () => { if (!mtNative()) return toast('앱을 최신 버전으로 업데이트해 주세요'); await save(); try { SimBrief.testMorning(); toast('잠시 뒤 알림이 와요'); } catch (e) { toast('테스트에 실패했어요'); } setTimeout(() => { try { mtPull(); } catch (e) {} }, 2500); };
+}
+/* 모닝톡이 보낸 내용(안드로이드 알림)을 채팅창·대화 기록에 남긴다 — APK BriefReceiver 가 simbrief.mout 에 쌓아 두면 가져와서 저장하고 비운다 */
+function mtLog(e) {
+  const at = +e.at || Date.now(), body = String(e.body || e.first || '').trim(), title = String(e.title || '').trim();
+  if (!body) return false;
+  const l = hLoad();
+  if (l.some(s => (s.m || []).some(m => m.r === 'morning' && (+m.at === at)))) return false;
+  let ses = l.find(x => x.id === LIVE.hid); if (!ses) { if (!LIVE.hid) LIVE.hid = 's' + at; ses = { id: LIVE.hid, at: at, m: [] }; l.push(ses); while (l.length > HMAX) l.shift(); }
+  ses.m.push({ r: 'morning', t: body, at: at, ti: title }); ses.up = Math.max(ses.up || 0, at); hSave(l);
+  if (!RES) RES = { id: ses.id, turns: [] };
+  addMsg('morning', MORLAB + esc(body));
+  return true;
+}
+function mtPull() {
+  try {
+    if (!window.SimBrief || !SimBrief.morningOut) return 0;
+    let list = []; try { list = JSON.parse(SimBrief.morningOut() || '[]') || []; } catch (e) { return 0; }
+    if (!Array.isArray(list) || !list.length) return 0;
+    let seen = {}; try { seen = JSON.parse(ls.get('SIMAS_MTSEEN', '{}')) || {}; } catch (e) {}
+    let n = 0;
+    list.slice().sort((a, b) => (+a.at || 0) - (+b.at || 0)).forEach(e => {
+      const at = +e.at || 0; if (!at) return;
+      if (!seen[at] && !hLoad().some(s => (s.m || []).some(m => m.r === 'morning' && (+m.at === at)))) {
+        let ok = false; try { ok = mtLog(e); } catch (x) {}
+        if (!ok) return;   // 저장에 실패하면 다음에 다시 가져오도록 남겨 둔다
+        n++;
+      }
+      seen[at] = 1; try { SimBrief.morningOutAck(at); } catch (x) {}
+    });
+    const ks = Object.keys(seen).map(Number).sort((a, b) => a - b); while (ks.length > 80) { delete seen[ks.shift()]; }
+    try { ls.set('SIMAS_MTSEEN', JSON.stringify(seen)); } catch (e) {}
+    return n;
+  } catch (e) { return 0; }
 }
 setTimeout(() => { try { mtSync(); } catch (e) {} }, 6000); setInterval(() => { try { mtSync(); } catch (e) {} }, 30 * 60000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => { try { mtSync(); } catch (e) {} }, 2500); });
+setInterval(() => { try { mtPull(); } catch (e) {} }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => { try { mtSync(); } catch (e) {} try { mtPull(); } catch (e) {} }, 2500); });
 let koVoice = null;
 function pickVoice() { try { koVoice = (speechSynthesis.getVoices() || []).find(v => /^ko/i.test(v.lang)) || null; } catch (e) {} }
 if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
@@ -2040,19 +2079,44 @@ const HKEY = 'SIMAS_LIVELOG', HMAX = 60, HKEEP_DEF = 14;
 const hKeepDays = () => { const v = +ls.get('SIMAS_KEEPDAYS', HKEEP_DEF); return v > 0 ? Math.min(365, v) : HKEEP_DEF; };
 function hPrune(list) { const cut = Date.now() - hKeepDays() * 864e5, out = []; (list || []).forEach(ses => { const all = ses && ses.m || [], ms = all.filter(m => (+m.at || 0) >= cut); if (ms.length) out.push(ms.length === all.length ? ses : Object.assign({}, ses, { m: ms })); }); return out; }
 const hLoad = () => { try { const raw = JSON.parse(ls.get(HKEY, '[]')) || [], l = Array.isArray(raw) ? raw : [], p = hPrune(l); if (p.length !== l.length || p.some((s, i) => s !== l[i])) { try { localStorage.setItem(HKEY, JSON.stringify(p)); } catch (e) {} } return p; } catch (e) { return []; } };
-(() => { try { const l = hLoad(), k = l.filter(x => (x.m || []).some(y => y.r === 'me')); if (k.length !== l.length) localStorage.setItem(HKEY, JSON.stringify(k)); } catch (e) {} })();   // 사용자가 말하지 않은 예전 기록은 지운다
+(() => { try { const l = hLoad(), k = l.filter(x => (x.m || []).some(y => y.r === 'me' || y.r === 'morning' || y.r === 'sep')); if (k.length !== l.length) localStorage.setItem(HKEY, JSON.stringify(k)); } catch (e) {} })();   // 사용자가 말하지 않은 예전 기록은 지운다(모닝톡·음성 대화 표시가 남은 대화는 지킨다)
 function hSave(list) { let l = hPrune(list); while (l.length) { try { localStorage.setItem(HKEY, JSON.stringify(l)); return; } catch (e) { l = l.slice(1); } } }
+/* ── 음성 대화 시작·종료 구분선(작은 글씨)과 모닝톡 말풍선: 채팅창·대화 기록에 함께 남긴다 ── */
+const hm24 = d => { const x = new Date(d); return String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0'); };
+const hDurTxt = ms => { const s = Math.max(0, Math.round(ms / 1000)); if (s < 60) return s + '초'; const m = Math.floor(s / 60), r = s % 60; if (m < 60) return m + '분' + (r ? ' ' + r + '초' : ''); return Math.floor(m / 60) + '시간 ' + (m % 60) + '분'; };
+const hIsText = m => !!(m && (m.r === 'me' || m.r === 'bot'));   // AI 문맥(RES.turns)에는 실제 대화만 — 구분선·모닝톡은 뺀다
+const MORLAB = '<span class="mlab">☀️ 모닝톡</span>';
+function hSepSave(text, at) {   // 구분선을 지금 대화의 기록에 저장한다(사용자가 말하지 않아도 남는다 · 보관 기간 지나면 hPrune 이 지운다)
+  const l = hLoad(); let ses = l.find(x => x.id === LIVE.hid);
+  if (!ses) { if (!LIVE.hid) LIVE.hid = 's' + at; ses = { id: LIVE.hid, at: at, m: [] }; l.push(ses); while (l.length > HMAX) l.shift(); }
+  ses.m.push({ r: 'sep', t: text, at: at }); ses.up = Math.max(ses.up || 0, at); hSave(l);
+}
+function liveSepAdd() {   // 음성 화면(#liveChat) 맨 위에 시작 표시를 넣는다(재시작으로 비워졌을 때 다시)
+  try { const mk = LIVE.mk, lc = $('liveChat'); if (!mk || !mk.startAt || !lc || lc.querySelector('.lsep.start')) return; const d = document.createElement('div'); d.className = 'lsep start'; d.textContent = '음성 대화 시작 · ' + hm24(mk.startAt); lc.appendChild(d); lc.scrollTop = lc.scrollHeight; } catch (e) {}
+}
+function hVoiceMark(kind) {   // 'start' | 'end' — LIVE 음성 대화의 시작·종료를 작은 중앙 글씨로 남긴다
+  const mk = LIVE.mk; if (!mk) return;
+  if (kind === 'start') {
+    const line = '음성 대화 시작 · ' + hm24(mk.startAt);
+    addMsg('sys sep', esc(line)); hSepSave(line, mk.startAt); liveSepAdd();
+  } else if (kind === 'end') {
+    const t = Date.now(), line = '음성 대화 종료 · ' + hm24(t) + ' · ' + hDurTxt(t - mk.startAt);
+    addMsg('sys sep', esc(line)); hSepSave(line, t);
+  }
+}
 /* 앱을 열면 마지막 대화(보관 기간 안의 기록)의 연장선에서 이어서 보여 준다. 스크롤은 맨 아래 최신 메시지로. */
 function chatRestore() {
   try {
     const l = hLoad().filter(x => x.m && x.m.length).sort((a, b) => (b.up || b.at || 0) - (a.up || a.at || 0)), ses = l[0];
     if (!ses) return;
-    LIVE.hid = ses.id; RES = { id: ses.id, turns: ses.m.slice() };
+    LIVE.hid = ses.id; RES = { id: ses.id, turns: ses.m.filter(hIsText) };
     let last = '';
     ses.m.slice(-80).forEach(m => {
       const d = new Date(+m.at || Date.now()), day = d.toDateString();
       if (day !== last) { last = day; sys('— ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + '일월화수목금토'[d.getDay()] + ') —'); }
-      addMsg(m.r === 'me' ? 'me' : 'bot', esc(m.t));
+      if (m.r === 'sep') addMsg('sys sep', esc(m.t));
+      else if (m.r === 'morning') addMsg('morning', MORLAB + esc(m.t));
+      else addMsg(m.r === 'me' ? 'me' : 'bot', esc(m.t));
     });
     const toEnd = () => scrollEnd(); requestAnimationFrame(toEnd); setTimeout(toEnd, 150); setTimeout(toEnd, 600);
   } catch (e) {}
@@ -2816,7 +2880,7 @@ setInterval(() => {
   } catch (e) {}
 }, 900);
 function liveMsg(m) {
-  if (m.ready) { { const first = !LIVE.pmSent, mt = LIVE.pmSent ? null : pmLiveTurns(), tt = [NAME_GUIDE, NAV_GUIDE].concat(mt || [], LIVE.ctx || []); LIVE.pmSent = true; if (tt.length) { try { liveSend({ clientContent: { turns: tt, turnComplete: false } }); } catch (e) {} } LIVE.ctx = null; if (first && ls.get('SIMAS_LIVE_GREET', '1') === '1') { const sid = LIVE.sid; liveOpenTurn().then(t => {
+  if (m.ready) { if (LIVE.mk) { LIVE.mk.keep = false; if (!LIVE.mk.on) { LIVE.mk.on = true; LIVE.mk.startAt = Date.now(); try { hVoiceMark('start'); } catch (e) {} } else { liveSepAdd(); } } { const first = !LIVE.pmSent, mt = LIVE.pmSent ? null : pmLiveTurns(), tt = [NAME_GUIDE, NAV_GUIDE].concat(mt || [], LIVE.ctx || []); LIVE.pmSent = true; if (tt.length) { try { liveSend({ clientContent: { turns: tt, turnComplete: false } }); } catch (e) {} } LIVE.ctx = null; if (first && ls.get('SIMAS_LIVE_GREET', '1') === '1') { const sid = LIVE.sid; liveOpenTurn().then(t => {
         if (!(LIVE.on && LIVE.sid === sid && !(LIVE.bub.me && LIVE.bub.me.text.trim().length > 4) && t.length)) return;   // 소음 조각이 아니라 실제로 말한 경우에만 건너뛴다
         try { t[0].parts[0].text += '\n(참고: 앞서 준 운영 지침의 "조용히 있기"는 사용자 주변 소리에만 해당한다. 이 [대화 시작] 지침에는 적용되지 않으니 지금 바로 먼저 말을 건다.)'; } catch (e) {}
         liveSend({ clientContent: { turns: t, turnComplete: true } });
@@ -3107,6 +3171,7 @@ async function micAdvice() {   // 크롬이 기억하는 마이크 권한 상태
 }
 let lastFailMsg = '', lastFailAt = 0;
 async function liveFail(msg, denied) {
+  if (LIVE.mk && !LIVE.recovering) LIVE.mk.keep = false;
   const was = LIVE.on; liveEnd(true); if (!was) return; if (LIVE.recovering) return;   // 복구 중의 실패는 복구 루프가 다시 시도한다
   const ui = LIVE.upInfo || '', hint = /quota|exceed|429|resource|limit/i.test(ui) ? ' (AI 서비스 사용량 한도에 걸린 것 같아요. 잠시 뒤 다시 시도해 주세요)' : /api key|permission|403|401|invalid/i.test(ui) ? ' (AI 서비스 키·권한 문제 같아요)' : '';
   const text = denied ? await micAdvice() : '실시간 대화를 쓸 수 없어요: ' + msg + (ui ? ' [서버 응답: ' + ui + ']' : '') + hint + ' — 기본 방식으로 돌아가요';
@@ -3128,7 +3193,7 @@ async function liveDevices() {
     sel.innerHTML = '<option value="">🎤 마이크 선택 (자동)</option>' + all.map(d => '<option value="' + esc(d.deviceId) + '"' + (d.deviceId === LIVE.dev ? ' selected' : '') + '>' + esc(d.label || '마이크') + '</option>').join(''); sel.style.display = 'block';
   } catch (e) {}
 }
-$('liveDev').onchange = async () => { LIVE.dev = $('liveDev').value; ls.set('SIMAS_LIVE_DEV', LIVE.dev); toast('마이크를 바꿔 다시 연결해요'); liveEnd(); await sleep(300); liveStart(); };
+$('liveDev').onchange = async () => { LIVE.dev = $('liveDev').value; ls.set('SIMAS_LIVE_DEV', LIVE.dev); toast('마이크를 바꿔 다시 연결해요'); if (LIVE.mk) LIVE.mk.keep = true; liveEnd(); await sleep(300); liveStart(); };
 /* 통화·다른 앱에서 돌아왔을 때: 마이크는 끄지 않고 그대로 둔 채, 멈춘 것만 그 자리에서 되살린다.
    · AudioContext 가 멈췄으면 resume() 만 한다 — 마이크 트랙(track.stop·enabled=false)은 건드리지 않는다
    · 마이크 트랙이 살아 있으면 스트림을 유지한 채 세션만 다시 맺는다(liveOpen) — 끼어들기·에코 억제는 소프트웨어(vpEcho·임계값·중복 발화 거르기)로만 한다
@@ -3154,13 +3219,14 @@ async function liveRecover(why, force) {
   if ((LIVE.recoverN = (LIVE.recoverN || 0) + 1) > 4) { LIVE.recoverN = 0; LIVE.needRecover = false; return liveFail('실시간 연결이 계속 끊겨요'); }
   LIVE.recovering = true; LIVE.needRecover = false; const keep = LIVE.handle;
   try { $('live').classList.add('on', 'conn'); $('liveConnTxt').textContent = '다시 연결하는 중…'; } catch (e) {}
+  if (LIVE.mk) LIVE.mk.keep = true;   // 다시 연결하는 동안에는 시작·종료 표시를 새로 남기지 않는다
   liveEnd(true); await sleep(700);
   for (let k = 0; k < 3 && !LIVE.on; k++) {
-    LIVE.keep = keep; await liveStart(); if (LIVE.on) break;
+    LIVE.keep = keep; if (LIVE.mk) LIVE.mk.keep = true; await liveStart(); if (LIVE.on) break;
     await sleep(1500 + k * 1000);   // 통화 직후엔 마이크가 잠깐 점유돼 있을 수 있다
   }
   LIVE.recovering = false;
-  if (!LIVE.on) { LIVE.on = true; liveFail('다시 연결하지 못했어요'); }
+  if (!LIVE.on) { if (LIVE.mk) { LIVE.mk.keep = false; if (LIVE.mk.on) { try { hVoiceMark('end'); } catch (e) {} } LIVE.mk = null; } LIVE.on = true; liveFail('다시 연결하지 못했어요'); }
 }
 ['visibilitychange', 'pageshow', 'online', 'focus'].forEach(ev => (ev === 'visibilitychange' ? document : window).addEventListener(ev, () => { if (ev === 'visibilitychange' && document.hidden) return; if (LIVE.on) setTimeout(() => { try { liveRecover(ev); } catch (e) {} }, 500); }));
 async function liveStart() {
@@ -3168,7 +3234,7 @@ async function liveStart() {
   if (!gKey()) { toast('✨에서 등록된 전화번호를 먼저 입력해 주세요', 4200); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !(window.AudioContext || window.webkitAudioContext) || !window.AudioWorkletNode) { toast('이 브라우저는 실시간 음성 대화를 지원하지 않아요', 4200); return; }
   if (listening) { try { rec.stop(); } catch (e) {} }
-  stopSpeak(); unlockAudio(); LIVE.sid = (LIVE.sid || 0) + 1; LIVE.reconnecting = false; LIVE.on = true; LIVE.ending = false; try { LIVE.keep = !!(window.SimApp && SimApp.liveKeep && SimApp.liveKeep(true) === 'ok'); } catch (e) { LIVE.keep = false; } LIVE.retries = 0; LIVE.pmSent = !!LIVE.keep; LIVE.handle = LIVE.keep || ''; LIVE.keep = ''; LIVE.muted = false; LIVE.bub = { me: null, bot: null }; if (!LIVE.handle) { const rs = LIVE.resume, cur = rs || ((RES && RES.id && RES.turns && RES.turns.length) ? RES : null); LIVE.hid = cur ? cur.id : 's' + Date.now(); LIVE.ctx = rs ? liveCtxTurns(rs.turns) : (cur ? liveCtxTurns(cur.turns.slice(-16)) : null); if (!cur) RES = null; $('liveChat').innerHTML = ''; if (rs) { rs.turns.slice(-20).forEach(m => { const el = document.createElement('div'); el.className = 'kb ' + m.r; el.style.opacity = '.75'; el.textContent = m.t; const sm = document.createElement('small'); sm.textContent = hmm(m.at); el.appendChild(sm); $('liveChat').appendChild(el); }); const dv = document.createElement('div'); dv.style.cssText = 'align-self:center;font-size:12px;color:var(--sub);padding:4px'; dv.textContent = '— 지난 대화를 이어서 해요 —'; $('liveChat').appendChild(dv); setTimeout(() => { const lc = $('liveChat'); lc.scrollTop = lc.scrollHeight; }, 50); } LIVE.resume = null; }
+  stopSpeak(); unlockAudio(); LIVE.sid = (LIVE.sid || 0) + 1; LIVE.reconnecting = false; LIVE.on = true; LIVE.ending = false; try { LIVE.keep = !!(window.SimApp && SimApp.liveKeep && SimApp.liveKeep(true) === 'ok'); } catch (e) { LIVE.keep = false; } LIVE.retries = 0; LIVE.pmSent = !!LIVE.keep; LIVE.handle = LIVE.keep || ''; LIVE.keep = ''; LIVE.muted = false; LIVE.bub = { me: null, bot: null }; if (!(LIVE.mk && LIVE.mk.keep)) LIVE.mk = { t0: Date.now(), on: false, startAt: 0 }; /* 음성 대화 시작·종료 표시용(기술적 재연결이면 그대로 둠) */ if (!LIVE.handle) { const rs = LIVE.resume, cur = rs || ((RES && RES.id && RES.turns && RES.turns.length) ? RES : null); LIVE.hid = (LIVE.mk && LIVE.mk.keep && LIVE.hid) ? LIVE.hid : (cur ? cur.id : 's' + Date.now()); LIVE.ctx = rs ? liveCtxTurns(rs.turns) : (cur ? liveCtxTurns(cur.turns.slice(-16)) : null); if (!cur) RES = null; $('liveChat').innerHTML = ''; if (rs) { rs.turns.slice(-20).forEach(m => { const el = document.createElement('div'); el.className = 'kb ' + m.r; el.style.opacity = '.75'; el.textContent = m.t; const sm = document.createElement('small'); sm.textContent = hmm(m.at); el.appendChild(sm); $('liveChat').appendChild(el); }); const dv = document.createElement('div'); dv.style.cssText = 'align-self:center;font-size:12px;color:var(--sub);padding:4px'; dv.textContent = '— 지난 대화를 이어서 해요 —'; $('liveChat').appendChild(dv); setTimeout(() => { const lc = $('liveChat'); lc.scrollTop = lc.scrollHeight; }, 50); } LIVE.resume = null; }
   $('live').classList.add('on', 'conn'); $('liveConnTxt').textContent = '연결 중…'; $('liveMe').textContent = ''; $('liveBot').textContent = ''; $('liveActs').innerHTML = ''; $('liveMute').textContent = '🎤'; $('liveMute').classList.remove('off'); liveSet('연결 중…', '🎙', false); $('liveVol').value = LIVE.vol; spkLabel();
   try {
     LIVE.autoBt = false; LIVE.stream = await liveAcq(); LIVE.loud = 0; LIVE.readyAt = 0;
@@ -3227,9 +3293,12 @@ function liveEnd(silent) {
   try { LIVE.ictx && LIVE.ictx.close(); } catch (e) {} LIVE.ictx = null; try { LIVE.octx && LIVE.octx.close(); } catch (e) {} LIVE.octx = null; LIVE.gain = null; LIVE.an = null; LIVE.oan = null; LIVE.drop = false; cancelAnimationFrame(LIVE.raf); clearInterval(LIVE.wd); LIVE.speaker = ls.get('SIMAS_LIVE_SPK', '1') === '1'; clearInterval(LIVE.wd);
   try { LIVE.wake && LIVE.wake.release(); } catch (e) {} LIVE.wake = null;
   try { liveFlushLog(); } catch (e) {} $('live').classList.remove('on'); liveTurnEnd();
+  if (LIVE.mk && !LIVE.mk.keep) { try { if (LIVE.mk.on) hVoiceMark('end'); } catch (e) {} LIVE.mk = null; }   // 음성 대화 종료 표시(사용자가 끝냈거나 실패로 끝났을 때만)
 }
 
 let HCUR = '';
+const hPrev = ses => { const me = ses.m.find(x => x.r === 'me'); if (me) return me.t; const mo = ses.m.find(x => x.r === 'morning'); if (mo) return '☀️ 모닝톡 · ' + String(mo.t || '').split('\n')[0]; const o = ses.m.find(x => x.r !== 'sep'); return (o || ses.m[0] || { t: '' }).t; };   // 목록에 보여 줄 대표 글
+const hCount = ses => ses.m.filter(x => x.r !== 'sep').length;   // 말풍선 수(구분선은 빼고)
 function histRender(idx) {
   const body = $('histBody'), l = hLoad().filter(x => x.m && x.m.length);
   body.innerHTML = ''; $('histDel').style.display = l.length ? '' : 'none';
@@ -3238,14 +3307,16 @@ function histRender(idx) {
   if (idx == null) {
     $('histTitle').textContent = '대화 기록'; $('histBack').textContent = '‹ 닫기';
     if (!l.length) { body.innerHTML = '<div class="ses">저장된 대화가 없어요</div>'; return; }
-    l.slice().sort((x, y) => (y.up || y.at) - (x.up || x.at)).forEach(ses => { const b = document.createElement('button'); b.className = 'lst'; const first = (ses.m.find(x => x.r === 'me') || ses.m[0]).t; b.textContent = first.length > 40 ? first.slice(0, 40) + '…' : first; const sm = document.createElement('small'); sm.textContent = dt(ses.at) + ' · ' + ses.m.length + '개 말풍선'; b.appendChild(sm); b.onclick = () => histRender(ses.id); body.appendChild(b); });
+    l.slice().sort((x, y) => (y.up || y.at) - (x.up || x.at)).forEach(ses => { const b = document.createElement('button'); b.className = 'lst'; const first = hPrev(ses); b.textContent = first.length > 40 ? first.slice(0, 40) + '…' : first; const sm = document.createElement('small'); sm.textContent = dt(ses.at) + ' · ' + hCount(ses) + '개 말풍선'; b.appendChild(sm); b.onclick = () => histRender(ses.id); body.appendChild(b); });
     return;
   }
   const ses = l.find(x => x.id === idx); if (!ses) return histRender();
   HCUR = ses.id; $('hist').classList.add('det');
   $('histTitle').textContent = dt(ses.at); $('histBack').textContent = '‹ 목록'; $('histBack').dataset.back = '1';
   let last = '';
-  ses.m.forEach(m => { const day = new Date(m.at).toDateString(); if (day !== last) { last = day; const h = document.createElement('div'); h.className = 'ses'; h.textContent = dt(m.at).replace(/ \S+ \d+:\d+$/, ''); body.appendChild(h); } const e = document.createElement('div'); e.className = 'kb ' + m.r; e.textContent = m.t; const sm = document.createElement('small'); sm.textContent = hmm(m.at); e.appendChild(sm); body.appendChild(e); });
+  ses.m.forEach(m => { const day = new Date(m.at).toDateString(); if (day !== last) { last = day; const h = document.createElement('div'); h.className = 'ses'; h.textContent = dt(m.at).replace(/ \S+ \d+:\d+$/, ''); body.appendChild(h); }
+    if (m.r === 'sep') { const e = document.createElement('div'); e.className = 'ses sep'; e.textContent = m.t; body.appendChild(e); return; }
+    const e = document.createElement('div'); if (m.r === 'morning') { e.className = 'kb bot mor'; e.innerHTML = MORLAB + esc(m.t); } else { e.className = 'kb ' + m.r; e.textContent = m.t; } const sm = document.createElement('small'); sm.textContent = hmm(m.at); e.appendChild(sm); body.appendChild(e); });
   body.scrollTop = 0;
 }
 function histOpen() { $('histBack').dataset.back = ''; histRender(); $('hist').classList.add('on'); }
@@ -3253,14 +3324,14 @@ $('histBack').onclick = () => { if ($('histBack').dataset.back === '1') { $('his
 $('histDel').onclick = () => { if (confirm('저장된 대화 기록을 모두 지울까요?')) { try { localStorage.removeItem(HKEY); } catch (e) {} chatResetUI(); $('histBack').dataset.back = ''; histRender(); toast('기록을 지웠어요'); } };
 $('liveHistBtn').onclick = histOpen;
 function drwRender() {
-  const b = $('drwBody'), l = hLoad().filter(x => x.m && x.m.some(y => y.r === 'me')).sort((x, y) => (y.up || y.at) - (x.up || x.at)); b.innerHTML = '';
+  const b = $('drwBody'), l = hLoad().filter(x => x.m && x.m.some(y => y.r === 'me' || y.r === 'morning' || y.r === 'sep')).sort((x, y) => (y.up || y.at) - (x.up || x.at)); b.innerHTML = '';
   if (!l.length) { b.innerHTML = '<div class="em">아직 대화기록이 없어요.</div>'; return; }
   let last = '';
   l.forEach(ses => {
     const d = new Date(ses.at), day = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + '일월화수목금토'[d.getDay()] + ')';
     if (day !== last) { last = day; const h = document.createElement('div'); h.className = 'em'; h.style.cssText = 'padding:12px 12px 4px;font-size:12px'; h.textContent = day; b.appendChild(h); }
-    const first = (ses.m.find(x => x.r === 'me') || ses.m[0]).t, it = document.createElement('button'); it.className = 'it';
-    it.textContent = first.length > 34 ? first.slice(0, 34) + '…' : first; const sm = document.createElement('small'); sm.textContent = hmm(ses.at) + ' · 말풍선 ' + ses.m.length + '개'; it.appendChild(sm);
+    const first = hPrev(ses), it = document.createElement('button'); it.className = 'it';
+    it.textContent = first.length > 34 ? first.slice(0, 34) + '…' : first; const sm = document.createElement('small'); sm.textContent = hmm(ses.at) + ' · 말풍선 ' + hCount(ses) + '개'; it.appendChild(sm);
     it.onclick = () => { drwClose(); histRender(ses.id); $('hist').classList.add('on'); $('histBack').dataset.back = ''; $('histBack').textContent = '‹ 닫기'; $('histDel').style.display = 'none'; };
     const row = document.createElement('div'); row.className = 'row'; row.appendChild(it);
     const dx = document.createElement('button'); dx.className = 'dx'; dx.type = 'button'; dx.textContent = '✕'; dx.setAttribute('aria-label', '이 대화 삭제');
@@ -3304,7 +3375,7 @@ function resumeSession(id, mode) {
   RES = { id: ses.id, turns: ses.m.slice() }; LIVE.hid = ses.id; pending = null;
   if (mode === 'voice') { LIVE.resume = RES; return liveStart(); }
   setTab('chat'); sys('— 지난 대화를 이어서 해요 (' + new Date(ses.at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }) + ') —');
-  ses.m.slice(-16).forEach(m => { const d = addMsg(m.r === 'me' ? 'me' : 'bot', esc(m.t)); d.style.opacity = '.8'; });
+  ses.m.slice(-16).forEach(m => { const d = m.r === 'sep' ? addMsg('sys sep', esc(m.t)) : m.r === 'morning' ? addMsg('morning', MORLAB + esc(m.t)) : addMsg(m.r === 'me' ? 'me' : 'bot', esc(m.t)); d.style.opacity = '.8'; });
   sys('아래에 이어서 입력하세요'); try { $('txt').focus(); } catch (e) {}
 }
 $('histTxt').onclick = () => resumeSession(HCUR, 'text'); $('histVoice').onclick = () => resumeSession(HCUR, 'voice');
@@ -3386,7 +3457,7 @@ const spkLabel = () => { $('liveSpk').textContent = LIVE.speaker ? '📢' : '�
 $('liveVolB').onclick = () => { const n = LIVE.vol >= 4 ? 1 : LIVE.vol + 1; $('liveVol').value = n; $('liveVol').oninput(); toast('볼륨 ' + n); };
 $('liveVol').oninput = () => { LIVE.vol = +$('liveVol').value; ls.set('SIMAS_LIVE_VOL', String(LIVE.vol)); if (LIVE.gain) LIVE.gain.gain.value = LIVE.vol; };
 $('liveCut').onclick = () => { LIVE.drop = true; liveFlush(); liveSet('듣고 있어요', '🎙', false); };
-$('liveSpk').onclick = async () => { LIVE.speaker = !LIVE.speaker; ls.set('SIMAS_LIVE_SPK', LIVE.speaker ? '1' : '0'); spkLabel(); toast('모드를 바꿔 다시 연결해요'); liveEnd(); await sleep(300); liveStart(); };
+$('liveSpk').onclick = async () => { LIVE.speaker = !LIVE.speaker; ls.set('SIMAS_LIVE_SPK', LIVE.speaker ? '1' : '0'); spkLabel(); toast('모드를 바꿔 다시 연결해요'); if (LIVE.mk) LIVE.mk.keep = true; liveEnd(); await sleep(300); liveStart(); };
 $('liveMute').onclick = () => { LIVE.muted = !LIVE.muted; $('liveMute').textContent = LIVE.muted ? '🔇' : '🎤'; $('liveMute').classList.toggle('off', LIVE.muted); };
 
 /* ───────── 입력 처리 ───────── */
@@ -4503,7 +4574,7 @@ function pmExtractSoon(ms) { clearTimeout(pmT); pmT = setTimeout(() => { pmExtra
 function pmHistTurns() {   // 앱이 닫혀 있는 동안 못 끝낸 대화: 저장된 대화기록(음성·글 모두 hLoad 에 남는다)에서 마지막 정리 이후의 것을 모은다
   if (!gKey()) return [];
   const now = Date.now(), since = +PM.extAt || now - 2 * 864e5; let out = [];
-  try { hLoad().forEach(ses => (ses.m || []).forEach(m => { const at = +m.at || 0; if (at > since && now - at < 3 * 864e5) out.push({ r: m.r === 'me' ? 'me' : 'bot', t: String(m.t || '').slice(0, 400), at }); })); } catch (e) {}
+  try { hLoad().forEach(ses => (ses.m || []).forEach(m => { const at = +m.at || 0; if (m.r === 'sep') return; if (at > since && now - at < 3 * 864e5) out.push({ r: m.r === 'me' ? 'me' : 'bot', t: String(m.t || '').slice(0, 400), at }); })); } catch (e) {}
   out.sort((a, b) => a.at - b.at); out = out.slice(-30);
   return out.some(x => x.r === 'me') ? out : [];
 }
@@ -5593,7 +5664,7 @@ function setVoice() {
     smSw('v_auto', '받아쓰기 자동 전송', '키보드 받아쓰기 후 잠시 뒤 자동으로 보내요', autoSend) +
     '<div class="sm-r"><div class="tx"><b>음성대화 볼륨</b></div><input type="range" id="v_vol" min="1" max="4" step="0.5" value="' + LIVE.vol + '"><span id="v_volv" class="sm-v">' + LIVE.vol + '</span></div>' +
     '<div class="sm-r"><div class="tx"><b>마이크 선택</b><small>여러 마이크가 있을 때 고를 수 있어요</small></div><select id="v_mic"><option value="">자동</option></select></div>');
-  (async () => { try { const ms = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId), sel = bd.querySelector('#v_mic'); if (!sel) return; sel.innerHTML = '<option value="">자동</option>' + ms.map((d, i) => '<option value="' + esc(d.deviceId) + '"' + (d.deviceId === LIVE.dev ? ' selected' : '') + '>' + esc(d.label || ('마이크 ' + (i + 1))) + '</option>').join(''); sel.onchange = async () => { LIVE.dev = sel.value; ls.set('SIMAS_LIVE_DEV', LIVE.dev); if (LIVE.on) { toast('마이크를 바꿔 다시 연결해요'); liveEnd(); await sleep(300); liveStart(); } else toast('다음 음성대화부터 적용돼요'); }; } catch (x) {} })();
+  (async () => { try { const ms = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId), sel = bd.querySelector('#v_mic'); if (!sel) return; sel.innerHTML = '<option value="">자동</option>' + ms.map((d, i) => '<option value="' + esc(d.deviceId) + '"' + (d.deviceId === LIVE.dev ? ' selected' : '') + '>' + esc(d.label || ('마이크 ' + (i + 1))) + '</option>').join(''); sel.onchange = async () => { LIVE.dev = sel.value; ls.set('SIMAS_LIVE_DEV', LIVE.dev); if (LIVE.on) { toast('마이크를 바꿔 다시 연결해요'); if (LIVE.mk) LIVE.mk.keep = true; liveEnd(); await sleep(300); liveStart(); } else toast('다음 음성대화부터 적용돼요'); }; } catch (x) {} })();
   smBind(bd, 'v_eng', e => { ls.set('SIMAS_VENG', e.value); if (LIVE.on) toast('다음 음성대화부터 적용돼요'); });
   smBind(bd, 'v_voice', e => { ls.set('SIMAS_VVOICE', e.value); VP.noEleven = 0; });
   smBind(bd, 'v_tts', e => { ttsOn = e.checked; ls.set('SIMAS_TTS', ttsOn ? '1' : '0'); if (!ttsOn) stopSpeak(); });
@@ -5723,6 +5794,7 @@ uiApply();
   catch (e) { adb = null; memOnly = true; }
   await loadContacts(); renderAll(); renderKakao(); setInterval(tick, 1000); tick(); wakeOn();
   chatRestore();   // 앱을 열면 마지막 대화의 연장선에서 이어서 보여 준다(보관 기간이 지난 메시지는 hLoad 가 자동 삭제)
+  try { mtPull(); } catch (e) {}   // 그동안 안드로이드 모닝톡 알림으로 보낸 내용을 채팅창·대화 기록에 남긴다
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   if (!SR) sys('이 브라우저는 음성 인식을 지원하지 않아요. 키보드의 🎤(받아쓰기)를 쓰거나 Chrome·Safari에서 열어 주세요.');

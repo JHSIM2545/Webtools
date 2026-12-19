@@ -405,6 +405,28 @@ public final class BriefReceiver extends BroadcastReceiver {
     }
 
     /* ───────── 모닝톡: 매일 아침 정해진 시각에 날씨·유의사항·오늘 일정을 구어체로 알려 주는 알림 ───────── */
+    /* ── 모닝톡으로 나간 내용을 화면(대화 기록)이 가져갈 수 있게 보관한다: [{at, title, first, body}] ── */
+    static synchronized void morningOutPush(Context c, String title, String first, String body, long at) {
+        try {
+            JSONArray a = new JSONArray(prefs(c).getString("mout", "[]"));
+            JSONObject o = new JSONObject();
+            o.put("at", at); o.put("title", title == null ? "" : title); o.put("first", first == null ? "" : first); o.put("body", body == null ? "" : body);
+            a.put(o);
+            while (a.length() > 30) a.remove(0);
+            prefs(c).edit().putString("mout", a.toString()).apply();
+        } catch (Exception ignore) {}
+    }
+
+    static synchronized String morningOutList(Context c) { return prefs(c).getString("mout", "[]"); }
+
+    static synchronized void morningOutAck(Context c, long at) {
+        try {
+            JSONArray a = new JSONArray(prefs(c).getString("mout", "[]")), b = new JSONArray();
+            for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && o.optLong("at", 0) != at) b.put(o); }
+            prefs(c).edit().putString("mout", b.toString()).apply();
+        } catch (Exception ignore) {}
+    }
+
     static JSONObject morningCfg(Context c) {
         try { return new JSONObject(prefs(c).getString("morning", "{}")); } catch (Exception e) { return new JSONObject(); }
     }
@@ -567,6 +589,6 @@ public final class BriefReceiver extends BroadcastReceiver {
         nb.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(t[0]).setContentText(t[1])
                 .setStyle(new android.app.Notification.BigTextStyle().bigText(t[2])).setContentIntent(tap).setAutoCancel(true);
         if (Build.VERSION.SDK_INT < 26) nb.setPriority(android.app.Notification.PRIORITY_HIGH);
-        try { nm.notify(7002, nb.build()); } catch (Exception ignore) {}
+        try { nm.notify(7002, nb.build()); morningOutPush(c, t[0], t[1], t[2], System.currentTimeMillis()); } catch (Exception ignore) {}
     }
 }

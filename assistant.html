@@ -2729,7 +2729,7 @@ async function agentRun(text) {   // true=처리함, false=못 썼음(도구 실
     clearTmp();
     if (full.trim()) { bot(full.trim().slice(0, 1500)); return true; }
     if (ran) { bot('처리 중 문제가 생겼어요 (' + (e.message || e) + '). 일부는 이미 처리됐을 수 있으니 확인해 주세요.'); return true; }
-    AG.down = Date.now() + 2 * 60 * 1000; sys('AI 연결이 불안정해 기본 방식으로 처리해요 (' + (e.message || e) + ')'); return false;
+    AG.down = Date.now() + 20 * 1000; sys('AI 연결이 잠깐 불안정해 기본 방식으로 처리해요 (' + (e.message || e) + ')'); return false;   // Groq 무료 한도(분당)에 걸렸으면 잠깐 뒤 다시 시도한다
   } finally { if (busy) Busy.stop(); }
 }
 async function liveTools(calls) {

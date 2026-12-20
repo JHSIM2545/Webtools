@@ -1111,7 +1111,7 @@ function addMsg(kind, html, btns, tok) {
     const w = document.createElement('div'); w.className = 'btns';
     btns.forEach(b => {
       if (b.href) { const a = document.createElement('a'); a.className = 'btn' + (b.primary ? ' primary' : ''); a.href = b.href; setBtnLabel(a, b.label); if (b.fn) a.onclick = () => b.fn(); w.appendChild(a); }
-      else { const x = document.createElement('button'); if (b.primary) x.className = 'primary'; setBtnLabel(x, b.label); x.onclick = () => { unlockAudio(); if (tok && (!pending || pending.tok !== tok)) { toast('이미 지난 요청이에요'); return; } d.className = 'msg bot'; d.textContent = '✓ ' + String(b.label || '').replace(/^\s*[^\w가-힣]+\s*/, '') + ' 선택하셨어요'; d.style.opacity = '.75'; try { b.fn(); } catch (e) { console.error(e); } }; w.appendChild(x); }
+      else { const x = document.createElement('button'); if (b.primary) x.className = 'primary'; setBtnLabel(x, b.label); x.onclick = () => { unlockAudio(); if (b.stay) { try { b.fn(); } catch (e) { console.error(e); } return; } if (tok && (!pending || pending.tok !== tok)) { toast('이미 지난 요청이에요'); return; } d.className = 'msg bot'; d.textContent = '✓ ' + String(b.label || '').replace(/^\s*[^\w가-힣]+\s*/, '') + ' 선택하셨어요'; d.style.opacity = '.75'; try { b.fn(); } catch (e) { console.error(e); } }; w.appendChild(x); }
     });
     d.appendChild(w);
   }
@@ -1126,13 +1126,14 @@ function bot(plain, o) {
     if (!plain) return;
   }
   if (!LIVE.on && plain) { try { hEnsure(); hLog('bot', plain); if (RES) RES.turns.push({ r: 'bot', t: plain, at: Date.now() }); pmNote('bot', plain); } catch (e) {} }
-  addMsg('bot', o.html || esc(plain), o.btns, o.tok);
+  const botEl = addMsg('bot', o.html || esc(plain), o.btns, o.tok);
   if (LIVE.on && LIVE.cmdEcho && plain && !o.quiet) { try { const k = document.createElement('div'); k.className = 'kb bot'; k.textContent = plain; const lc = $('liveChat'); lc.appendChild(k); lc.scrollTop = lc.scrollHeight; $('liveBot').textContent = plain; LIVE.bub.me = null; LIVE.bub.bot = null; } catch (e) {} }   // 음성창에서 말로 내린 명령의 결과는 음성창에도 보여 준다
-  if (o.quiet) return;   // 백그라운드에서 끝난 결과는 소리 없이 대화에만 넣는다
+  if (o.quiet) return botEl;   // 백그라운드에서 끝난 결과는 소리 없이 대화에만 넣는다
   const asking = pending && (pending.stage === 'fill' || pending.stage === 'confirm' || pending.stage === 'pick' || pending.stage === 'callok' || pending.stage === 'cchoice' || pending.stage === 'cpurpose' || pending.stage === 'dok' || pending.stage === 'dpick' || pending.stage === 'kksend' || pending.stage === 'kktext');
   const barge = asking && lastVoice && SR && !listening && pending && (pending.stage === 'dpick' || pending.stage === 'pick');
-  if (barge) { autoTried = true; bargeN = 6; speak(o.say || plain); startListen(true); return; }
+  if (barge) { autoTried = true; bargeN = 6; speak(o.say || plain); startListen(true); return botEl; }
   speak(o.say || plain, () => { if (asking && lastVoice && !autoTried && !listening) { autoTried = true; startListen(); } });
+  return botEl;
 }
 const sys = t => addMsg('sys', esc(t));
 
@@ -1895,17 +1896,48 @@ async function aicallStart(name, to, purpose, rel) {
   }
   if (!st) return bot('통화 결과를 받지 못했어요.');
   let ex = null;
-  if (st.analysisStatus !== 'READY' && st.recordingEnabled !== false) { Busy.start('통화가 끝났어요. 녹취록과 결론을 정리하고 있습니다'); try { for (let i = 0; i < 45; i++) { await sleep(4000); try { ex = await acallApi({ action: 'status', requestId: rid0 }); } catch (e) { continue; } if (ex.analysisStatus === 'FAILED' || (ex.analysisStatus === 'READY' && (ex.conclusion || !(ex.transcript || []).length || i > 6))) break; } } finally { Busy.stop(); } }
-  else if (st.analysisStatus === 'READY' && !st.conclusion) { try { ex = await acallApi({ action: 'status', requestId: rid0 }); } catch (e) {} }
+  if (!callHas(st) && st.recordingEnabled !== false) { Busy.start('통화가 끝났어요. 녹취록과 결론을 정리하고 있습니다'); try { for (let i = 0; i < 10; i++) { await sleep(4000); try { ex = await acallApi({ action: 'status', requestId: rid0 }); } catch (e) { continue; } if (ex.analysisStatus === 'FAILED' || (callHas(ex) && (ex.conclusion || i > 3))) break; } } finally { Busy.stop(); } }
+  else if (callHas(st) && !st.conclusion && (st.transcript || []).length) { try { ex = await acallApi({ action: 'status', requestId: rid0 }); } catch (e) {} }
   const f = Object.assign({}, st, ex || {}); if (!(ex && ex.events) && st.events) f.events = st.events; callPanelDone(cp, f);
-  callRemember({ rid: rid0, name, purpose, at: Date.now() });
-  const r = callResult(name, purpose, f); bot(r.say, { html: r.html });
+  const l = { rid: rid0, name, purpose, at: Date.now() }; callRemember(l);
+  callCardShow(l, f, true);
+  if (!callHas(f) && f.recordingEnabled !== false) aicallWatch(l);   // 통신 서비스의 분석이 늦으면 화면이 열려 있는 동안 백그라운드로 다시 확인해 카드를 제자리에서 바꾼다
 }
 /* 통화 결과 카드: 방금 끝난 통화와 "통화내역은?" 모두 같은 모양으로 보여 준다 */
 const callRemember = o => { try { localStorage.setItem('simas_lastcall', JSON.stringify(o)); } catch (e) {} };
 const callLast = () => { try { return JSON.parse(localStorage.getItem('simas_lastcall') || 'null'); } catch (e) { return null; } };
 const CALL_END = { AGENT_ENDED: 'AI가 용건을 마치고 통화를 끝냈어요', CUSTOMER_ENDED: '상대가 전화를 끊었어요', CALLER_ENDED: '상대가 전화를 끊었어요', MAX_DURATION: '최대 통화 시간이 되어 끝났어요', NO_ANSWER: '상대가 받지 않았어요', BUSY: '상대가 통화 중이었어요', REJECTED: '상대가 거절했어요', FAILED: '연결에 실패했어요', CANCELED: '내가 중단했어요', CANCELLED: '내가 중단했어요' };
 const callChatHtml = (tr, name) => (tr && tr.length) ? '<div class="tchat"><div class="th">💬 통화 녹취록</div>' + tr.map(x => '<div class="tm ' + (x.role === 'agent' ? 'a' : 'c') + '"><small>' + (x.role === 'agent' ? 'AI 비서' : esc(name || '상대')) + '</small>' + esc(x.text) + '</div>').join('') + '</div>' : '';
+/* 통화 결과 카드 갱신: 같은 통화의 카드는 새 말풍선을 쌓지 않고 제자리에서 바꾼다 */
+const callHas = x => !!(x && (x.conclusion || x.summary || (x.transcript || []).length));
+const callSig = x => [x.analysisStatus || '', x.conclusion ? 1 : 0, x.summary ? 1 : 0, (x.transcript || []).length, x.endedAt || ''].join('|');
+const CALLCARD = {};   // requestId → { el: 카드 말풍선, sig: 마지막으로 그린 내용 표식 }
+function callCardShow(l, f, say) {
+  const r = callResult(l.name || '상대', l.purpose || '', f), c = CALLCARD[l.rid] || (CALLCARD[l.rid] = {});
+  const html = r.html + '<span class="sub">' + esc(new Date(l.at || Date.now()).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + ' 통화</span>';
+  const btns = [{ label: '🔄 다시 불러오기', stay: true, fn: () => aicallRefresh(l) }], old = c.el && c.el.isConnected ? c.el : null;
+  c.sig = callSig(f);
+  if (old) { const el = addMsg('bot', html, btns); old.replaceWith(el); c.el = el; scrollEnd(); if (say) speak(r.say); return; }
+  c.el = bot(r.say, { html, btns });
+}
+async function aicallRefresh(l) {
+  const c = CALLCARD[l.rid] || {}; let f;
+  Busy.start(); try { f = await acallApi({ action: 'status', requestId: l.rid }); } catch (e) { toast('통화 내역을 불러오지 못했어요'); return; } finally { Busy.stop(); }
+  if (c.sig === callSig(f)) { toast(callHas(f) ? '새로 바뀐 내용이 없어요' : '아직 준비되지 않았어요. 준비되면 이 카드가 알아서 바뀌어요'); if (!callHas(f)) aicallWatch(l); return; }
+  callCardShow(l, f, false); if (callHas(f)) toast('통화 내용이 준비됐어요');
+}
+const AW = { rid: '' };
+function aicallWatch(l) {   // 끝난 통화의 내용이 아직 없을 때 20초마다 최대 20분 동안 다시 확인한다(같은 통화는 한 번만)
+  if (AW.rid === l.rid) return; AW.rid = l.rid;
+  (async () => {
+    const t0 = Date.now();
+    while (AW.rid === l.rid && Date.now() - t0 < 20 * 60 * 1000) {
+      await sleep(20000); let f; try { f = await acallApi({ action: 'status', requestId: l.rid }); } catch (e) { continue; }
+      if (callHas(f) || f.analysisStatus === 'FAILED') { callCardShow(l, f, false); if (callHas(f)) toast('통화 내용이 준비됐어요'); break; }
+    }
+    if (AW.rid === l.rid) AW.rid = '';
+  })();
+}
 function callResult(name, purpose, f) {
   const answered = !!(f.answeredAt || (f.events || []).some(e => e.t === 'call.answered')), tr = f.transcript || [];
   const sum = f.summary ? (typeof f.summary === 'string' ? f.summary : JSON.stringify(f.summary)) : '';
@@ -1913,7 +1945,7 @@ function callResult(name, purpose, f) {
   const head = answered ? '📞 ' + name + '님과 통화했어요' : '📵 ' + name + '님이 전화를 받지 않았어요';
   if (!f.duration && f.answeredAt && f.endedAt) { const d0 = (Date.parse(f.endedAt) - Date.parse(f.answeredAt)) / 1000; if (d0 > 0) f = Object.assign({}, f, { duration: d0 }); }
   const dur = f.duration ? (f.duration >= 60 ? Math.floor(f.duration / 60) + '분 ' : '') + Math.round(f.duration % 60) + '초' : '';
-  const note = !answered ? '' : sum ? '' : tr.length ? '' : f.recordingEnabled === false ? '이 통화는 녹음·받아쓰기가 꺼진 상태라 대화 내용이 남지 않았어요. 지금부터 걸리는 통화는 설정에 따라 기록돼요(KAT 콘솔 설정 › 개인정보·녹음).' : '대화 내용·요약은 아직 준비되지 않았어요. 잠시 뒤 "통화내역은?"이라고 다시 물어보세요.';
+  const note = !answered ? '' : sum ? '' : tr.length ? '' : f.recordingEnabled === false ? '이 통화는 녹음·받아쓰기가 꺼진 상태라 대화 내용이 남지 않았어요. 지금부터 걸리는 통화는 설정에 따라 기록돼요(KAT 콘솔 설정 › 개인정보·녹음).' : (f.analysisStatus === 'FAILED' ? '통신 서비스가 이 통화의 분석에 실패했어요. 녹음은 서비스 콘솔에서 확인할 수 있어요.' : '대화 내용·요약은 아직 준비되지 않았어요. 이 화면을 열어 두면 준비되는 대로 이 카드가 알아서 바뀌어요.');
   const html = '<b>' + esc(head) + '</b>' + (purpose ? '<div style="margin-top:6px"><b>용건</b> ' + esc(purpose) + '</div>' : '') +
     (dur || why ? '<div style="margin-top:4px"><b>결과</b> ' + esc([dur, why].filter(Boolean).join(' · ')) + '</div>' : '') +
     (f.conclusion ? '<div class="tcon"><b>📌 결론</b><div>' + esc(f.conclusion) + '</div>' + ((f.items || []).length ? '<ul>' + f.items.map(x => '<li><b>' + esc(x.q) + '</b> — ' + esc(x.a) + '</li>').join('') + '</ul>' : '') + (f.todo ? '<div class="sub">☑ 이어서 할 일: ' + esc(f.todo) + '</div>' : '') + '</div>' : (sum ? '<div style="margin-top:6px;line-height:1.5"><b>요약</b> ' + esc(sum) + '</div>' : '')) +
@@ -1932,8 +1964,10 @@ async function aicallLast() {
   if (!l || !l.rid) return bot('아직 AI가 대신 건 통화 기록이 없어요. "OO에게 전화해서 …라고 해 줘"로 먼저 걸어 보세요.');
   let f;
   Busy.start(); try { f = await acallApi({ action: 'status', requestId: l.rid }); } catch (e) { return bot('통화 내역을 불러오지 못했어요. ' + (e.message || '')); } finally { Busy.stop(); }
-  const r = callResult(l.name || '상대', l.purpose || '', f);
-  bot(r.say, { html: r.html + '<span class="sub">' + esc(new Date(l.at || Date.now()).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + ' 통화</span>', btns: [{ label: '🔄 다시 불러오기', fn: aicallLast }] });
+  const c = CALLCARD[l.rid];
+  if (c && c.el && c.el.isConnected) { c.el.scrollIntoView({ block: 'center' }); if (c.sig !== callSig(f)) callCardShow(l, f, false); else toast(callHas(f) ? '위에 있는 통화 카드와 같은 내용이에요' : '아직 준비되지 않았어요. 준비되면 위 카드가 알아서 바뀌어요'); }
+  else callCardShow(l, f, true);
+  if (!callHas(f) && f.recordingEnabled !== false && (f.endedAt || f.status === 'COMPLETED')) aicallWatch(l);
 }
 async function navFlow(sl) {
   if (sl.dest && !sl.noAlias) {   // 기억한 장소(집·사무실·어머니댁…)면 저장된 주소로 바로

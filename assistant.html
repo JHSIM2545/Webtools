@@ -1858,7 +1858,7 @@ function aicallConfirm(name, to, purpose, rel) {
   const html = '<b>🤖 AI가 대신 전화할까요?</b>' +
     '<div style="margin-top:8px"><b>받는 분</b> ' + esc(name) + ' · ' + esc(to) + '</div>' +
     '<div style="margin-top:4px"><b>용건</b> ' + esc(purpose) + '</div>' +
-    '<span class="sub">' + (rel === 'contact' ? '연락처에 있는 분이라 "' + esc(OWNER_NAME()) + '님 대신 전화 드렸어요"라고 말해요.' : '등록되지 않은 곳이라 "문의가 있어 전화 드렸습니다"처럼 용건부터 바로 말해요.') + ' 통화 시작 때 AI임을 알리는 안내는 통신 서비스(KAT) 규칙이라 뺄 수 없어요. 용건이 여러 개면 하나씩 묻고 답을 들은 뒤 다음으로 넘어가요. 용건 범위 안에서만 말하고 약속·결제·개인정보는 말하지 않아요. 통화는 최대 5분이에요. 끝나면 녹취록과 결론을 자동으로 보여 드려요.</span>';
+    '<span class="sub">' + (rel === 'contact' ? '연락처에 있는 분이라 "저는 ' + esc(OWNER_NAME()) + ' 님의 AI 비서입니다. ' + esc(OWNER_NAME()) + ' 님 대신 전화 드렸어요"라고 말해요.' : '등록되지 않은 곳이라 "저는 ' + esc(OWNER_NAME()) + ' 님의 AI 비서입니다" 뒤에 용건부터 바로 말해요.') + ' 자기소개에 서비스·회사 이름은 붙이지 않아요. 통화 시작 때 AI임을 알리는 안내는 통신 서비스(KAT) 규칙이라 뺄 수 없어요. 용건이 여러 개면 하나씩 묻고 답을 들은 뒤 다음으로 넘어가요. 용건 범위 안에서만 말하고 약속·결제·개인정보는 말하지 않아요. 통화는 최대 5분이에요. 끝나면 녹취록과 결론을 자동으로 보여 드려요.</span>';
   bot(name + '님께 AI가 전화해서 "' + purpose + '" 용건을 전할까요?', { html, btns: [{ label: '📞 AI가 전화 걸기', primary: true, fn: () => { if (used) return; used = true; aicallStart(name, d, purpose, rel); } }, { label: '취소', fn: () => { used = true; bot('취소했어요.'); } }] });
 }
 const OWNER_NAME = () => (window.simAuth && window.simAuth.user && (((window.simAuth.user() || {}).user_metadata || {}).full_name)) || '심정환';

@@ -40,24 +40,26 @@ async function overLimit(who: string, fn: string, action: string, weight: number
 }
 
 // ───────── 기억 정리 지시문 ─────────
-const SYS = `너는 한국어 개인 비서 '쏘쿨'의 기억 정리 담당이다. 사용자와 비서가 나눈 대화에서 앞으로의 대화에 기억해 두면 도움이 될 사실만 골라 JSON 하나로 정리한다.
+// 토큰 절약: Groq 무료 TPM(8,000)에서 대화·기억 정리와 겹쳐 429 가 나지 않도록 지시문을 짧게 유지한다.
+const SYS = `너는 한국어 개인 비서 '쏘쿨'의 기억 정리 담당이다. 사용자와 비서가 나눈 대화에서 앞으로의 대화에 기억해 둘 사실만 골라 JSON 하나로 정리한다.
 규칙:
-1. 사용자가 직접 말한 사실만 적는다. 비서가 추측했거나 물어본 말, 인사·잡담·검색 결과·일반 상식은 적지 않는다.
-2. 이미 기억에 있는 내용은 다시 적지 않는다. 바뀐 내용이면 새 값만 적는다.
-3. 사용자가 말한 숫자·날짜·이름은 바꾸지 않는다. '오늘·내일·다음 주·어제' 같은 상대 날짜는 [오늘] 날짜를 기준으로 계산해 date 에 YYYY-MM-DD 로 적는다.
-4. 설명·코드블록·주석 없이 아래 형식의 JSON 객체 하나만 출력한다.
-{"profile":{},"family":[],"situ":[],"summary":""}
+1. 사용자가 직접 말한 사실과 사용자가 물어본 주제·조사한 것을 적는다. 사용자가 조사한 것은 'OO를 조사함·물어봄'처럼 한 줄(event)로 남긴다. 비서의 추측·질문·인사·잡담·검색 결과의 일반 상식은 적지 않는다.
+2. [지금 기억]에 이미 있는 내용은 다시 적지 않는다. 바뀐 내용이면 새 항목으로 적는다.
+3. 숫자·날짜·이름은 바꾸지 않는다. '오늘·내일·어제·다음 주' 같은 상대 날짜는 [오늘] 기준으로 계산해 date 에 YYYY-MM-DD 로 적는다. 대화에 시점 단서가 없으면 date 를 생략한다(오늘 날짜로 단정하지 않는다).
+4. 사용자가 어떤 일을 하지 않기로·취소·보류·완료한 결정이나 경험은 kind 를 pref 또는 event 로 하고 state 를 적는다. state: 진행(예정·계속), 완료(끝남), 안 함(하지 않기로 함), 취소(하던 일을 접음), 보류(나중에). 상태가 바뀐 사안은 변경 전 상태로 드러나지 않게 최신 상태만 적는다.
+5. 사용자의 확고한 취향·습성·성격·불편해하는 것은 state 없이 pref 로 적는다(예: 가격을 따짐, 반말 불편, 과한 제안 싫어함, 선택을 맡김).
+6. 설명·코드·주석 없이 아래 형식의 JSON 객체 하나만 출력한다.
+{"profile":{},"family":[],"situ":[{"kind":"...","text":"...","date":"YYYY-MM-DD","state":"..."}],"summary":""}
 형식:
-- profile: 사용자 본인에 대해 새로 알게 되었거나 바뀐 항목만. 키는 name(이름)·age(나이)·birth(생일)·gender(성별)·job(직업)·title(직위·직책)·company(회사·소속)·home(사는 곳 동네)·homeAddr(집 주소)·workAddr(사무실 주소)·hobby(취미·관심사) 중에서만 고르고 값은 짧게 적는다.
-- family: 가족이나 가까운 주변 사람에 대해 새로 알게 된 것. {"rel":"관계(어머니·아버지·배우자·아들·딸·며느리·동료·거래처 등)","name":"이름","age":"나이","birth":"생일","note":"한 줄 메모"} — 모르는 칸은 빼도 된다. rel 은 사용자가 말한 관계를 그대로 적는다(동생을 형·오빠로 바꾸지 않는다). 이미 아는 사람이면 note 에 새 내용만 적는다.
-- situ: 앞으로 대화에서 기억할 만한 사실 목록. 한 항목은 {"kind":"...","text":"...","date":"YYYY-MM-DD"} (날짜가 없으면 date 생략).
-  kind: schedule=약속·일정(날짜·시간 포함), answer=사용자가 알려 준 질문의 답(예: 비번·장소·번호처럼 나중에 물어볼 것), self=본인의 건강·상태·기분·계획, family=가족의 일정·건강·소식, friend=지인·동료·거래처 사람 이야기, worry=걱정·고민, event=일어난 일·경험, pref=취향·선호·불편해하는 것(말투·방식·좋아하고 싫어하는 것).
-  text 는 나중에 사용자가 물으면 바로 쓸 수 있게 주어와 날짜를 갖춘 한 문장으로 45자 안팎. 대화 중 스쳐 지나간 중요한 사실(사람 이름·관계·직책, 병원·약, 돈·계약, 약속·시간, 선호)은 빠뜨리지 않는다.
-- summary: 이번 대화에서 새로 알게 된 내용과 대화의 맥락을 2~3문장으로. 새로 알게 된 것이 없으면 빈 문자열.
+- profile: 새로 알았거나 바뀐 항목만. 키는 name(이름)·age(나이)·birth(생일)·gender(성별)·job(직업)·title(직위)·company(회사)·home(사는 동네)·homeAddr(집 주소)·workAddr(사무실 주소)·hobby(취미) 중에서만, 값은 짧게.
+- family: {"rel":"관계","name":"이름","age":"나이","birth":"생일","note":"한 줄 메모"} — 모르는 칸은 빼도 된다. rel 은 사용자가 말한 관계 그대로.
+- situ: {"kind":"...","text":"..."}. kind: schedule(약속·일정), answer(사용자가 알려 준 답·비번·장소), self(본인 건강·상태·계획), family(가족 일정·소식), friend(지인·거래처), worry(걱정), event(일어난 일), pref(취향·선호·불편·결정). text 는 나중에 물으면 바로 쓸 수 있게 주어와 날짜를 갖춘 45자 안팎의 한 문장으로, 상태 표현 없이 사실만 적는다(state 로 따로 넘긴다). date·state 는 해당할 때만 넣는다.
+- summary: 이번 대화의 새 사실과 사용자의 취향·습성·결정 방식(좋아하고 싫어하는 것 포함)을 2~3문장으로. 없으면 빈 문자열.
 - 기억에 남길 것이 없으면 {"profile":{},"family":[],"situ":[],"summary":""} 를 그대로 돌려준다.`;
 
 const PKEYS = ["name", "age", "birth", "gender", "job", "title", "company", "home", "homeAddr", "workAddr", "hobby"];
 const KINDS = ["schedule", "answer", "self", "family", "friend", "worry", "event", "pref"];
+const STATES = ["진행", "완료", "안 함", "취소", "보류"];   // text 앞에 [안 함] 처럼 붙여 저장된다(앱 pmMerge 가 text 를 그대로 보관)
 const txt = (v: unknown, n: number) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "";
 const dateOk = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.trim()) ? v.trim() : "";
 
@@ -82,8 +84,11 @@ function shape(o: Any, mem: Any) {
   const old = new Set((Array.isArray(mem?.situ) ? mem.situ : []).map((s: unknown) => String(s).replace(/\s+/g, " ").trim()));
   const seen = new Set<string>(); const situ: Any[] = [];
   for (const s of (Array.isArray(o?.situ) ? o.situ : []).slice(0, 40)) {
-    const text = txt(typeof s === "string" ? s : s?.text, 140); if (!text || old.has(text) || seen.has(text)) continue;
-    const kind = KINDS.includes(s?.kind) ? s.kind : (/약속|일정|미팅|예약|방문|출근|오전|오후|\d+시/.test(text) ? "schedule" : "event");
+    const body = txt(typeof s === "string" ? s : s?.text, 140); if (!body) continue;
+    const st = STATES.includes(s?.state) ? s.state : "";
+    const text = st && !body.startsWith("[") ? `[${st}] ${body}` : body;
+    if (old.has(text) || seen.has(text)) continue;
+    const kind = KINDS.includes(s?.kind) ? s.kind : (/약속|일정|미팅|예약|방문|출근|오전|오후|\d+시/.test(body) ? "schedule" : "event");
     const it: Any = { kind, text }; const d = dateOk(s?.date); if (d) it.date = d;
     seen.add(text); situ.push(it); if (situ.length >= 12) break;
   }
@@ -93,10 +98,9 @@ function shape(o: Any, mem: Any) {
 // ───────── Groq 모델 체인 (assistant-voice 와 같은 무료 모델·같은 한도) ─────────
 const MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
 const coolUntil = new Map<string, number>();   // 429·400 이 난 모델은 잠깐 건너뛴다
-let rr = 0;                                    // 요청마다 시작 모델을 돌려 세 모델의 하루 한도를 골고루 쓴다
 async function complete(sys: string, user: string, why: string[]): Promise<{ obj: Any | null; model: string }> {
   const key = Deno.env.get("GROQ_API_KEY"); if (!key) { why.push("groq:nokey"); return { obj: null, model: "" }; }
-  const all0 = uniq([Deno.env.get("GROQ_MEM_MODEL"), ...MODELS]), k0 = rr++ % all0.length, all = all0.slice(k0).concat(all0.slice(0, k0));
+  const all = uniq([Deno.env.get("GROQ_MEM_MODEL"), ...MODELS]);   // 120b 고정 우선(JSON 품질) → qwen → 20b
   const live = all.filter((m) => (coolUntil.get(m) || 0) < Date.now());
   const t0 = Date.now();
   for (const model of (live.length ? live : all).slice(0, 4)) {

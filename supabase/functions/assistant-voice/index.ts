@@ -135,12 +135,13 @@ async function webSearch(q: string): Promise<string> {
   const kst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().replace("T", " ").slice(0, 16);
   const sys = `현재 한국 시각 ${kst}. 반드시 웹검색으로 최신 정보를 확인한 뒤 한국어로 핵심만 2문장 이내로, 숫자·날짜를 포함해 말하듯이 답한다. 검색은 짧게 한두 번만 한다. 목록·표·마크다운·이모지·출처 표기는 쓰지 않는다. 검색에서 확인되지 않은 내용은 모른다고 말한다.`;
   const t0 = Date.now();
-  for (const model of uniq([Deno.env.get("GROQ_SEARCH_MODEL"), "openai/gpt-oss-120b", "openai/gpt-oss-20b"])) {
+  // 검색은 gpt-oss-20b 를 먼저 쓴다 — 본 답을 만드는 120b 의 분당 토큰 한도를 검색이 먹지 않게(20b 는 따로 8,000 TPM)
+  for (const model of uniq([Deno.env.get("GROQ_SEARCH_MODEL"), "openai/gpt-oss-20b", "openai/gpt-oss-120b"])) {
     const left = 26000 - (Date.now() - t0); if (left < 4000) break;
     try {
       const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(Math.min(18000, left)),
-        body: JSON.stringify({ model, messages: [{ role: "system", content: sys }, { role: "user", content: q }], tools: [{ type: "browser_search" }], tool_choice: "required", reasoning_effort: "low", temperature: 0.3, max_completion_tokens: 2048 }),
+        body: JSON.stringify({ model, messages: [{ role: "system", content: sys }, { role: "user", content: q }], tools: [{ type: "browser_search" }], tool_choice: "required", reasoning_effort: "low", temperature: 0.3, max_completion_tokens: 1400 }),
       });
       if (!r.ok) { await r.body?.cancel(); if (r.status === 401 || r.status === 403) break; continue; }
       const text = clean(String((await r.json())?.choices?.[0]?.message?.content || ""));
@@ -163,15 +164,17 @@ async function* sseData(r: Response): AsyncGenerator<string> {
 }
 type Ev = { d?: string; calls?: { id: string; name: string; args: string }[]; model?: string };
 const MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
-const coolUntil = new Map<string, number>();   // 429·400 이 난 모델은 잠깐 건너뛴다(고정 1순위로 붙잡지 않는다)
+const coolUntil = new Map<string, number>();   // 429·400 이 난 모델은 잠깐 건너뛴다
 const cool = (m: string, ms: number) => coolUntil.set(m, Date.now() + ms);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-let rr = 0;   // 요청마다 시작 모델을 돌려 세 모델의 한도를 골고루 쓴다
-async function* llm(sys: string, msgs: Any[], why: string[], tools: Any[] = TOOLS, rl: { sec: number } = { sec: 0 }): AsyncGenerator<Ev> {   // rl.sec: 이번 요청에서 Groq 이 알려 준 429 재시도 대기(초)
+async function* llm(sys: string, msgs: Any[], why: string[], tools: Any[] = TOOLS, rl: { sec: number; model?: string; p?: number; c?: number } = { sec: 0 }): AsyncGenerator<Ev> {   // rl.sec: 429 재시도 대기(초), rl.p·rl.c: 마지막 응답의 전체·캐시 프롬프트 토큰
   const key = Deno.env.get("GROQ_API_KEY"); if (!key) { why.push("groq:nokey"); return; }
-  const all0 = uniq([Deno.env.get("GROQ_VOICE_MODEL"), ...MODELS]), k0 = rr++ % all0.length, all = all0.slice(k0).concat(all0.slice(0, k0));
-  const live = all.filter((m) => (coolUntil.get(m) || 0) < Date.now());
-  for (const model of (live.length ? live : all).slice(0, 4)) {
+  // 1순위 gpt-oss-120b 고정 — Groq 프롬프트 캐시는 gpt-oss 에만 붙고, 캐시된 토큰은 TPM 한도에서 빠진다.
+  // (시스템 앞머리·도구 정의가 같고 시각·기억이 뒤에만 바뀌게 둔 것이 그 캐시를 살리는 조건)
+  // 120b 가 429·오류로 쉬는 동안에만 qwen3.8-27b → gpt-oss-20b 로 내려간다. 요청마다 시작 모델을 돌리지 않는다.
+  const all0 = uniq([Deno.env.get("GROQ_VOICE_MODEL"), ...MODELS]);
+  const live = all0.filter((m) => (coolUntil.get(m) || 0) < Date.now());
+  for (const model of (live.length ? live : all0).slice(0, 4)) {
     const oss = /gpt-oss/.test(model), big = /120b/.test(model);
     let retried = false;
     for (;;) {
@@ -180,7 +183,7 @@ async function* llm(sys: string, msgs: Any[], why: string[], tools: Any[] = TOOL
       try {
         r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, signal: ac.signal,
-          body: JSON.stringify({ model, stream: true, temperature: 0.6, max_completion_tokens: big ? 1800 : 1000, tools, tool_choice: "auto", ...(oss ? { reasoning_effort: "low", include_reasoning: false } : { reasoning_effort: "none" }), messages: [{ role: "system", content: sys }, ...msgs] }),
+          body: JSON.stringify({ model, stream: true, stream_options: { include_usage: true }, temperature: 0.6, max_completion_tokens: big ? 1800 : 1000, tools, tool_choice: "auto", ...(oss ? { reasoning_effort: "low", include_reasoning: false } : { reasoning_effort: "none" }), messages: [{ role: "system", content: sys }, ...msgs] }),
         });
       } catch { clearTimeout(timer); why.push("net[" + model + "]"); break; }
       if (!r.ok) {
@@ -198,6 +201,7 @@ async function* llm(sys: string, msgs: Any[], why: string[], tools: Any[] = TOOL
         for await (const data of sseData(r)) {
           if (data === "[DONE]") break;
           let j: Any; try { j = JSON.parse(data); } catch { continue; }
+          if (j?.usage) { rl.p = Number(j.usage.prompt_tokens) || 0; rl.c = Number(j.usage.prompt_tokens_details?.cached_tokens) || 0; rl.model = model; continue; }   // include_usage 마지막 조각(선택키 없음)
           const ch = j?.choices?.[0]; if (ch?.finish_reason) fin = ch.finish_reason;
           const dl = ch?.delta; if (!dl) continue;
           if (!first && (dl.content || dl.tool_calls)) { first = true; clearTimeout(timer); }
@@ -210,6 +214,7 @@ async function* llm(sys: string, msgs: Any[], why: string[], tools: Any[] = TOOL
       } catch { /* 중간 끊김 */ }
       clearTimeout(timer);
       const calls = Object.values(acc).filter((c) => c.name);
+      if (!rl.model) rl.model = model;
       if (calls.length) { yield { calls: calls.map((c, n) => ({ id: c.id || "call_" + Date.now().toString(36) + n, name: c.name, args: c.args || "{}" })), model }; return; }
       if (first) return;
       why.push((fin === "length" ? "length" : "empty") + "[" + model + "]"); break;
@@ -232,6 +237,29 @@ function cleanMsgs(raw: unknown): Any[] {
   while (out.length && out[0].role !== "user") out.shift();   // 도구 짝이 끊긴 앞부분은 버린다
   return out;
 }
+
+// ───────── 기억 주입 정리(서버): 날짜에 상대 표시(어제·N일 전), 상태가 바뀐 같은 항목 정리, 긴 머리말 축약 ─────────
+// 앱(assistant.html)은 바꾸지 않고, 받은 기억 문자열을 보낼 때 다시 다듬는다. 이미 저장된 기억에도 소급 적용된다.
+function relDay(ds: string, now: number): string {
+  const k = new Date(now + 9 * 3600 * 1000), today = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate());
+  const t = Date.parse(ds + "T00:00:00Z"); if (isNaN(t)) return "";
+  const diff = Math.round((today - t) / 86400000);
+  if (diff === 0) return "오늘"; if (diff === 1) return "어제"; if (diff === 2) return "그제";
+  if (diff === -1) return "내일"; if (diff === -2) return "모레";
+  return diff > 2 && diff <= 7 ? `${diff}일 전` : "";
+}
+const STATE_RE = /\[(안 함|취소|완료|보류|예정|진행)\]/;
+function fixMemory(raw: string, now: number): string {
+  let s = raw.replace(/^\[사용자 기억 정보[^\]]*\]/, "[사용자 기억]");
+  s = s.replace(/(최근 상황·기억:[^\n]*)/, (line) => {
+    const i = line.indexOf(":"), head = line.slice(0, i + 1), parts = line.slice(i + 1).trim().split(" / ");
+    const core = (t: string) => t.replace(/^\d{4}-\d{2}-\d{2}(\([^)]*\))?\s*/, "").replace(/\[[^\]]+\]\s*/g, "").replace(/\s+/g, " ").trim();
+    const last: Record<string, number> = {}, hasState: Record<string, boolean> = {};
+    parts.forEach((t, n) => { const k = core(t); if (!k) return; last[k] = n; if (STATE_RE.test(t)) hasState[k] = true; });
+    return head + " " + parts.filter((t, n) => { const k = core(t); return !k || !hasState[k] || last[k] === n; }).join(" / ");
+  });
+  return s.replace(/(\d{4}-\d{2}-\d{2})(?!\()/g, (d) => { const r = relDay(d, now); return r ? d + "(" + r + ")" : d; });
+}
 async function chat(d: string, body: Any): Promise<Response> {
   const msgs = cleanMsgs(body.messages);
   if (!msgs.length || msgs[msgs.length - 1].role === "assistant" && !msgs[msgs.length - 1].tool_calls) return json({ error: "bad" }, 400);
@@ -239,17 +267,21 @@ async function chat(d: string, body: Any): Promise<Response> {
   if (!ok) return json({ error: "forbidden" }, 403);
   if (lim) return json({ error: "limit" }, 429);
   const textMode = body.mode === "text";   // 글(타이핑) 대화: 글용 지시문 + 글 전용 도구(수정·삭제·타이머 등) 사용
-  // 기억 정보([사용자 기억 …])를 먼저 넣고, 합계 1700자 안으로 추린다 — Groq 무료 분당 토큰(TPM)을 아끼려고(429 방지)
-  const exAll = (Array.isArray(body.extra) ? body.extra : []).map((x: unknown) => String(x)).sort((a, b) => Number(b.includes("사용자 기억")) - Number(a.includes("사용자 기억")));
+  // 기억 정보([사용자 기억 …])를 먼저 넣고, 합계 1500자 안으로 추린다 — Groq 무료 분당 토큰(TPM)을 아끼려고(429 방지)
+  const nowMs = Date.now(), exAll = (Array.isArray(body.extra) ? body.extra : []).map((x: unknown) => String(x)).sort((a, b) => Number(b.includes("사용자 기억")) - Number(a.includes("사용자 기억")));
   const exFit: string[] = []; let exLen = 0;
-  for (const raw of exAll) { if (exLen >= 1700) break; const x = raw.slice(0, Math.min(2000, 1700 - exLen)); if (!x) continue; exFit.push(x); exLen += x.length; }   // 남은 만큼 잘라서라도 기억을 먼저 채운다
+  for (const raw of exAll) {
+    if (exLen >= 1500) break;
+    const fixed = raw.includes("사용자 기억") ? fixMemory(raw, nowMs) : raw;
+    const x = fixed.slice(0, Math.min(2000, 1500 - exLen)); if (!x) continue; exFit.push(x); exLen += x.length;
+  }   // 남은 만큼 잘라서라도 기억을 먼저 채운다
   const sys = instruction(exFit, textMode);
   const tools = textMode ? TOOLS_TEXT : TOOLS;
   const enc = new TextEncoder(), t0 = Date.now(), why: string[] = [];
   const stream = new ReadableStream({
     async start(ctrl) {
       const send = (o: unknown) => { try { ctrl.enqueue(enc.encode("data: " + JSON.stringify(o) + "\n\n")); } catch { /* 끊김 */ } };
-      const hist: Any[] = []; let gotAny = false, gotText = false; const rl = { sec: 0 };   // 429 retry-after(초)
+      const hist: Any[] = []; let gotAny = false, gotText = false; const rl: { sec: number; model?: string; p?: number; c?: number } = { sec: 0 };   // 429 retry-after(초)·마지막 모델·프롬프트/캐시 토큰
       try {
         for (let round = 0; round < 3; round++) {
           let text = ""; let calls: { id: string; name: string; args: string }[] = [];
@@ -280,7 +312,7 @@ async function chat(d: string, body: Any): Promise<Response> {
           }
         }
         if (!gotText) { console.error("chat fail", why.slice(0, 8).join(",")); send({ error: "ai", detail: why.slice(0, 6).join(","), retry: rl.sec || 0 }); }
-        send({ done: 1, hist, ms: Date.now() - t0 });
+        send({ done: 1, hist, ms: Date.now() - t0, ...(rl.model ? { model: rl.model, p: rl.p || 0, c: rl.c || 0 } : {}) });
       } catch (e) { send({ error: "ai", detail: String(e).slice(0, 80) }); }
       try { ctrl.close(); } catch { /* */ }
     },

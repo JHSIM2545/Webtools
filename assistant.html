@@ -2036,39 +2036,22 @@ async function geminiCall(phone, text, mode, extra) {
   } catch (e) { throw e && e.name === 'AbortError' ? new Error('응답이 늦어요') : (e instanceof TypeError ? new Error('연결 실패') : e); }
   finally { clearTimeout(to); }
 }
-/* ───── AI 처리 중 표시 + 효과음("뚜둑뚜두 뚜둑뚜두") ───── */
+/* ───── AI 처리 중 표시(상단 말풍선·진행 문구만, 효과음 없음) ───── */
 /* 상단 캐릭터 말풍선에 띄우는 짧은 진행 문구: 무엇을 하고 있는지(생각 중·찾아보는 중·일정 조회 중·답변 만드는 중 …) */
 const SC_TOOL_TXT = { draft_message: '문구 쓰는 중…', edit_message: '문구 다듬는 중…', list_events: '일정 조회 중…', add_event: '일정 정리 중…', update_event: '일정 정리 중…', delete_event: '일정 정리 중…', list_alarms: '알람 확인 중…', set_alarm: '알람 설정 중…', set_timer: '타이머 설정 중…', delete_alarm: '알람 정리 중…', get_daily_report: '영업일보 확인 중…', ask_sales: '영업일보 확인 중…', get_weather: '날씨 확인 중…', get_news: '뉴스 찾는 중…', list_memos: '메모 확인 중…', save_memo: '메모 저장 중…', update_memo: '메모 정리 중…', delete_memo: '메모 정리 중…', recall: '기억 확인 중…', remember: '기억 저장 중…', find_contact: '연락처 확인 중…', call_contact: '전화 준비 중…', ai_call: '전화 준비 중…', search_product: '상품 찾는 중…', browse_web: '찾아보는 중…', find_recipe: '레시피 찾는 중…', read_recipe: '레시피 찾는 중…', kakao_read: '카톡 확인 중…', kakao_draft: '답장 준비 중…', find_destination: '길 찾는 중…', get_eta: '길 찾는 중…', start_navigation: '길 찾는 중…', set_arrival: '도착 알림 준비 중…' };
 const scToolText = n => SC_TOOL_TXT[n] || (/^(save_|add_|update_|delete_|set_|cancel_|remember$)/.test(String(n || '')) ? '정리 중…' : '생각 중…');
 function scPhrase(t) { t = String(t || ''); if (!t) return '생각 중…'; if (/답변|만들/.test(t)) return '답변 만드는 중…'; if (/날씨/.test(t)) return '날씨 확인 중…'; if (/뉴스/.test(t)) return '뉴스 찾는 중…'; if (/일정/.test(t)) return '일정 조회 중…'; if (/메모/.test(t)) return '메모 확인 중…'; if (/연락처|전화번호/.test(t)) return '연락처 확인 중…'; if (/통화|전화/.test(t)) return '전화 준비 중…'; if (/요약/.test(t)) return '요약 중…'; if (/찾|검색|웹/.test(t)) return '찾아보는 중…'; if (/조회|확인|정리/.test(t)) return '조회 중…'; return '생각 중…'; }
 const scBusySet = t => { window.__scBusyTxt = t || '생각 중…'; scSync(); };
-// 글 대화에서 답을 조각조각 받아 쓰는 동안에도 말풍선을 유지한다(Busy 의 처리음은 이미 멈춘 뒤)
+// 글 대화에서 답을 조각조각 받아 쓰는 동안에도 말풍선을 유지한다
 const Busy = (() => {
-  let n = 0, timer = null, guard = null, nextAt = 0, cyc = null;
-  const on = () => !window.__quietBusy && ls.get('SIMAS_BUSYSND', '1') === '1';
-  function click(t, f, v) {   // 나무 두드리는 듯한 짧은 소리 하나
-    const c = cyc || actx; if (!c) return;
-    const o = c.createOscillator(), g = c.createGain();
-    o.type = 'triangle'; o.frequency.setValueAtTime(f * 1.9, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.025);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
-    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.09);
-  }
-  function cycle() {   // 뚜(낮게) 둑(높게) 뚜 두 … 쉬고 반복
-    try {
-      unlockAudio(); let c = (LIVE.on && LIVE.octx && LIVE.octx.state === 'running') ? LIVE.octx : actx; if (!c) return; if (c.state !== 'running') { try { c.resume(); } catch (e) {} return; }
-      const v = LIVE.on ? 0.13 : 0.16; if (c !== cyc) { cyc = c; nextAt = 0; } const t = Math.max(c.currentTime + 0.02, nextAt);
-      click(t, 210, v); click(t + 0.13, 380, v * 1.1); click(t + 0.27, 230, v); click(t + 0.39, 170, v * 0.9);
-      nextAt = t + 1.15;
-    } catch (e) {}
-  }
+  let n = 0, guard = null;
   function start(txt) {
     n++; window.__scBusyTxt = scPhrase(txt); scSync(); if (n > 1) return;   // 진행 상태는 대화창에 따로 띄우지 않고 상단 캐릭터 말풍선(scPill)에만 보여 준다
-    if (on()) { cycle(); timer = setInterval(() => { if (!on() || document.hidden) return; cycle(); if (LIVE.on) LIVE.quietUntil = Date.now() + 700; }, 1150); }
     clearTimeout(guard); guard = setTimeout(() => { n = 1; stop(); }, 240000);
   }
   function stop() {
     if (n > 0) n--; if (n > 0) return;
-    clearInterval(timer); timer = null; clearTimeout(guard);
+    clearTimeout(guard);
     scSync();
   }
   const all = () => { n = 1; stop(); };
@@ -3013,7 +2996,7 @@ function liveMsg(m) {
     LIVE.uTx = (LIVE.uTx || '') + sc.inputTranscription.text; clearTimeout(LIVE.uTm);
     if (NAV_RE.test(LIVE.uTx)) { LIVE.drop = true; liveFlush(); LIVE.bub.bot = null; }   // 내비 안내음이 들어온 차례는 답 소리를 버린다
     LIVE.uTm = setTimeout(() => { const ut = String(LIVE.uTx || '').trim(); LIVE.uTx = ''; if (!ut || !LIVE.on) return; LIVE.cmdEcho = true; try { if (appCtlCmd(ut) || musicCmd(ut) || taxiCmd(ut) || radioCmd(ut) || openToolCmd(ut)) { LIVE.drop = true; liveFlush(); const ob = LIVE.bub.bot; if (ob && !ob.done) { try { ob.el.remove(); ob.kb.remove(); } catch (e) {} } LIVE.bub.bot = null; } } catch (e) {} setTimeout(() => { LIVE.cmdEcho = false; }, 20000); }, 450);
-    clearTimeout(LIVE.meT);   // 말이 끊기고 1.2초 동안 답 소리가 없으면 '찾는 중' — 답이 나올 때까지 뚜둑뚜두
+    clearTimeout(LIVE.meT);   // 말이 끊기고 1.2초 동안 답 소리가 없으면 '찾는 중' — 답이 나올 때까지 진행 문구만 표시
     LIVE.meT = setTimeout(() => { if (LIVE.on && LIVE.ready && !LIVE.srcs.length && !LIVE.busyOn && !LIVE.muted) { LIVE.busyOn = true; Busy.start(); liveSet('AI가 찾아보고 있습니다', '🔎', false); } }, 1200);
   }
   if (sc.modelTurn && KK.draft) KK.draft.asked = true;
@@ -4901,7 +4884,6 @@ function gbot(t, o) { if (SPL.on) SPL.q.push([t, o]); else bot(t, o); }
 function splEnd() {
   if (!SPL.on) return; SPL.on = false;
   const el = document.getElementById('spl'); try { sessionStorage.setItem('SIMAS_SPL', '1'); } catch (e) {}
-  window.__quietBusy = false;
   if (el) { el.style.opacity = '0'; setTimeout(() => { try { el.remove(); } catch (e) {} }, 450); }
   SPL.q.splice(0).forEach(x => { try { bot(x[0], x[1]); } catch (e) {} });
 }
@@ -5773,7 +5755,7 @@ let autoSend = ls.get('SIMAS_AUTOSEND', '0') === '1', autoT = 0;
 $('txt').addEventListener('input', () => { clearTimeout(autoT); if (autoSend && $('txt').value.trim()) autoT = setTimeout(sendTyped, 1600); });
 
 /* ───────── 설정 팝업: ⋮ 메뉴 → 음성대화 · 알람설정 · 메신저설정 · 기본설정 ───────── */
-/* AI·서버에서 답을 기다리는 동안 대화창에 '응답을 준비하고 있습니다' 말풍선(+뚜두둑 소리)을 띄우고, 답이 오면 지운다 */
+/* AI·서버에서 답을 기다리는 동안 대화창에 '응답을 준비하고 있습니다' 말풍선을 띄우고, 답이 오면 지운다 */
 [['brWeather'], ['recFind'], ['salesCall']].forEach(([n]) => { try { const f = window[n] || eval(n); if (typeof f !== 'function') return; const w = async function () { Busy.start(); try { return await f.apply(this, arguments); } finally { Busy.stop(); } }; eval(n + ' = w'); } catch (e) {} });
 const SM = { el: null };
 function smClose() { if (SM.el) { SM.el.remove(); SM.el = null; } try { window.SimBrief && SimBrief.stopAlarm && SimBrief.stopAlarm(); } catch (e) {} }
@@ -5797,7 +5779,6 @@ function setVoice() {
     smSw('v_spk', '스피커폰 모드', '끄면 이어폰 모드(말하는 중에도 끼어들기 쉬워요)', LIVE.speaker) +
     smSw('v_barge', '스피커폰 끼어들기', 'AI가 말하는 중 큰 목소리로 끊기 (에코로 말이 끊기면 끄세요)', ls.get('SIMAS_BARGE', '1') === '1') +
     smSel('v_noise', '주변 소음 차단', [['1', '낮음 · 조용한 곳'], ['2', '보통 · 기본'], ['3', '강함 · 차량·식당']], nzKey(), '보통: TV·생활소음 무시 / 강함: 차량·식당용 (가까이서 크게 말씀하세요)') +
-    smSw('v_busy', '처리 중 효과음', 'AI가 찾는 동안 뚜둑뚜두 소리를 들려줘요', ls.get('SIMAS_BUSYSND', '1') === '1') +
     smSw('v_auto', '받아쓰기 자동 전송', '키보드 받아쓰기 후 잠시 뒤 자동으로 보내요', autoSend) +
     '<div class="sm-r"><div class="tx"><b>음성대화 볼륨</b></div><input type="range" id="v_vol" min="1" max="4" step="0.5" value="' + LIVE.vol + '"><span id="v_volv" class="sm-v">' + LIVE.vol + '</span></div>' +
     '<div class="sm-r"><div class="tx"><b>마이크 선택</b><small>여러 마이크가 있을 때 고를 수 있어요</small></div><select id="v_mic"><option value="">자동</option></select></div>');
@@ -5809,7 +5790,6 @@ function setVoice() {
   smBind(bd, 'v_spk', e => { LIVE.speaker = e.checked; ls.set('SIMAS_LIVE_SPK', e.checked ? '1' : '0'); try { spkLabel(); } catch (x) {} if (LIVE.on) toast('다음 음성대화부터 적용돼요'); });
   smBind(bd, 'v_barge', e => ls.set('SIMAS_BARGE', e.checked ? '1' : '0'));
   smBind(bd, 'v_noise', e => { ls.set('SIMAS_NOISE_LV', e.value); VP.seg.bg = 0; VP.seg.vm = 0; nzApplyLive(); if (LIVE.on) toast('주변 소음 차단: ' + nzCfg().ko + ' — 바로 적용돼요'); });
-  smBind(bd, 'v_busy', e => ls.set('SIMAS_BUSYSND', e.checked ? '1' : '0'));
   smBind(bd, 'v_auto', e => { autoSend = e.checked; ls.set('SIMAS_AUTOSEND', e.checked ? '1' : '0'); });
   smBind(bd, 'v_vol', e => { LIVE.vol = +e.value; ls.set('SIMAS_LIVE_VOL', String(LIVE.vol)); if (LIVE.gain) LIVE.gain.gain.value = LIVE.vol; try { $('liveVol').value = LIVE.vol; } catch (x) {} bd.querySelector('#v_volv').textContent = e.value; }, 'input');
 }

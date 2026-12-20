@@ -3060,20 +3060,43 @@ function vpMsgs() {
 function vpExtra() {
   const all = VP.extra.join('\n\n'), out = [VP_NUM]; for (let i = 0; i < all.length && out.length < 3; i += 1900) out.push(all.slice(i, i + 1900)); return out;
 }
+/* 주변 소음 차단 3단계(SIMAS_NOISE_LV): 1=낮음(조용한 곳) 2=보통(기본) 3=강함(차량·식당). 값은 100ms RMS 기준
+   · idle/busy: 말 시작·끼어들기 문턱의 바닥값, idleM/busyM: 추적한 배경 소음(S.nf)에 곱하는 배수
+   · vm: 말이 시작됐다고 볼 때까지 이어져야 하는 길이(ms), vt: 받아쓰기로 보낼 최소 말 길이(ms)
+   · bg: 끼어들기 유지 시간(ms) — [끼어들기 둔하게(1), 보통(2), 민감하게(3)] 순서(SIMAS_BARGE_LV 연동)
+   · bargeAdd: 스피커폰 끼어들기 문턱(thr)에 더하는 소음 여유분 */
+const NZ = {
+  '1': { ko: '낮음', idle: 0.028, idleM: 2.6, busy: 0.060, busyM: 3.2, vm: 200, vt: 500, bg: [600, 550, 500], bargeAdd: 0 },
+  '2': { ko: '보통', idle: 0.045, idleM: 3.0, busy: 0.085, busyM: 3.5, vm: 300, vt: 600, bg: [800, 700, 600], bargeAdd: 0.02 },
+  '3': { ko: '강함', idle: 0.070, idleM: 3.6, busy: 0.120, busyM: 4.2, vm: 300, vt: 700, bg: [1000, 900, 800], bargeAdd: 0.045 }
+};
+const NZ_MAXNF = 0.08;   // 시끄러운 카페·차량에서 바닥 소음 추종 상한(예전 0.05)
+const nzKey = () => { const v = String(ls.get('SIMAS_NOISE_LV', '2')); return NZ[v] ? v : '2'; };
+const nzCfg = () => NZ[nzKey()];
+const nzBargeMs = () => { const bl = +ls.get('SIMAS_BARGE_LV', '2') || 2; return nzCfg().bg[Math.max(1, Math.min(3, bl)) - 1]; };
+/* 강함(3)은 자동 증폭을 꺼서 조용한 주변 소리가 커지는 것을 막는다. 낮음·보통은 작은 목소리가 누락되지 않게 켠다 */
+const nzAgc = () => nzKey() !== '3';
+/* 마이크 트랙은 끊지 않고 제약만 바꿔 반영한다(트랙 stop·재오픈 금지) */
+async function nzApplyLive() {
+  try {
+    const tr = LIVE.stream && LIVE.stream.getAudioTracks && LIVE.stream.getAudioTracks()[0];
+    if (tr && tr.readyState === 'live' && tr.applyConstraints) await tr.applyConstraints({ autoGainControl: nzAgc(), noiseSuppression: true });
+  } catch (e) {}
+}
 /* 마이크 조각(16kHz 100ms) → 말 구간 분리 */
 function vpAudio(ab) {
   const pc = new Int16Array(ab); let q = 0; for (let i = 0; i < pc.length; i += 4) { const x = pc[i] / 32768; q += x * x; }
-  const lv = Math.sqrt(q / Math.ceil(pc.length / 4)), S = VP.seg, busy = VP.active || LIVE.srcs.length || VP.q.length;
-  const voiced = lv > (busy ? Math.max(0.04, S.nf * 3) : Math.max(0.018, S.nf * 2.4));
-  if (!voiced) S.nf = Math.min(0.05, S.nf * 0.97 + lv * 0.03);
-  if (busy && voiced) { S.bg += 100; const BL = ls.get('SIMAS_BARGE_LV', '2'); if (!LIVE.speaker && ls.get('SIMAS_BARGE', '1') === '1' && S.bg >= (BL === '3' ? 300 : BL === '1' ? 500 : 400)) { S.bg = 0; vpBarge(); } } else if (!voiced) S.bg = 0;
+  const lv = Math.sqrt(q / Math.ceil(pc.length / 4)), S = VP.seg, busy = VP.active || LIVE.srcs.length || VP.q.length, NZC = nzCfg();
+  const voiced = lv > (busy ? Math.max(NZC.busy, S.nf * NZC.busyM) : Math.max(NZC.idle, S.nf * NZC.idleM));
+  if (!voiced) S.nf = Math.min(NZ_MAXNF, S.nf * 0.97 + lv * 0.03);
+  if (busy && voiced) { S.bg += 100; if (!LIVE.speaker && ls.get('SIMAS_BARGE', '1') === '1' && S.bg >= nzBargeMs()) { S.bg = 0; vpBarge(); } } else if (!voiced) S.bg = 0;
   if (!S.on) {
     S.pre.push(ab); if (S.pre.length > 4) S.pre.shift();
-    if (voiced) { S.vm += 100; if (S.vm >= 200) { S.on = true; S.buf = S.pre.slice(); S.pre = []; S.sil = 0; S.tot = S.buf.length * 100; S.vt = S.vm; } } else S.vm = 0;
+    if (voiced) { S.vm += 100; if (S.vm >= NZC.vm) { S.on = true; S.buf = S.pre.slice(); S.pre = []; S.sil = 0; S.tot = S.buf.length * 100; S.vt = S.vm; } } else S.vm = 0;
     return;
   }
   S.buf.push(ab); S.tot += 100; if (voiced) { S.sil = 0; S.vt += 100; } else S.sil += 100;
-  if (S.sil >= 800 || S.tot >= 25000) { const b = S.buf, vt = S.vt; VP.seg = { on: false, pre: [], buf: [], vm: 0, vt: 0, sil: 0, tot: 0, nf: S.nf, bg: 0 }; if (vt >= 400) VP.sttQ = VP.sttQ.then(() => vpStt(b)).catch(() => {}); }
+  if (S.sil >= 800 || S.tot >= 25000) { const b = S.buf, vt = S.vt; VP.seg = { on: false, pre: [], buf: [], vm: 0, vt: 0, sil: 0, tot: 0, nf: S.nf, bg: 0 }; if (vt >= NZC.vt) VP.sttQ = VP.sttQ.then(() => vpStt(b)).catch(() => {}); }
 }
 function vpWav(chunks) {
   let n = 0; chunks.forEach(c => { n += c.byteLength; }); const o = new Uint8Array(44 + n), dv = new DataView(o.buffer);
@@ -3255,10 +3278,10 @@ async function liveFail(msg, denied) {
 }
 const BT_RE = /bluetooth|블루투스|hands-?free|handsfree|hfp|\bbt\b|\bcar\b|차량|카오디오|carplay|android ?auto|uconnect/i;
 async function liveAcq() {   // 마이크 열기. 차량·블루투스 마이크면 에코 제거 제약만 바꾼다 — 트랙을 끊었다 다시 열지 않는다(마이크를 껐다 켜면 다른 앱 음성인식이 끊긴다)
-  const mk = aec => navigator.mediaDevices.getUserMedia({ audio: Object.assign({ echoCancellation: aec, noiseSuppression: true, autoGainControl: true, channelCount: 1 }, LIVE.dev ? { deviceId: { exact: LIVE.dev } } : {}) });
+  const mk = aec => navigator.mediaDevices.getUserMedia({ audio: Object.assign({ echoCancellation: aec, noiseSuppression: true, autoGainControl: nzAgc(), channelCount: 1 }, LIVE.dev ? { deviceId: { exact: LIVE.dev } } : {}) });
   let st; try { st = await mk(!LIVE.speaker); } catch (e) { if (LIVE.dev) { LIVE.dev = ''; ls.set('SIMAS_LIVE_DEV', ''); st = await mk(!LIVE.speaker); } else throw e; }
   const tr0 = st.getAudioTracks ? st.getAudioTracks()[0] : null, lab = (tr0 && tr0.label) || '';
-  if (LIVE.speaker && BT_RE.test(lab)) { LIVE.autoBt = true; LIVE.speaker = false; try { if (tr0 && tr0.applyConstraints) await tr0.applyConstraints({ echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }); } catch (e) {} }
+  if (LIVE.speaker && BT_RE.test(lab)) { LIVE.autoBt = true; LIVE.speaker = false; try { if (tr0 && tr0.applyConstraints) await tr0.applyConstraints({ echoCancellation: true, noiseSuppression: true, autoGainControl: nzAgc(), channelCount: 1 }); } catch (e) {} }
   LIVE.label = lab; return st;
 }
 async function liveDevices() {
@@ -3336,9 +3359,9 @@ async function liveStart() {
         const pcm = new Int16Array(ev.data); let sq = 0; for (let i = 0; i < pcm.length; i += 4) { const x = pcm[i] / 32768; sq += x * x; } const m = Math.sqrt(sq / Math.ceil(pcm.length / 4));
         let o = 0; if (LIVE.oan) { const a = new Uint8Array(LIVE.oan.fftSize); LIVE.oan.getByteTimeDomainData(a); let q = 0; for (let i = 0; i < a.length; i++) { const y = (a[i] - 128) / 128; q += y * y; } o = Math.sqrt(q / a.length); }
         LIVE.pre.push(ev.data); if (LIVE.pre.length > 5) LIVE.pre.shift();
-        const k = Math.max(LIVE.echoK || 1, .3), BL = ls.get('SIMAS_BARGE_LV', '2'), thr = BL === '3' ? Math.max(0.045, o * k * 1.6 + 0.03) : BL === '1' ? Math.max(0.10, o * k * 2.4 + 0.05) : Math.max(0.07, o * k * 2.0 + 0.04);   // 예전(0.12·×2.4+0.05)은 너무 높아 사람 목소리로는 거의 안 끊겼다
+        const k = Math.max(LIVE.echoK || 1, .3), BL = String(ls.get('SIMAS_BARGE_LV', '2')), NZC = nzCfg(), thr = (BL === '3' ? Math.max(0.045, o * k * 1.6 + 0.03) : BL === '1' ? Math.max(0.10, o * k * 2.4 + 0.05) : Math.max(0.07, o * k * 2.0 + 0.04)) + NZC.bargeAdd;   // 예전(0.12·×2.4+0.05)은 너무 높아 사람 목소리로는 거의 안 끊겼다. 주변 소음 단계(SIMAS_NOISE_LV)만큼 문턱을 더한다
         if (m > thr) LIVE.bargeMs += 100; else { LIVE.bargeMs = Math.max(0, LIVE.bargeMs - 200); if (o > 0.02) { const r = m / o; LIVE.echoK = LIVE.echoK ? LIVE.echoK * 0.85 + Math.min(r, 6) * 0.15 : r; } }
-        if (LIVE.bargeMs >= (ls.get('SIMAS_BARGE_LV', '2') === '3' ? 300 : ls.get('SIMAS_BARGE_LV', '2') === '1' ? 500 : 400)) {
+        if (LIVE.bargeMs >= nzBargeMs()) {
           LIVE.bargeMs = 0; LIVE.drop = true; liveFlush(); LIVE.quietUntil = 0; if (LIVE.vp) { vpBarge(); LIVE.drop = false; } liveSet('듣고 있어요', '🎙', false);
           const pre = LIVE.pre; LIVE.pre = []; pre.forEach(sendPcm);
         }
@@ -4375,7 +4398,11 @@ function appCtlCmd(text) {
   if (/말풍선\s*(색|컬러)/.test(t) && /(기본|원래|쏘쿨)/.test(t)) { const c = uiCfg(); c.bot = UI_DEF.bot; ls.set('SIMAS_UI', JSON.stringify(c)); uiApply(); return say('⚙️ AI 말풍선 색을 쏘쿨 기본색으로 되돌렸어요.'); }
   if (/설정\s*(상태|알려|보여|뭐|어때)/.test(t) || /(현재|지금)\s*설정/.test(t)) {
     const f = k => ls.get(k, '1') === '1' ? '켬' : '끔';
-    return say('⚙️ 현재 설정\n· 먼저 인사: ' + f('SIMAS_LIVE_GREET') + '\n· 맞장구: ' + f('SIMAS_LIVE_BC') + '\n· 끼어들기: ' + f('SIMAS_BARGE') + '\n· 글자 대화 음성 읽기: ' + (ttsOn ? '켬' : '끔') + '\n· 음성 모드: ' + (LIVE.speaker ? '스피커폰' : '이어폰') + '\n· 음성 볼륨: ' + LIVE.vol + '\n· 글자 크기: ' + uiCfg().fs);
+    return say('⚙️ 현재 설정\n· 먼저 인사: ' + f('SIMAS_LIVE_GREET') + '\n· 맞장구: ' + f('SIMAS_LIVE_BC') + '\n· 끼어들기: ' + f('SIMAS_BARGE') + '\n· 주변 소음 차단: ' + nzCfg().ko + '\n· 글자 대화 음성 읽기: ' + (ttsOn ? '켬' : '끔') + '\n· 음성 모드: ' + (LIVE.speaker ? '스피커폰' : '이어폰') + '\n· 음성 볼륨: ' + LIVE.vol + '\n· 글자 크기: ' + uiCfg().fs);
+  }
+  if (/(주변\s*소음|소음\s*차단|노이즈\s*차단|노이즈\s*필터)/.test(t)) {
+    const pick = /(강하게|강함|강력|높게|강으?로|센|셀|세게)/.test(t) ? '3' : /(보통|기본|중간)/.test(t) ? '2' : /(낮게|낮춤|약하게|약함|조용|약으?로)/.test(t) ? '1' : '';
+    if (pick) { ls.set('SIMAS_NOISE_LV', pick); VP.seg.bg = 0; VP.seg.vm = 0; nzApplyLive(); return say('⚙️ 주변 소음 차단을 ' + NZ[pick].ko + '으로 맞췄어요.' + (pick === '3' ? ' 차량·식당에서는 가까이서 크게 말씀해 주세요.' : '')); }
   }
   const upd = /(업데이트|업그레이드|새\s*버전|최신\s*버전)/.test(t);
   if (upd) {
@@ -5723,7 +5750,7 @@ function smOpen(title, body) {
   document.body.appendChild(ov); SM.el = ov; return ov.querySelector('.sm-bd');
 }
 const smSw = (id, name, hint, on) => '<div class="sm-r"><div class="tx"><b>' + name + '</b>' + (hint ? '<small>' + hint + '</small>' : '') + '</div><label class="sw"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '><i></i></label></div>';
-const smSel = (id, name, opts, cur) => '<div class="sm-r"><div class="tx"><b>' + name + '</b></div><select id="' + id + '">' + opts.map(o => '<option value="' + o[0] + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>';
+const smSel = (id, name, opts, cur, hint) => '<div class="sm-r"><div class="tx"><b>' + name + '</b>' + (hint ? '<small>' + hint + '</small>' : '') + '</div><select id="' + id + '">' + opts.map(o => '<option value="' + o[0] + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>';
 const smBind = (bd, id, fn, evt) => { const e = bd.querySelector('#' + id); if (e) e.addEventListener(evt || 'change', () => fn(e)); };
 function setOpen(k) { ({ voice: setVoice, alarm: setAlarm, msgr: setMsgr, base: setBase })[k](); }
 
@@ -5735,6 +5762,7 @@ function setVoice() {
     smSw('v_greet', '먼저 인사하며 시작', '음성대화를 켜면 비서가 먼저 말을 걸어요', ls.get('SIMAS_LIVE_GREET', '1') === '1') +
     smSw('v_spk', '스피커폰 모드', '끄면 이어폰 모드(말하는 중에도 끼어들기 쉬워요)', LIVE.speaker) +
     smSw('v_barge', '스피커폰 끼어들기', 'AI가 말하는 중 큰 목소리로 끊기 (에코로 말이 끊기면 끄세요)', ls.get('SIMAS_BARGE', '1') === '1') +
+    smSel('v_noise', '주변 소음 차단', [['1', '낮음 · 조용한 곳'], ['2', '보통 · 기본'], ['3', '강함 · 차량·식당']], nzKey(), '보통: TV·생활소음 무시 / 강함: 차량·식당용 (가까이서 크게 말씀하세요)') +
     smSw('v_busy', '처리 중 효과음', 'AI가 찾는 동안 뚜둑뚜두 소리를 들려줘요', ls.get('SIMAS_BUSYSND', '1') === '1') +
     smSw('v_auto', '받아쓰기 자동 전송', '키보드 받아쓰기 후 잠시 뒤 자동으로 보내요', autoSend) +
     '<div class="sm-r"><div class="tx"><b>음성대화 볼륨</b></div><input type="range" id="v_vol" min="1" max="4" step="0.5" value="' + LIVE.vol + '"><span id="v_volv" class="sm-v">' + LIVE.vol + '</span></div>' +
@@ -5746,6 +5774,7 @@ function setVoice() {
   smBind(bd, 'v_greet', e => ls.set('SIMAS_LIVE_GREET', e.checked ? '1' : '0'));
   smBind(bd, 'v_spk', e => { LIVE.speaker = e.checked; ls.set('SIMAS_LIVE_SPK', e.checked ? '1' : '0'); try { spkLabel(); } catch (x) {} if (LIVE.on) toast('다음 음성대화부터 적용돼요'); });
   smBind(bd, 'v_barge', e => ls.set('SIMAS_BARGE', e.checked ? '1' : '0'));
+  smBind(bd, 'v_noise', e => { ls.set('SIMAS_NOISE_LV', e.value); VP.seg.bg = 0; VP.seg.vm = 0; nzApplyLive(); if (LIVE.on) toast('주변 소음 차단: ' + nzCfg().ko + ' — 바로 적용돼요'); });
   smBind(bd, 'v_busy', e => ls.set('SIMAS_BUSYSND', e.checked ? '1' : '0'));
   smBind(bd, 'v_auto', e => { autoSend = e.checked; ls.set('SIMAS_AUTOSEND', e.checked ? '1' : '0'); });
   smBind(bd, 'v_vol', e => { LIVE.vol = +e.value; ls.set('SIMAS_LIVE_VOL', String(LIVE.vol)); if (LIVE.gain) LIVE.gain.gain.value = LIVE.vol; try { $('liveVol').value = LIVE.vol; } catch (x) {} bd.querySelector('#v_volv').textContent = e.value; }, 'input');

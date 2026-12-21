@@ -305,12 +305,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:2147483000;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=523" defer></script>
+<script src="appmenu.js?v=524" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=523;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=524;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;window.__scLap=function(){var b=document.querySelector('.bar');if(!b||document.getElementById('scLap'))return;b.classList.add('scsolo');var e=document.createElement('span');e.id='scLap';e.className='sclap';e.title='쏘쿨';e.innerHTML='<span class="scstage"><img class="scidle" src="socool-idle.gif" alt="쏘쿨"><img class="scwork" src="socool-laptop-transparent.gif" alt="쏘쿨 작업 중"></span>';b.appendChild(e);var q=document.createElement('span');q.id='scPill';q.className='scpill';q.setAttribute('role','status');q.setAttribute('aria-live','polite');q.innerHTML='<span class="sctxt"></span><span class="scdots"><i></i><i></i><i></i></span>';b.appendChild(q);};window.__scState=function(t){var e=document.getElementById('scLap'),q=document.getElementById('scPill');if(!e||!q)return;var w=!!t;if(e.classList.contains('work')!==w){e.classList.toggle('work',w);e.title=w?'쏘쿨 작업 중':'쏘쿨';}var x=q.querySelector('.sctxt');if(x&&x.textContent!==(t||''))x.textContent=t||'';if(q.classList.contains('on')!==w)q.classList.toggle('on',w);};document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';window.__scLap();var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=523" defer></script>
+<script src="sync.js?bg=1&v=524" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -2216,12 +2216,30 @@ function choose(n, label) {
 }
 /* 음성 대화에서 연락처 고르기: 후보 번호(index)나 후보 이름으로 정확히 집어 낸다 */
 const liveCQ = q => { let t = String(q || '').replace(/\s*[\(（\[].*$/, '').trim(); if (t.length > 2) t = t.replace(/(님|씨)$/, ''); return t; };
+/* 끝에 붙은 직함("윤석하 이사"·"윤석하이사"·"윤석하 이사님" → "윤석하")을 뗀 이름.
+   남는 이름이 2글자 이상일 때만 뗀다 — "김이사"·"박사장" 같은 실제 이름이나 "이사" 단독 검색은 그대로 둔다 */
+const liveTitleName = q => {
+  const t = liveCQ(q);
+  const m = t.match(/(대표이사|부사장|본부장|지사장|센터장|지점장|변호사|매니저|대표|사장|전무|상무|이사|실장|국장|처장|부장|차장|과장|팀장|대리|주임|사원|소장|원장|교수|박사|선생|담당)(?:님|씨)?$/);
+  if (!m) return '';
+  const name = t.slice(0, m.index).replace(/\s+/g, '');
+  return name.length >= 2 ? name : '';
+};
+/* 원문 그대로 먼저 찾고, 없을 때만 직함을 뗀 이름으로 다시 찾는다(원문 일치 우선) */
+async function liveLookupContacts(q) {
+  let r = await lookupContacts({ name: q });
+  if (r.length) return { q, r };
+  const alt = liveTitleName(q);
+  if (alt) { const r2 = await lookupContacts({ name: alt }); if (r2.length) return { q: alt, r: r2 }; }
+  return { q, r };
+}
 function liveCPick(a) {
   const L = LIVE.ccands; if (!L || !L.length) return null;
   let i = a && a.index != null ? Math.round(+a.index) : 0;
   if (!i) { const m = /^\s*(\d)\s*(?:번|번째)?\s*$/.exec(String(a && a.query || '')); if (m) i = +m[1]; }
   if (i >= 1 && i <= L.length) return L[i - 1];
-  const q = liveCQ(a && a.query).replace(/\s/g, ''); if (q) { const m = L.filter(c => String(c.name || '').replace(/\s/g, '') === q); if (m.length === 1) return m[0]; }
+  const q0 = liveCQ(a && a.query), qs = [q0.replace(/\s/g, ''), liveTitleName(q0)].filter(Boolean);
+  for (const q of qs) { const m = L.filter(c => String(c.name || '').replace(/\s/g, '') === q); if (m.length === 1) return m[0]; }
   return null;
 }
 function liveCallTo(c) {
@@ -2327,8 +2345,8 @@ const LTOOLS = {
   async find_contact(a) {
     const pk = liveCPick(a);
     if (pk) { liveCard(contactCard(pk), callBtns(pk, true)); return { ok: true, found: 1, contacts: [{ name: pk.name, company: pk.company, title: pk.title, mobile: pk.mobile, tel: pk.tel, email: pk.email }] }; }
-    const q = liveCQ(a.query);
-    let r = (await lookupContacts({ name: q })).slice(0, 5);
+    const { q, r: rAll } = await liveLookupContacts(liveCQ(a.query));
+    let r = rAll.slice(0, 5);
     await loadContacts(); LIVE.offered = LIVE.offered || new Set();
     const asked = LIVE.offered.has(q.replace(/\s/g, ''));
     const fz = asked || (r.length && r[0].name && String(r[0].name).replace(/\s/g, '') === q.replace(/\s/g, '')) ? [] : fuzzyFind({ name: q }, r, devList.concat(contacts));
@@ -2346,8 +2364,7 @@ const LTOOLS = {
   async call_contact(a) {
     let c = liveCPick(a);
     if (!c) {
-      const q = liveCQ(a.query), qn = q.replace(/\s/g, '');
-      const r = await lookupContacts({ name: q });
+      const { q, r } = await liveLookupContacts(liveCQ(a.query)), qn = q.replace(/\s/g, '');
       await loadContacts(); LIVE.offered = LIVE.offered || new Set();
       const asked = LIVE.offered.has(qn);   // 방금 비슷한 이름으로 확인해 준 이름을 사용자가 고른 경우는 다시 묻지 않는다
       const exacts = r.filter(x => String(x.name || '').replace(/\s/g, '') === qn);
@@ -2448,12 +2465,13 @@ const LTOOLS = {
     return { ok: true, rings_at: fmtTime(d) };
   },
   async ai_call(a) {   // 사용자를 대신해 AI가 전화: 확인 카드를 띄운다(걸지는 않는다 — 카드의 버튼을 사용자가 눌러야 건다)
-    const who = String(a.target || '').trim().replace(/^(?:나|저|내|제)\s*대신\s*/, '').replace(/(?:님|씨)$/, ''), purpose = String(a.purpose || '').trim(); if (!who) return { ok: false, error: '누구에게 걸지 알려 주세요' };
+    const who0 = String(a.target || '').trim().replace(/^(?:나|저|내|제)\s*대신\s*/, '').replace(/(?:님|씨)$/, ''), purpose = String(a.purpose || '').trim(); let who = who0; if (!who) return { ok: false, error: '누구에게 걸지 알려 주세요' };
     if (!gKey()) return { ok: false, error: '전화 대행을 쓰려면 등록된 전화번호가 필요해요(✨에서 등록)' };
     const dg = who.replace(/\D/g, '');
     if (dg.length < 8) {
-      const res = await lookupContacts({ name: who }), usable = res.filter(c => c.mobile || c.tel);
-      if (!usable.length) return { ok: false, error: who + ' 연락처를 찾지 못했어요. 전화번호를 사용자에게 물어보세요' };
+      let res = await lookupContacts({ name: who }), usable = res.filter(c => c.mobile || c.tel);
+      if (!usable.length) { const alt = liveTitleName(who); if (alt) { const r2 = await lookupContacts({ name: alt }); const u2 = r2.filter(c => c.mobile || c.tel); if (u2.length) { who = alt; usable = u2; } } }
+      if (!usable.length) return { ok: false, error: who0 + ' 연락처를 찾지 못했어요. 전화번호를 사용자에게 물어보세요' };
       if (usable.length > 1) return { ok: false, error: '여러 명이에요. 누구인지 사용자에게 물어보세요', candidates: usable.slice(0, 5).map(c => c.name || c.company) };
     }
     await aicallHandle({ k: 'aicall', who, purpose });

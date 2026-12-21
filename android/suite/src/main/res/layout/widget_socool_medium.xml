@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 쏘쿨 2×2 위젯: 상단 헤더(로봇 머리+쏘쿨, 앱 열기) + 2×2 버튼(음성 대화·글 대화·AI 전화·문자 초안) -->
+<!-- 쏘쿨 2×2 위젯: 가운데 큼직한 로봇 캐릭터 + 작은 '쏘쿨'(앱 열기) · 모서리 원형 글(왼쪽)·음성(오른쪽) 버튼 (쿠피 위젯 미니멀 톤) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -10,170 +10,69 @@
     android:paddingRight="10dp"
     android:paddingBottom="10dp">
 
-    <LinearLayout
+    <FrameLayout
         android:id="@+id/w_open"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
         <ImageView
-            android:layout_width="26dp"
-            android:layout_height="26dp"
+            android:layout_width="92dp"
+            android:layout_height="92dp"
+            android:layout_gravity="center"
+            android:background="@drawable/widget_sc_glow"
+            android:contentDescription="@string/socool_widget_name" />
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
             android:contentDescription="@string/socool_widget_name"
             android:scaleType="fitCenter"
-            android:src="@drawable/ic_launcher_fg" />
+            android:src="@drawable/widget_sc_robot" />
+    </FrameLayout>
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
-            android:fontFamily="sans-serif-medium"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:singleLine="true"
-            android:text="@string/socool_widget_name"
-            android:textColor="#F1F5F9"
-            android:textSize="15sp" />
-    </LinearLayout>
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="2dp"
+        android:fontFamily="sans-serif-medium"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:singleLine="true"
+        android:text="@string/socool_widget_name"
+        android:textColor="#F1F5F9"
+        android:textSize="13sp" />
 
-    <LinearLayout
+    <RelativeLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="6dp"
-        android:layout_weight="1"
-        android:orientation="horizontal">
+        android:layout_height="36dp"
+        android:layout_marginTop="6dp">
 
-        <LinearLayout
-            android:id="@+id/w_voice"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginRight="3dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_sc_tile_voice"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:contentDescription="@string/socool_widget_voice"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_sc_mic"
-                android:tint="#FFFFFF" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:fontFamily="sans-serif-medium"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:singleLine="true"
-                android:text="@string/socool_widget_voice"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <LinearLayout
+        <ImageView
             android:id="@+id/w_chat"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginLeft="3dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_sc_tile_dark"
-            android:gravity="center"
-            android:orientation="vertical">
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_alignParentLeft="true"
+            android:layout_alignParentStart="true"
+            android:background="@drawable/widget_sc_btn_chat"
+            android:contentDescription="@string/socool_widget_chat"
+            android:padding="9dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_sc_chat"
+            android:tint="#E2E8F0" />
 
-            <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:contentDescription="@string/socool_widget_chat"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_sc_chat"
-                android:tint="#E2E8F0" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:fontFamily="sans-serif-medium"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:singleLine="true"
-                android:text="@string/socool_widget_chat"
-                android:textColor="#E2E8F0"
-                android:textSize="12sp" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="6dp"
-        android:layout_weight="1"
-        android:orientation="horizontal">
-
-        <LinearLayout
-            android:id="@+id/w_call"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginRight="3dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_sc_tile_dark"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:contentDescription="@string/socool_widget_call"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_sc_call"
-                android:tint="#E2E8F0" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:fontFamily="sans-serif-medium"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:singleLine="true"
-                android:text="@string/socool_widget_call"
-                android:textColor="#E2E8F0"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/w_draft"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginLeft="3dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_sc_tile_dark"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:contentDescription="@string/socool_widget_draft"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_sc_draft"
-                android:tint="#E2E8F0" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:fontFamily="sans-serif-medium"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:singleLine="true"
-                android:text="@string/socool_widget_draft"
-                android:textColor="#E2E8F0"
-                android:textSize="12sp" />
-        </LinearLayout>
-    </LinearLayout>
+        <ImageView
+            android:id="@+id/w_voice"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_alignParentEnd="true"
+            android:layout_alignParentRight="true"
+            android:background="@drawable/widget_sc_btn_voice"
+            android:contentDescription="@string/socool_widget_voice"
+            android:padding="9dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_sc_mic"
+            android:tint="#FFFFFF" />
+    </RelativeLayout>
 </LinearLayout>

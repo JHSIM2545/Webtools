@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 위젯: 로봇 캐릭터 뒤 옅은 하늘색 원형 글로우 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <gradient
+        android:centerX="0.5"
+        android:centerY="0.5"
+        android:endColor="#000EA5E9"
+        android:gradientRadius="50%p"
+        android:startColor="#420EA5E9"
+        android:type="radial" />
+</shape>

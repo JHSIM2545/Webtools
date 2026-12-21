@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 쏘쿨 홈 화면 위젯 배경: 어두운 둥근 사각형 + 옅은 테두리 -->
+<!-- 쏘쿨 홈 화면 위젯 배경: 어두운 네이비-블랙 둥근 카드 (쿠피 위젯처럼 큰 라운드, 테두리 없음) -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="#121621" />
-    <corners android:radius="21dp" />
-    <stroke
-        android:width="1dp"
-        android:color="#2A344A" />
+    <solid android:color="#0F1420" />
+    <corners android:radius="26dp" />
 </shape>

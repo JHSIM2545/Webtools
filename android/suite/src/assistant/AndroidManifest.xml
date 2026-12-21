@@ -6,5 +6,29 @@
         <activity-alias android:name=".ShareRecipeAlias" tools:node="remove" />
         <activity-alias android:name=".ShareCalendarAlias" tools:node="remove" />
         <activity-alias android:name=".ShareNoteAlias" tools:node="remove" />
+
+        <!-- 쏘쿨 홈 화면 위젯 2종 (단독 앱에만 등록) -->
+        <receiver
+            android:name=".SoCoolWidgetSmall"
+            android:exported="true"
+            android:label="@string/socool_widget_small">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/socool_widget_small" />
+        </receiver>
+        <receiver
+            android:name=".SoCoolWidgetMedium"
+            android:exported="true"
+            android:label="@string/socool_widget_medium">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/socool_widget_medium" />
+        </receiver>
     </application>
 </manifest>

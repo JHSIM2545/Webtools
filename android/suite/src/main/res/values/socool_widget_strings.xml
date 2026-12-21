@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 쏘쿨 홈 화면 위젯(2×1 · 2×2) -->
+    <string name="socool_widget_small">쏘쿨 (2×1)</string>
+    <string name="socool_widget_small_desc">로봇 머리와 음성·글 대화 버튼만 담은 쏘쿨 위젯</string>
+    <string name="socool_widget_medium">쏘쿨 (2×2)</string>
+    <string name="socool_widget_medium_desc">음성 대화·글 대화·AI 전화·문자 초안을 바로 여는 쏘쿨 위젯</string>
+    <string name="socool_widget_name">쏘쿨</string>
+    <string name="socool_widget_voice">음성 대화</string>
+    <string name="socool_widget_chat">글 대화</string>
+    <string name="socool_widget_call">AI 전화</string>
+    <string name="socool_widget_draft">문자 초안</string>
+</resources>

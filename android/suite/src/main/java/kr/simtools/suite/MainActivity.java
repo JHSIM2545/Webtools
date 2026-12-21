@@ -77,6 +77,11 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         resolveTarget(getIntent());
+        String wAct = widgetAction(getIntent());
+        if (wAct != null && "assistant".equals(key)) {
+            startUrl += (startUrl.contains("?") ? "&" : "?") + "w=" + wAct;   // 쏘쿨 홈 화면 위젯 버튼으로 열림
+            getIntent().removeExtra("widget_action");   // 화면이 다시 만들어질 때 같은 동작을 또 하지 않게
+        }
         getWindow().setStatusBarColor(Color.parseColor("#171a23"));
         getWindow().setNavigationBarColor(Color.parseColor("#0f1117"));
 
@@ -536,6 +541,25 @@ public class MainActivity extends Activity {
         setIntent(i);
         handleAuth(i);
         handleShare(i);
+        String wAct = widgetAction(i);
+        if (wAct != null && "assistant".equals(key)) {
+            i.removeExtra("widget_action");
+            sendWidgetAction(wAct);
+        }
+    }
+
+    /** 쏘쿨 홈 화면 위젯에서 누른 버튼(open·voice·chat·call·draft)만 받는다 */
+    private static String widgetAction(Intent i) {
+        String a = i == null ? null : i.getStringExtra("widget_action");
+        return "open".equals(a) || "voice".equals(a) || "chat".equals(a) || "call".equals(a) || "draft".equals(a) ? a : null;
+    }
+
+    /** 이미 열려 있는 화면(assistant.html)에 위젯 버튼 동작을 알린다. 화면이 아직 준비 안 됐으면 잠시 뒤 한 번 더 */
+    private void sendWidgetAction(final String a) {
+        if (web == null) return;
+        web.post(() -> web.evaluateJavascript("window.__scWidget&&window.__scWidget('" + a + "')?1:0", v -> {
+            if (!"1".equals(v) && web != null) web.postDelayed(() -> web.evaluateJavascript("window.__scWidget&&window.__scWidget('" + a + "')", null), 1500);
+        }));
     }
 
     /** 어떤 화면을 열지 정한다: simtools://tool/<id> 이면 그 도구, 공유 받은 것이면 해당 도구, 그 밖엔 런처 */

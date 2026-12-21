@@ -305,12 +305,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:2147483000;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=481" defer></script>
+<script src="appmenu.js?v=523" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=481;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=523;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;window.__scLap=function(){var b=document.querySelector('.bar');if(!b||document.getElementById('scLap'))return;b.classList.add('scsolo');var e=document.createElement('span');e.id='scLap';e.className='sclap';e.title='쏘쿨';e.innerHTML='<span class="scstage"><img class="scidle" src="socool-idle.gif" alt="쏘쿨"><img class="scwork" src="socool-laptop-transparent.gif" alt="쏘쿨 작업 중"></span>';b.appendChild(e);var q=document.createElement('span');q.id='scPill';q.className='scpill';q.setAttribute('role','status');q.setAttribute('aria-live','polite');q.innerHTML='<span class="sctxt"></span><span class="scdots"><i></i><i></i><i></i></span>';b.appendChild(q);};window.__scState=function(t){var e=document.getElementById('scLap'),q=document.getElementById('scPill');if(!e||!q)return;var w=!!t;if(e.classList.contains('work')!==w){e.classList.toggle('work',w);e.title=w?'쏘쿨 작업 중':'쏘쿨';}var x=q.querySelector('.sctxt');if(x&&x.textContent!==(t||''))x.textContent=t||'';if(q.classList.contains('on')!==w)q.classList.toggle('on',w);};document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';window.__scLap();var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=481" defer></script>
+<script src="sync.js?bg=1&v=523" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -5906,6 +5906,29 @@ function setBase() {
 }
 uiApply();
 
+/* 홈 화면 위젯(쏘쿨 2×1·2×2)에서 누른 버튼: open·voice·chat·call·draft */
+window.__scWidget = function (act) {
+  try {
+    act = String(act || '');
+    if (act === 'open') return true;
+    setTab('chat');
+    if (act === 'voice') {
+      if (typeof LIVE !== 'undefined' && LIVE.on) return true;   // 이미 음성 대화 중이면 끄지 않고 그대로
+      setTimeout(() => { const b = $('btnMic'); if (b) b.click(); }, 350);
+      return true;
+    }
+    const t = $('txt');
+    if (act === 'chat') { setTimeout(() => { if (t) t.focus(); }, 300); return true; }
+    if (act === 'call' || act === 'draft') {
+      if (t && !t.value.trim()) t.value = act === 'call' ? '전화 대신 걸어줘: ' : '문자 초안 써줘: ';
+      toast(act === 'call' ? '누구에게 무슨 용건으로 전화할까요?' : '누구에게 무슨 문자를 쓸까요?', 2600);
+      setTimeout(() => { if (!t) return; t.focus(); try { t.setSelectionRange(t.value.length, t.value.length); } catch (e) {} }, 300);
+      return true;
+    }
+    return false;
+  } catch (e) { return false; }
+};
+
 (async () => {
   setTtsBtn();
   try { adb = await idbOpen('simassistant', ['memos', 'events', 'alarms']); for (const k of ['memos', 'events', 'alarms']) MEM[k] = await idbAll(adb, k); }
@@ -5920,6 +5943,8 @@ uiApply();
   if (memOnly) sys('이 브라우저는 저장소를 쓸 수 없어 임시로만 동작해요. 닫으면 사라져요.');
   try { if (SPL.on) splAfter(); } catch (e) { splEnd(); }   // 앱을 열 때마다 자동으로 붙던 기본 인사·뉴스(pmWelcome)는 넣지 않는다 — 인사는 음성 대화(LIVE)를 시작할 때 liveOpenTurn()만 한다
   setTimeout(fsNag, 7000); setTimeout(() => { try { kkDigest(); } catch (e) {} }, 9000); setTimeout(() => { try { onbStart(); } catch (e) {} }, 2000);
+  const wq = new URLSearchParams(location.search).get('w');   // 위젯 버튼으로 열렸으면 그 동작을 한 번 실행하고 주소에서 뺀다
+  if (wq) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {} setTimeout(() => { try { window.__scWidget(wq); } catch (e) {} }, 250); }
 })();
 })();
 </script>

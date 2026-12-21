@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 쏘쿨 2×1 위젯: 왼쪽 로봇 머리+쏘쿨(앱 열기) · 오른쪽 음성(하늘색) · 글(어두운) 버튼 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_sc_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingLeft="10dp"
+    android:paddingTop="6dp"
+    android:paddingRight="8dp"
+    android:paddingBottom="6dp">
+
+    <LinearLayout
+        android:id="@+id/w_open"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingRight="4dp">
+
+        <ImageView
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:contentDescription="@string/socool_widget_name"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_launcher_fg" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:text="@string/socool_widget_name"
+            android:textColor="#F1F5F9"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/w_voice"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="@drawable/widget_sc_btn_voice"
+        android:contentDescription="@string/socool_widget_voice"
+        android:padding="9dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_sc_mic"
+        android:tint="#FFFFFF" />
+
+    <ImageView
+        android:id="@+id/w_chat"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/widget_sc_btn_chat"
+        android:contentDescription="@string/socool_widget_chat"
+        android:padding="9dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_sc_chat"
+        android:tint="#E2E8F0" />
+</LinearLayout>

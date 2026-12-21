@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
     private String startUrl = BASE + "Webtools/index.html";
     private WebView web;
     private AppBridge appBridge;   // ⋯ 메뉴: 버전 정보·업데이트·권한
+    private WebAgent webAgent;     // 백그라운드 브라우저 + 로컬 로그인 금고(VaultStore) 브리지 SimWebAgent
     private ValueCallback<Uri[]> fileCb;
     private PermissionRequest pendingMedia;
     private String geoOrigin;
@@ -254,6 +255,8 @@ public class MainActivity extends Activity {
         BriefExtra.attach(this, web);
         EdgeExtra.attach(this, web);
         KakaoExtra.attach(this, web, key);
+        webAgent = new WebAgent(this);
+        web.addJavascriptInterface(webAgent.bridge(), "SimWebAgent");
         handleAuth(getIntent());
         handleShare(getIntent());
         web.post(() -> AppBridge.askAllOnce(this));
@@ -707,6 +710,7 @@ public class MainActivity extends Activity {
         ScanExtra.destroy(this);
         if (appBridge != null) appBridge.destroy();
         if (ttsBridge != null) ttsBridge.destroy();
+        if (webAgent != null) { webAgent.destroy(); webAgent = null; }   // 백그라운드 브라우저·로그인 시트 정리
         web.destroy();
         super.onDestroy();
     }

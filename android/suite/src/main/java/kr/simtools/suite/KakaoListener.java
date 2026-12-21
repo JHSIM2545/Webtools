@@ -39,7 +39,10 @@ public class KakaoListener extends NotificationListenerService {
     }
 
     @Override
-    public void onNotificationPosted(StatusBarNotification n) { handle(n); }
+    public void onNotificationPosted(StatusBarNotification n) {
+        AlarmRelay.onNotification(this, n);   // 폰 시계 알람이 울리면 워치로 갈 일반 알림으로 다시 보낸다
+        handle(n);
+    }
 
     private void handle(StatusBarNotification sbn) {
         try {

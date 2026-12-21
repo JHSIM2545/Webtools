@@ -32,12 +32,10 @@ final class SoCoolWidget {
         rv.setOnClickPendingIntent(R.id.w_chat, tap(c, 2103, ACT_CHAT));
     }
 
-    /** 2×2: 헤더(앱 열기) · 음성 대화 · 글 대화 · AI 전화 · 문자 초안 */
+    /** 2×2: 로봇 캐릭터(앱 열기) · 글 대화(왼쪽 아래) · 음성 대화(오른쪽 아래) */
     static void bindMedium(Context c, RemoteViews rv) {
         rv.setOnClickPendingIntent(R.id.w_open, tap(c, 2201, ACT_OPEN));
         rv.setOnClickPendingIntent(R.id.w_voice, tap(c, 2202, ACT_VOICE));
         rv.setOnClickPendingIntent(R.id.w_chat, tap(c, 2203, ACT_CHAT));
-        rv.setOnClickPendingIntent(R.id.w_call, tap(c, 2204, ACT_CALL));
-        rv.setOnClickPendingIntent(R.id.w_draft, tap(c, 2205, ACT_DRAFT));
     }
 }

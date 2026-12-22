@@ -305,12 +305,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:2147483000;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=527" defer></script>
+<script src="appmenu.js?v=528" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=527;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=528;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;window.__scLap=function(){var b=document.querySelector('.bar');if(!b||document.getElementById('scLap'))return;b.classList.add('scsolo');var e=document.createElement('span');e.id='scLap';e.className='sclap';e.title='쏘쿨';e.innerHTML='<span class="scstage"><img class="scidle" src="socool-idle.gif" alt="쏘쿨"><img class="scwork" src="socool-laptop-transparent.gif" alt="쏘쿨 작업 중"></span>';b.appendChild(e);var q=document.createElement('span');q.id='scPill';q.className='scpill';q.setAttribute('role','status');q.setAttribute('aria-live','polite');q.innerHTML='<span class="sctxt"></span><span class="scdots"><i></i><i></i><i></i></span>';b.appendChild(q);};window.__scState=function(t){var e=document.getElementById('scLap'),q=document.getElementById('scPill');if(!e||!q)return;var w=!!t;if(e.classList.contains('work')!==w){e.classList.toggle('work',w);e.title=w?'쏘쿨 작업 중':'쏘쿨';}var x=q.querySelector('.sctxt');if(x&&x.textContent!==(t||''))x.textContent=t||'';if(q.classList.contains('on')!==w)q.classList.toggle('on',w);};document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';window.__scLap();var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=527" defer></script>
+<script src="sync.js?bg=1&v=528" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -5699,15 +5699,17 @@ function webAgentGuideBtns(host) {
 }
 function webAgentLoginCard(host, u) {
   const h = host || u || '사이트';
-  bot(h + ' 로그인 화면을 열었어요. 여기서 직접 로그인하거나 [🔐 저장된 계정 입력]을 누르세요. 다 하시면 [닫기(백그라운드 유지)]를 누르면 돼요.',
+  bot(h + ' 로그인 화면을 열었어요. 여기서 직접 로그인하거나 [🔐 저장된 계정 입력]을 누르세요. 다 하시면 [완료]를 누르면 돼요.',
     { btns: webAgentGuideBtns(h) });
 }
 function webAgentLoginGuide(host, isMail, name) {
   const h = host || name || '사이트';
+  WEB_SHEET_PENDING = { name: name || h, host: h, isMail: !!isMail, kind: isMail ? 'mail' : 'read' };   // [완료] 후 자동으로 이어서 확인할 대기 작업
   const btns = webAgentGuideBtns(h).concat([{ label: isMail ? '📬 로그인 완료 · 메일 다시 읽기' : '🔄 로그인 완료 · 다시 읽기', fn: () => webAgentReadAgain(h, isMail, name) }]);
-  bot(h + " 로그인 화면을 열었어요. 직접 로그인(또는 [🔐 저장된 계정 입력]) 하신 뒤 [닫기(백그라운드 유지)]를 누르고 다시 '조회해줘'라고 말씀해 주세요.", { btns: btns });
+  bot(h + " 로그인 화면을 열었어요. 직접 로그인(또는 [🔐 저장된 계정 입력]) 하신 뒤 [완료]를 누르면 자동으로 이어서 확인해요. 또는 다시 '조회해줘'라고 말씀해 주세요.", { btns: btns });
 }
 function webAgentShowRead(name, rd, host, isMail) {
+  WEB_SHEET_PENDING = null;   // 화면을 읽었으면 대기 작업은 끝
   const tx = webAgentCleanText((rd && rd.text) || '').slice(0, 1200);
   const btns = [{ label: '🌐 화면 열기', primary: true, fn: () => webAgentShow(host || '') }];
   const nm = name || host || '화면';
@@ -5793,6 +5795,145 @@ function webAgentCmd(text) {
   }
   return false;
 }
+
+/* ───── 로그인 시트 상태 카드(window.__scWebSheet): Java WebAgent 가 보내는 show / done / cancelled / saved 이벤트 처리 ───── */
+let WEB_SHEET = null;          // 현재 로그인 시트 상태 카드 { host, url, title, open, head, sub, cardEl, saved }
+let WEB_SHEET_PENDING = null;  // 시트 [완료] 후 자동으로 이어서 확인할 대기 작업 { name, host, isMail, kind }
+function webSheetDomCard() {
+  const el = WEB_SHEET && WEB_SHEET.cardEl;
+  return (el && typeof el === 'object' && typeof el.appendChild === 'function') ? el : null;
+}
+function webSheetCardHtml(head, sub) {
+  return '<b>' + esc(head) + '</b>' + (sub ? '<span class="sub" style="display:block;margin-top:4px">' + esc(sub) + '</span>' : '');
+}
+function webSheetRender(el, head, sub, btns) {
+  if (!el || typeof document === 'undefined' || !document.createElement) return null;
+  try {
+    el.innerHTML = webSheetCardHtml(head, sub);
+    if (btns && btns.length) {
+      const w = document.createElement('div'); w.className = 'btns';
+      btns.forEach(b => {
+        const x = document.createElement('button');
+        if (b.primary) x.className = 'primary';
+        if (typeof setBtnLabel === 'function') setBtnLabel(x, b.label); else x.textContent = b.label;
+        x.onclick = () => { try { if (typeof unlockAudio === 'function') unlockAudio(); } catch (e) {} try { b.fn(); } catch (e) { console.error(e); } };
+        w.appendChild(x);
+      });
+      el.appendChild(w);
+    }
+    if (typeof scrollEnd === 'function') scrollEnd();
+    return el;
+  } catch (e) { return null; }
+}
+function webSheetSite(ev) {
+  const ws = WEB_SHEET || {};
+  const t = String((ws && ws.title) || (ev && ev.title) || '');
+  const site = t.replace(/\s*로그인$/, '').trim();
+  if (site) return site;
+  const h = String((ev && ev.host) || ws.host || '').trim();
+  return h || '사이트';
+}
+function webSheetTitleOf(ev) {
+  const ws = WEB_SHEET || {};
+  const t = String((ev && ev.title) || ws.title || '').trim();
+  if (t) return t;
+  const h = String((ev && ev.host) || ws.host || '').trim();
+  return h ? h + ' 로그인' : '로그인';
+}
+function webSheetReopenBtn(ev) {
+  return { label: '다시 열기', primary: true, fn: () => { const r = webAgentShow(webSheetTitleOf(ev)); if (r && r.ok === false) toast(r.error || '로그인 창을 열지 못했어요'); } };
+}
+function webSheetCancelBtn(ev) {
+  return { label: '취소', fn: () => { const r = webAgentHide(); if (!r || !r.ok) scWebSheetEvent({ event: 'cancelled', host: (WEB_SHEET && WEB_SHEET.host) || (ev && ev.host) || '' }); } };
+}
+function webSheetUpdate(head, sub, btns, patch) {
+  if (WEB_SHEET) { WEB_SHEET.head = head; WEB_SHEET.sub = sub || ''; if (patch) Object.assign(WEB_SHEET, patch); }
+  const dom = webSheetDomCard();
+  if (dom) return webSheetRender(dom, head, sub, btns);   // 같은 상태 카드를 제자리에서 갱신
+  if (typeof bot === 'function') return bot(head + (sub ? ' — ' + sub : ''), { html: webSheetCardHtml(head, sub), btns: btns || null, quiet: true });
+  return null;
+}
+function webSheetResumeAfterDone(ev, pend) {
+  const st = webAgentState() || {};
+  const rd = webAgentRead(4000) || {};
+  const h = st.host || rd.host || (ev && ev.host) || (WEB_SHEET && WEB_SHEET.host) || '';
+  const url = st.url || rd.url || (ev && ev.url) || '';
+  const pgTitle = st.title || rd.title || '';
+  const site = webSheetSite(ev);
+  const login = webAgentLoginPage(st, rd);
+  if (login) {
+    const head = '🔐 아직 로그인 화면이에요';
+    const sub = (h ? h + ' · ' : '') + '로그인을 마친 뒤 [완료]를 눌러 주세요.';
+    webSheetUpdate(head, sub, [webSheetReopenBtn(ev), webSheetCancelBtn(ev)], { open: true });
+    bot(site + ' 로그인이 아직 끝나지 않았어요. 로그인을 마치면 시트에서 [완료]를 눌러 주세요.', { quiet: true });
+    return { resumed: false, login: true, host: h, url: url };
+  }
+  if (pend) {
+    const nm = pend.name || site;
+    const isMail = !!(pend.isMail || pend.kind === 'mail');
+    WEB_SHEET_PENDING = null;
+    webSheetUpdate('🔐 로그인 확인됨', (h ? h + ' · ' : '') + '페이지를 다시 읽었어요', null, { open: false });
+    webAgentShowRead(nm, rd, h, isMail);
+    return { resumed: true, login: false, host: h, url: url, kind: isMail ? 'mail' : 'read' };
+  }
+  const okLogin = !!(ev && ev.loggedHint);
+  webSheetUpdate(okLogin ? '🔐 로그인 확인됨' : '🔐 로그인 창을 닫았어요', (h || url), null, { open: false });
+  bot('현재 화면: ' + (pgTitle ? pgTitle + ' · ' : '') + (url || h || '페이지 없음') + ' — ' + (okLogin ? '로그인된 상태로 보여요.' : '로그인 여부를 확인하지 못했어요.'), { quiet: true });
+  return { resumed: false, login: false, host: h, url: url, reported: true };
+}
+function scWebSheetEvent(ev) {
+  ev = ev || {};
+  const kind = String(ev.event || '');
+  const host = String(ev.host || '');
+  if (kind === 'show') {
+    const title = String(ev.title || (host ? host + ' 로그인' : '로그인'));
+    const siteName = title.replace(/\s*로그인$/, '').trim() || host || '사이트';
+    const head = '🔐 ' + siteName + ' 로그인 창이 열렸어요';
+    const sub = (host ? host + ' · ' : '') + (ev.savedUser ? '저장된 계정(' + ev.savedUser + ')이 있어요 — [채우기]로 바로 채울 수 있어요.' : '로그인·본인인증을 마치면 [완료]를 눌러 주세요.');
+    const btns = [webSheetReopenBtn(ev), webSheetCancelBtn(ev)];
+    if (WEB_SHEET && WEB_SHEET.open) {   // 이미 열린 시트: 상태 카드를 중복으로 만들지 않고 제목·안내만 갱신
+      WEB_SHEET.title = title; WEB_SHEET.host = host || WEB_SHEET.host; WEB_SHEET.head = head; WEB_SHEET.sub = sub;
+      const dom = webSheetDomCard();
+      if (dom) webSheetRender(dom, head, sub, btns);
+      return true;
+    }
+    const el = bot(head, { html: webSheetCardHtml(head, sub), btns: btns, quiet: true });
+    WEB_SHEET = { host: host, url: String(ev.url || ''), title: title, open: true, head: head, sub: sub, cardEl: el, saved: false };
+    return true;
+  }
+  if (kind === 'done') {
+    const pend = WEB_SHEET_PENDING;
+    if (WEB_SHEET) WEB_SHEET.open = false;
+    const siteName = webSheetSite({ title: (WEB_SHEET && WEB_SHEET.title) || ev.title, host: host });
+    const head = '🔐 ' + siteName + ' 로그인 확인 중…';
+    const sub = host || (WEB_SHEET && WEB_SHEET.host) || '';
+    webSheetUpdate(head, sub, null, { open: false });
+    webAgentSoon(() => { try { webSheetResumeAfterDone(ev, pend); } catch (e) { console.error(e); } });
+    return true;
+  }
+  if (kind === 'cancelled') {
+    WEB_SHEET_PENDING = null;   // 대기 작업을 깔끔하게 비운다
+    webSheetUpdate('🔐 로그인을 취소했어요', host || (WEB_SHEET && WEB_SHEET.host) || '', null, { open: false });
+    return true;
+  }
+  if (kind === 'saved') {
+    const u = String(ev.user || '');
+    if (ev.ok === false) { bot('🔐 ' + (host || '사이트') + ' 로그인 정보를 저장하지 못했어요.', { quiet: true }); return true; }
+    if (WEB_SHEET) {
+      WEB_SHEET.saved = true;
+      WEB_SHEET.sub = (host || '사이트') + (u ? ' · ' + u : '') + ' 저장됨 — 다음부터 자동으로 채워요';
+      const dom = webSheetDomCard();
+      if (dom) webSheetRender(dom, WEB_SHEET.head, WEB_SHEET.sub, null);
+    }
+    bot('🔐 ' + (host || '사이트') + ' 로그인 정보를 저장했어요' + (u ? ' (' + u + ')' : '') + '. 다음부터 자동으로 채워요.', { quiet: true });
+    return true;
+  }
+  return false;
+}
+window.__scWebSheet = function (ev) { try { return scWebSheetEvent(ev); } catch (e) { return false; } };
+window.__scWebSheetInfo = function () {
+  return { sheet: WEB_SHEET ? { host: WEB_SHEET.host, title: WEB_SHEET.title, open: !!WEB_SHEET.open, head: WEB_SHEET.head, sub: WEB_SHEET.sub, saved: !!WEB_SHEET.saved } : null, pending: WEB_SHEET_PENDING || null };
+};
 
 /* ───── 사람처럼 브라우저 조작: "브라우저로 …" / "웹으로 …" / "인터넷에서 …" → 폰 안의 숨은 브라우저를 AI 가 한 동작씩 조작(앱을 닫아도 계속) ───── */
 const WEB_RE = /^(?:웹|브라우저|인터넷)\s*(?:으로|로|에서)\s*(.{3,})$/;

@@ -294,6 +294,15 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** WebAgent 로그인 시트 이벤트(window.__scWebSheet)를 화면으로 전달 — show / done / cancelled / saved */
+    void scWebSheetEvent(final String json) {
+        final WebView w = web;
+        if (w == null || json == null) return;
+        w.post(new Runnable() { @Override public void run() {
+            try { w.evaluateJavascript("window.__scWebSheet&&window.__scWebSheet(" + json + ")", null); } catch (Throwable ignore) {}
+        } });
+    }
+
     /** 브라우저에서 구글 로그인을 마치고 kr.simtools.launcher://auth?... 로 돌아온 경우 세션을 저장하고 화면에 알린다 */
     private void handleAuth(Intent i) {
         if (i == null) return;

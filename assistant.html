@@ -305,12 +305,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:2147483000;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=528" defer></script>
+<script src="appmenu.js?v=529" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=528;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=529;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;window.__scLap=function(){var b=document.querySelector('.bar');if(!b||document.getElementById('scLap'))return;b.classList.add('scsolo');var e=document.createElement('span');e.id='scLap';e.className='sclap';e.title='쏘쿨';e.innerHTML='<span class="scstage"><img class="scidle" src="socool-idle.gif" alt="쏘쿨"><img class="scwork" src="socool-laptop-transparent.gif" alt="쏘쿨 작업 중"></span>';b.appendChild(e);var q=document.createElement('span');q.id='scPill';q.className='scpill';q.setAttribute('role','status');q.setAttribute('aria-live','polite');q.innerHTML='<span class="sctxt"></span><span class="scdots"><i></i><i></i><i></i></span>';b.appendChild(q);};window.__scState=function(t){var e=document.getElementById('scLap'),q=document.getElementById('scPill');if(!e||!q)return;var w=!!t;if(e.classList.contains('work')!==w){e.classList.toggle('work',w);e.title=w?'쏘쿨 작업 중':'쏘쿨';}var x=q.querySelector('.sctxt');if(x&&x.textContent!==(t||''))x.textContent=t||'';if(q.classList.contains('on')!==w)q.classList.toggle('on',w);};document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';window.__scLap();var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=528" defer></script>
+<script src="sync.js?bg=1&v=529" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -5656,6 +5656,7 @@ function webAgentLoginsCard() {
 }
 /* 주요 사이트 별칭: 말로 사이트 이름만 해도 바로 열 수 있게 (위에서부터 먼저 맞는 것) */
 const WEB_AGENT_SITES = [
+  [/(쿠팡|coupang).{0,15}(배송|주문|택배|배달|도착|로켓\s*배송|주문\s*목록|주문\s*내역|언제\s*와)/i, 'https://mc.coupang.com/ssr/desktop/order/list', '쿠팡 주문·배송', 'account'],
   [/(네이버\s*(?:신규|새|받은|안\s*읽은)?\s*메일|네이버메일|신규\s*메일|새\s*메일|받은\s*메일)/, 'https://mail.naver.com', '네이버 메일', 'mail'],
   [/(^|\s)다음(\s*(메일함|메일|우편))?(\s|$)|카카오\s*메일|카카오메일|daum/i, 'https://mail.daum.net', '다음 메일', 'mail'],
   [/(네이버|naver)/i, 'https://nid.naver.com/nidlogin.login', '네이버', 'login'],
@@ -5685,7 +5686,7 @@ function webAgentLoginPage(st, rd) {
   if (/nidlogin|\/login\b|login\.|signin|sign-in/.test(u)) return true;
   const tx = String((rd && rd.text) || '');
   if (!tx || tx.length > 1500) return false;   // 긴 본문은 이미 내용이 있는 페이지로 본다
-  return /(로그인|아이디|비밀번호)/.test(tx) && !/(받은\s*편지함|메일함|받은\s*메일|신규\s*메일|새\s*메일|보낸\s*사람|보낸\s*이|제목|읽지\s*않|안\s*읽은|쪽지함)/.test(tx);
+  return /(로그인|아이디|비밀번호)/.test(tx) && !/(받은\s*편지함|메일함|받은\s*메일|신규\s*메일|새\s*메일|보낸\s*사람|보낸\s*이|제목|읽지\s*않|안\s*읽은|쪽지함|주문\s*목록|주문목록|배송\s*조회|배송조회|배송중|배송\s*중|배송완료|배송\s*완료|도착\s*예정|도착예정|주문\s*상세|주문상세|결제\s*금액|결제금액|구매\s*내역|구매내역)/.test(tx);
 }
 const WEB_AGENT_WAIT = 2300;   // 열고 나서 화면(로그인/본문)을 확인할 때까지 기다리는 시간(ms)
 function webAgentSoon(fn) { let w = WEB_AGENT_WAIT; try { if (window && +window.SimWebAgentWaitMs > 0) w = +window.SimWebAgentWaitMs; } catch (e) {} setTimeout(fn, w); }
@@ -5702,41 +5703,51 @@ function webAgentLoginCard(host, u) {
   bot(h + ' 로그인 화면을 열었어요. 여기서 직접 로그인하거나 [🔐 저장된 계정 입력]을 누르세요. 다 하시면 [완료]를 누르면 돼요.',
     { btns: webAgentGuideBtns(h) });
 }
-function webAgentLoginGuide(host, isMail, name) {
+function webAgentReadKind(kind, url) {   // 읽기 화면 종류: mail(📬) · account(📦) · read
+  if (kind === 'mail' || kind === 'account') return kind;
+  if (kind === true) return 'mail';
+  return /mail\.naver\.com|mail\.daum\.net/i.test(String(url || '')) ? 'mail' : 'read';
+}
+function webAgentLoginGuide(host, kind, name) {
   const h = host || name || '사이트';
-  WEB_SHEET_PENDING = { name: name || h, host: h, isMail: !!isMail, kind: isMail ? 'mail' : 'read' };   // [완료] 후 자동으로 이어서 확인할 대기 작업
-  const btns = webAgentGuideBtns(h).concat([{ label: isMail ? '📬 로그인 완료 · 메일 다시 읽기' : '🔄 로그인 완료 · 다시 읽기', fn: () => webAgentReadAgain(h, isMail, name) }]);
+  const k = webAgentReadKind(kind);
+  WEB_SHEET_PENDING = { name: name || h, host: h, isMail: k === 'mail', kind: k };   // [완료] 후 자동으로 이어서 확인할 대기 작업
+  const lbl = k === 'mail' ? '📬 로그인 완료 · 메일 다시 읽기' : k === 'account' ? '📦 로그인 완료 · 주문·배송 다시 읽기' : '🔄 로그인 완료 · 다시 읽기';
+  const btns = webAgentGuideBtns(h).concat([{ label: lbl, fn: () => webAgentReadAgain(h, k, name) }]);
   bot(h + " 로그인 화면을 열었어요. 직접 로그인(또는 [🔐 저장된 계정 입력]) 하신 뒤 [완료]를 누르면 자동으로 이어서 확인해요. 또는 다시 '조회해줘'라고 말씀해 주세요.", { btns: btns });
 }
-function webAgentShowRead(name, rd, host, isMail) {
+function webAgentShowRead(name, rd, host, kind) {
   WEB_SHEET_PENDING = null;   // 화면을 읽었으면 대기 작업은 끝
+  const k = webAgentReadKind(kind);
   const tx = webAgentCleanText((rd && rd.text) || '').slice(0, 1200);
   const btns = [{ label: '🌐 화면 열기', primary: true, fn: () => webAgentShow(host || '') }];
   const nm = name || host || '화면';
   if (!tx) { bot(nm + ' 화면은 열렸는데 읽을 내용을 찾지 못했어요. [🌐 화면 열기]로 직접 확인해 주세요.', { btns: btns }); return; }
   bot(nm + ' 내용이에요.\n' + tx,
-    { html: '<b>' + (isMail ? '📬 ' : '') + esc(nm) + '</b><div style="white-space:pre-wrap;margin-top:4px">' + esc(tx) + '</div><span class="sub">화면에서 읽은 글자 그대로예요 (앞 1,200자).</span>', btns: btns });
+    { html: '<b>' + (k === 'mail' ? '📬 ' : k === 'account' ? '📦 ' : '') + esc(nm) + '</b><div style="white-space:pre-wrap;margin-top:4px">' + esc(tx) + '</div><span class="sub">화면에서 읽은 글자 그대로예요 (앞 1,200자).</span>', btns: btns });
 }
-function webAgentReadAgain(host, isMail, name) {
+function webAgentReadAgain(host, kind, name) {
   const st = webAgentState() || {}, rd = webAgentRead(4000) || {};
   const h = st.host || rd.host || host || '';
-  if (webAgentLoginPage(st, rd)) { webAgentShow(h); webAgentLoginGuide(h || host, isMail, name); return; }
-  webAgentShowRead(name || (isMail ? '네이버 메일' : h), rd, h, isMail);
+  const k = webAgentReadKind(kind, st.url || rd.url || '');
+  if (webAgentLoginPage(st, rd)) { webAgentShow(h); webAgentLoginGuide(h || host, k, name); return; }
+  webAgentShowRead(name || (k === 'mail' ? '네이버 메일' : h), rd, h, k);
 }
 function webAgentAfterOpen(site, host) {
   const st = webAgentState() || {}, rd = webAgentRead(4000) || {};
   const st2 = (st && st.ok !== false) ? st : {}, rd2 = (rd && rd.ok !== false) ? rd : {};
   const h = st2.host || rd2.host || host || '';
   const name = (site && site.name) || h || '화면';
-  const isMail = !!(site && site.kind === 'mail');
-  if (webAgentLoginPage(st2, rd2)) { webAgentShow(h); webAgentLoginGuide(h || name, isMail, name); return; }
-  webAgentShowRead(name, rd2, h, isMail);
+  const kind = webAgentReadKind(site && site.kind, (site && site.url) || st2.url || rd2.url || '');
+  if (webAgentLoginPage(st2, rd2)) { webAgentShow(h); webAgentLoginGuide(h || name, kind, name); return; }
+  webAgentShowRead(name, rd2, h, kind);
 }
 function webAgentTap(name, url, kind) {
   const r = webAgentOpen(url);
   if (!r.ok) return toast(r.error || '열지 못했어요');
   const host = r.host || name;
-  if (kind === 'mail') { webAgentSoon(() => webAgentAfterOpen({ name: name, url: url, kind: 'mail' }, host)); return; }
+  const k = webAgentReadKind(kind, url);
+  if (k !== 'read') { webAgentSoon(() => webAgentAfterOpen({ name: name, url: url, kind: k }, host)); return; }
   webAgentShow(host);
   webAgentLoginCard(host, url);
 }
@@ -5745,10 +5756,10 @@ function webAgentOpenFlow(text, url, site) {
   if (!r.ok) { bot('주소를 열지 못했어요: ' + (r.error || '알 수 없는 오류')); return true; }
   const host = r.host || (site && site.name) || url;
   const name = (site && site.name) || host;
-  const isMail = !!(site && site.kind === 'mail') || /mail\.naver\.com|mail\.daum\.net/i.test(url);
+  const kind = webAgentReadKind(site && site.kind, url);
   const loginWord = /(로그인|접속|들어가)/.test(text);
-  const doRead = isMail || (!loginWord && /(조회|확인|메일|우편|읽어|보여|가져|체크)/.test(text));
-  if (doRead) { webAgentSoon(() => webAgentAfterOpen({ name: name, url: url, kind: isMail ? 'mail' : 'read' }, host)); return true; }
+  const doRead = kind !== 'read' || (!loginWord && /(조회|확인|메일|우편|읽어|보여|가져|체크)/.test(text));
+  if (doRead) { webAgentSoon(() => webAgentAfterOpen({ name: name, url: url, kind: kind }, host)); return true; }
   webAgentShow(host);
   webAgentLoginCard(host, url);
   return true;
@@ -5766,8 +5777,10 @@ function webAgentCmd(text) {
   const site = webAgentFindSite(t);
   const loginish = /(로그인|접속|들어가|들어가서|열어|열어서|띄워|화면\s*열|창\s*열|브라우저|사이트\s*열|페이지\s*열)/.test(t);
   const readish = /(조회|확인|메일|우편|읽어|보여|가져|체크)/.test(t);
+  const accountWord = /(주문|배송|택배|내역|결제|청구|요금|계약|포인트|쿠폰|장바구니|납부|예약|잔액|사용량|마이|계정|명세|영수증|고지서|한도|승인|거래)/.test(t);   // 내 계정 데이터 조회 의도
+  const shopPriceQuery = /(가격|최저가|얼마|사양|스펙|검색|추천|비교)/.test(t) && !accountWord;
   if (um && (loginish || readish) && t.length <= 90) { let u = um[1]; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; return webAgentOpenFlow(t, u, { name: '', kind: '' }); }
-  if (site && t.length <= 60 && (site.kind === 'mail' || loginish)) return webAgentOpenFlow(t, site.url, site);
+  if (site && t.length <= 60 && (site.kind === 'mail' || site.kind === 'account' || loginish || (readish && accountWord && !shopPriceQuery))) return webAgentOpenFlow(t, site.url, site);
   /* (c) 사이트 이름 없는 로그인 요청: "로그인 해 줄께"·"로그인할게"·"로그인 시켜줘"·"로그인창 띄워"·"웹 로그인" */
   if (WEB_AGENT_LOGIN_RE.test(t)) {
     const st = webAgentState() || {};
@@ -5870,11 +5883,11 @@ function webSheetResumeAfterDone(ev, pend) {
   }
   if (pend) {
     const nm = pend.name || site;
-    const isMail = !!(pend.isMail || pend.kind === 'mail');
+    const pk = webAgentReadKind(pend.kind === 'account' ? 'account' : (pend.isMail || pend.kind === 'mail') ? 'mail' : 'read', url);
     WEB_SHEET_PENDING = null;
     webSheetUpdate('🔐 로그인 확인됨', (h ? h + ' · ' : '') + '페이지를 다시 읽었어요', null, { open: false });
-    webAgentShowRead(nm, rd, h, isMail);
-    return { resumed: true, login: false, host: h, url: url, kind: isMail ? 'mail' : 'read' };
+    webAgentShowRead(nm, rd, h, pk);
+    return { resumed: true, login: false, host: h, url: url, kind: pk };
   }
   const okLogin = !!(ev && ev.loggedHint);
   webSheetUpdate(okLogin ? '🔐 로그인 확인됨' : '🔐 로그인 창을 닫았어요', (h || url), null, { open: false });

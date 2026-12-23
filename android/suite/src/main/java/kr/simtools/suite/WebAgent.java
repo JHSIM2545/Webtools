@@ -9,10 +9,12 @@ import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -30,9 +32,12 @@ import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -59,6 +64,13 @@ import java.util.regex.Pattern;
  *  - 시트를 열어 둔 동안에는 네이티브가 주기적으로 evaluateJavascript 로 입력칸 값을 "읽어" 임시 메모리에만
  *    보관한다(평문은 로그·이벤트·토스트·JS 어디에도 내보내지 않는다). 시트를 닫거나 취소하면 즉시 지운다.
  *  - http/https 주소만 열고, 내부망·로컬 주소는 막는다. 시트 창은 FLAG_SECURE(화면 캡처 방지).
+ *
+ * 간편 로그인 대체 화면:
+ *  - show() 기본은 사이트의 날것 로그인 페이지 대신 쏘쿨 전용 디자인 Dialog(간편 로그인)를 먼저 띄운다.
+ *    입력한 아이디·비밀번호는 네이티브 EditText 에만 머물며, [로그인]을 누르면 https + 도메인 일치를 확인한 뒤
+ *    evaluateJavascript 로 입력·제출하고 결과를 판정한다(성공 → 저장 후 done 이벤트 / 추가 인증 → 웹 시트 전환 /
+ *    실패 → 인라인 안내 후 재시도).
+ *  - 웹 시트와 간편 화면은 서로 [웹 화면으로 직접 로그인] · [간편 로그인] 버튼으로 오간다.
  */
 final class WebAgent {
 
@@ -77,6 +89,23 @@ final class WebAgent {
     private volatile boolean loading;
     private volatile String pageTitle = "";
     private volatile boolean destroyed;
+
+    /* 쏘쿨 전용 간편 로그인 대체 화면(Dialog) 상태 — UI 스레드에서만 다룬다 */
+    private volatile Dialog nativeDlg;
+    private volatile boolean nativeVisible;
+    private TextView nTitleTv, nHostTv, nBannerTv, nMsgTv;
+    private EditText nIdEt, nPwEt;
+    private CheckBox nSaveCb;
+    private Button nLoginBtn, nCancelBtn, nWebBtn, nTogglePwBtn;
+    private ProgressBar nSpin;
+    private volatile String nativeOutcome = null;     // "done" | "cancelled" | "switch"
+    private volatile boolean nativeSwitchToWeb = false;   // 간편 화면 → 웹 시트 전환 중
+    private volatile boolean webSwitchToNative = false;   // 웹 시트 → 간편 화면 전환 중
+    private volatile String webNotice = "";          // 웹 시트 상단 안내 덮어쓰기(추가 인증 등)
+    private volatile String lastOpenedUrl = "";      // jOpen 으로 요청한 주소(로딩 직후 wv.getUrl() 이 빌 때 대신 씀)
+    private volatile boolean nativeBusy = false;
+    private volatile int nativeJob = 0;
+    private volatile boolean nPwShown = false;
 
     /* 시트 상태 (UI 스레드에서만 다룬다) */
     private volatile String sheetReqTitle = "";
@@ -108,7 +137,10 @@ final class WebAgent {
         Bridge(WebAgent a) { this.a = a; }
 
         @JavascriptInterface public String open(String url) { return a.jOpen(url); }
-        @JavascriptInterface public String show(String title) { return a.jShow(title); }
+        /* show() 는 쏘쿨 전용 '간편 로그인' 대체 화면을 먼저 띄운다. 웹 화면이 필요하면 showWeb(), 명시적으로 간편 화면은 showNative() */
+        @JavascriptInterface public String show(String title) { return a.jShow(title, "native"); }
+        @JavascriptInterface public String showNative(String title) { return a.jShow(title, "native"); }
+        @JavascriptInterface public String showWeb(String title) { return a.jShow(title, "web"); }
         @JavascriptInterface public String hide() { return a.jHide(); }
         @JavascriptInterface public String state() { return a.jState(); }
         @JavascriptInterface public String readText(String maxLen) { return a.jReadText(maxLen); }
@@ -391,8 +423,58 @@ final class WebAgent {
         return b;
     }
 
+    /** 지금 페이지 주소 (로딩 직후라 비어 있으면 마지막으로 요청한 주소) */
+    private String currentUrl() {
+        String u = "";
+        try { u = wv == null || wv.getUrl() == null ? "" : wv.getUrl(); } catch (Throwable ignore) {}
+        if (u == null || u.isEmpty() || "about:blank".equals(u)) u = lastOpenedUrl == null ? "" : lastOpenedUrl;
+        return u == null ? "" : u;
+    }
+
+    private GradientDrawable roundBg(String fill, int radiusDp) {
+        float dp = act.getResources().getDisplayMetrics().density;
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(Color.parseColor(fill));
+        g.setCornerRadius(radiusDp * dp);
+        return g;
+    }
+
+    private GradientDrawable outlineBg(String fill, String stroke, int radiusDp) {
+        float dp = act.getResources().getDisplayMetrics().density;
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(Color.parseColor(fill));
+        g.setCornerRadius(radiusDp * dp);
+        g.setStroke(Math.max(1, (int) dp), Color.parseColor(stroke));
+        return g;
+    }
+
+    /** 쏘쿨 톤의 둥근 버튼(외부 라이브러리 없이 View 로만) */
+    private Button mkRound(String text, String fill, String stroke, int fg, float sp, int hDp, int rDp) {
+        float dp = act.getResources().getDisplayMetrics().density;
+        Button b = mkBtn(text, fill, fg, sp, hDp);
+        b.setBackground(outlineBg(fill, stroke == null ? fill : stroke, rDp));
+        b.setPadding((int) (10 * dp), 0, (int) (10 * dp), 0);
+        return b;
+    }
+
+    private EditText mkInput(String hint, int inputType, float sp) {
+        float dp = act.getResources().getDisplayMetrics().density;
+        EditText e = new EditText(act);
+        e.setHint(hint);
+        e.setHintTextColor(Color.parseColor("#64748B"));
+        e.setTextColor(Color.parseColor("#F8FAFC"));
+        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        e.setSingleLine(true);
+        e.setInputType(inputType);
+        e.setBackground(outlineBg("#0F172A", "#2A3A55", 14));
+        e.setPadding((int) (14 * dp), (int) (12 * dp), (int) (14 * dp), (int) (12 * dp));
+        e.setMinHeight((int) (50 * dp));
+        return e;
+    }
+
     private void showSheet(String title) {   // UI 스레드에서만
         if (destroyed || act == null || act.isFinishing()) return;
+        if (nativeDlg != null && nativeDlg.isShowing()) { switchNativeToWeb(""); return; }   // 간편 화면이 열려 있으면 웹 시트로 전환
         if (sheet != null && sheet.isShowing()) {   // 이미 열려 있으면 제목/안내만 갱신하고 중복 Dialog 를 띄우지 않는다
             if (title != null && !title.trim().isEmpty()) sheetReqTitle = title.trim();
             refreshBar();
@@ -408,6 +490,8 @@ final class WebAgent {
             closeUrl = ""; closeTitle = "";
             lastPromptKey = null;
             clearCaptured();
+            final String notice = nullToEmpty(webNotice);   // 추가 인증 등으로 간편 화면에서 넘어올 때 상단 안내
+            webNotice = "";
 
             Dialog d = new Dialog(a, android.R.style.Theme_DeviceDefault_Light_NoActionBar_Fullscreen);
             LinearLayout root = new LinearLayout(a);
@@ -474,14 +558,25 @@ final class WebAgent {
             prog.setVisibility(loading ? View.VISIBLE : View.GONE);
             root.addView(prog, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(2, (int) (2 * dp))));
 
-            /* 3) 컴팩트 안내 배너 */
+            /* 3) 컴팩트 안내 배너 + [간편 로그인] 복귀 버튼 */
+            LinearLayout guideRow = new LinearLayout(a);
+            guideRow.setOrientation(LinearLayout.HORIZONTAL);
+            guideRow.setGravity(Gravity.CENTER_VERTICAL);
+            guideRow.setBackgroundColor(Color.parseColor(notice.isEmpty() ? "#EEF6FF" : "#FEF3C7"));
+            guideRow.setPadding((int) (12 * dp), (int) (6 * dp), (int) (8 * dp), (int) (6 * dp));
             guideTv = new TextView(a);
             guideTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-            guideTv.setTextColor(Color.parseColor("#334155"));
-            guideTv.setBackgroundColor(Color.parseColor("#EEF6FF"));
-            guideTv.setPadding((int) (12 * dp), (int) (7 * dp), (int) (12 * dp), (int) (7 * dp));
-            guideTv.setText(GUIDE_BASE);
-            root.addView(guideTv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            guideTv.setTextColor(Color.parseColor(notice.isEmpty() ? "#334155" : "#78350F"));
+            guideTv.setText(notice.isEmpty() ? GUIDE_BASE : notice);
+            guideRow.addView(guideTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            Button simpleBtn = mkBtn("간편 로그인", "#0F1420", Color.parseColor("#7DD3FC"), 11f, 32);
+            simpleBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                if (sheet != null) { webSwitchToNative = true; closingReason = null; hideSheet(); }   // 웹 시트 → 쏘쿨 간편 로그인 화면
+            } });
+            LinearLayout.LayoutParams sbp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sbp.leftMargin = (int) (8 * dp);
+            guideRow.addView(simpleBtn, sbp);
+            root.addView(guideRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
             /* 4) WebView 자리(같은 백그라운드 WebView 를 옮겨 붙인다) */
             sheetHost = new FrameLayout(a);
@@ -547,16 +642,592 @@ final class WebAgent {
             d.show();
             if (dw != null) dw.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
             try { if (wv != null) wv.requestFocus(); } catch (Throwable ignore) {}
-            emitShow(false);
+            emitShow(false, !notice.isEmpty());
             ui.removeCallbacks(capPoll);
             ui.postDelayed(capPoll, 600);
         } catch (Throwable ignore) {}
     }
 
+    /* ───── 쏘쿨 전용 간편 로그인 대체 화면: 디자인된 네이티브 Dialog ───── */
+    private void showNativeMsg(String text, boolean unused) {
+        try { if (nMsgTv != null) { nMsgTv.setText(text); nMsgTv.setVisibility(View.VISIBLE); } } catch (Throwable ignore) {}
+    }
+
+    private void doRefreshNativeBar() {
+        try {
+            String url = currentUrl();
+            String host = VaultStore.normalizeHost(url);
+            if (nTitleTv != null) nTitleTv.setText(headerTitle(host, pageTitle));
+            if (nHostTv != null) nHostTv.setText(host.isEmpty() ? "사이트 주소를 확인하는 중…" : "🔒 " + host);
+        } catch (Throwable ignore) {}
+    }
+
+    private void refreshNativeBar() {
+        if (Looper.myLooper() == Looper.getMainLooper()) { doRefreshNativeBar(); return; }
+        ui.post(new Runnable() { @Override public void run() { doRefreshNativeBar(); } });
+    }
+
+    private void emitNativeShow(boolean updated) {
+        try {
+            String url = currentUrl();
+            String host = VaultStore.normalizeHost(url);
+            boolean https = url.startsWith("https://");
+            String dt = headerTitle(host, pageTitle);
+            String vh = host.isEmpty() ? "" : findVaultHost(host);
+            boolean has = !vh.isEmpty();
+            String su = "";
+            if (has) { try { su = nullToEmpty(VaultStore.getUser(appCtx, vh)); } catch (Throwable ignore) {} }
+            JSONObject o = new JSONObject();
+            o.put("event", "show").put("host", host).put("url", url).put("title", dt).put("updated", updated)
+             .put("hasLogin", has).put("savedUser", su).put("https", https).put("mode", "native").put("auth", false);
+            emitSheet(o);
+        } catch (Throwable ignore) {}
+    }
+
+    private void emitDone(String host, String url, String title, boolean loggedHint, String savedUser) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("event", "done").put("host", nullToEmpty(host)).put("url", nullToEmpty(url)).put("title", nullToEmpty(title))
+             .put("loggedHint", loggedHint).put("https", nullToEmpty(url).startsWith("https://"))
+             .put("savedUser", nullToEmpty(savedUser)).put("mode", "native");
+            emitSheet(o);
+        } catch (Exception ignore) {}
+    }
+
+    /** 간편 로그인 화면 → 웹 시트로 전환 (UI 스레드 전용) */
+    private void switchNativeToWeb(final String notice) {
+        webNotice = notice == null ? "" : notice;
+        nativeOutcome = "switch";
+        nativeSwitchToWeb = true;
+        nativeBusy = false;
+        nativeJob++;
+        if (nPwEt != null) nPwEt.setText("");
+        if (nativeDlg != null) { try { nativeDlg.dismiss(); } catch (Throwable ignore) {} }
+        else { nativeVisible = false; showSheet(sheetReqTitle); }
+    }
+
+    private void onNativeDismissed() {   // UI 스레드
+        String outcome = nativeOutcome;
+        nativeOutcome = null;
+        boolean was = nativeVisible;
+        nativeVisible = false;
+        nativeBusy = false;
+        nativeJob++;
+        String url = currentUrl();
+        String host = VaultStore.normalizeHost(url);
+        String title = headerTitle(host, pageTitle);
+        nativeDlg = null;
+        try { if (nPwEt != null) nPwEt.setText(""); } catch (Throwable ignore) {}
+        nTitleTv = null; nHostTv = null; nBannerTv = null; nMsgTv = null;
+        nIdEt = null; nPwEt = null; nSaveCb = null; nLoginBtn = null; nCancelBtn = null; nWebBtn = null; nTogglePwBtn = null; nSpin = null;
+        if (!was) return;
+        if ("switch".equals(outcome)) {
+            boolean toWeb = nativeSwitchToWeb;
+            nativeSwitchToWeb = false;
+            if (toWeb) showSheet(sheetReqTitle);
+            return;
+        }
+        clearCaptured();
+        if ("done".equals(outcome)) return;   // 로그인 성공 — 작업 스레드가 done 이벤트를 보낸다
+        try {
+            JSONObject o = new JSONObject();
+            o.put("event", "cancelled").put("host", host).put("url", url == null ? "" : url)
+             .put("title", title == null ? "" : title).put("mode", "native");
+            emitSheet(o);
+        } catch (Exception ignore) {}
+    }
+
+    private void showNativeSheet(final String title) {   // UI 스레드에서만
+        if (destroyed || act == null || act.isFinishing()) return;
+        if (title != null && !title.trim().isEmpty()) sheetReqTitle = title.trim();
+        if (!ensure()) return;
+        if (nativeDlg != null && nativeDlg.isShowing()) { refreshNativeBar(); emitNativeShow(true); return; }
+        if (sheet != null && sheet.isShowing()) {   // 웹 시트가 열려 있으면 닫고 간편 화면으로 전환
+            webSwitchToNative = true; closingReason = null; hideSheet(); return;
+        }
+        try {
+            final Activity a = act;
+            final float dp = a.getResources().getDisplayMetrics().density;
+            nativeOutcome = null;
+            nativeBusy = false;
+            nativeJob++;
+            nPwShown = false;
+            closingReason = null;
+            clearCaptured();
+
+            String url = currentUrl();
+            String host = VaultStore.normalizeHost(url);
+            String vh = host.isEmpty() ? "" : findVaultHost(host);
+            String su = "";
+            if (!vh.isEmpty()) { try { su = nullToEmpty(VaultStore.getUser(appCtx, vh)); } catch (Throwable ignore) {} }
+
+            Dialog d = new Dialog(a, android.R.style.Theme_DeviceDefault_NoActionBar);
+            ScrollView sv = new ScrollView(a);
+            sv.setFillViewport(true);
+            sv.setBackgroundColor(Color.parseColor("#0F1420"));
+            LinearLayout root = new LinearLayout(a);
+            root.setOrientation(LinearLayout.VERTICAL);
+            int padH = (int) (20 * dp);
+            root.setPadding(padH, (int) (20 * dp), padH, (int) (20 * dp));
+            sv.addView(root, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            /* 1) 헤더: 쏘쿨 간편 로그인 + 사이트 제목 | ✕ */
+            LinearLayout head = new LinearLayout(a);
+            head.setOrientation(LinearLayout.HORIZONTAL);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout titles = new LinearLayout(a);
+            titles.setOrientation(LinearLayout.VERTICAL);
+            TextView kicker = new TextView(a);
+            kicker.setText("쏘쿨 간편 로그인");
+            kicker.setTextColor(Color.parseColor("#38BDF8"));
+            kicker.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+            kicker.setTypeface(Typeface.DEFAULT_BOLD);
+            titles.addView(kicker, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            nTitleTv = new TextView(a);
+            nTitleTv.setTextColor(Color.parseColor("#F8FAFC"));
+            nTitleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f);
+            nTitleTv.setTypeface(Typeface.DEFAULT_BOLD);
+            nTitleTv.setSingleLine(true);
+            nTitleTv.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tlp.topMargin = (int) (3 * dp);
+            titles.addView(nTitleTv, tlp);
+            head.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            nCancelBtn = mkRound("✕", "#182033", null, Color.parseColor("#CBD5E1"), 15f, 40, 20);
+            nCancelBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                nativeOutcome = "cancelled";
+                if (nPwEt != null) nPwEt.setText("");
+                if (nativeDlg != null) { try { nativeDlg.dismiss(); } catch (Throwable ignore) {} }
+            } });
+            head.addView(nCancelBtn, new LinearLayout.LayoutParams((int) (40 * dp), (int) (40 * dp)));
+            root.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            /* 2) 카드(#182033, 22dp) — 보안 배지·상태 배너·입력칸·버튼 */
+            LinearLayout card = new LinearLayout(a);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(roundBg("#182033", 22));
+            int cp = (int) (18 * dp);
+            card.setPadding(cp, cp, cp, cp);
+            LinearLayout.LayoutParams clp2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            clp2.topMargin = (int) (18 * dp);
+            root.addView(card, clp2);
+
+            nHostTv = new TextView(a);
+            nHostTv.setTextColor(Color.parseColor("#94A3B8"));
+            nHostTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+            nHostTv.setSingleLine(true);
+            nHostTv.setEllipsize(TextUtils.TruncateAt.END);
+            card.addView(nHostTv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            TextView badgeSub = new TextView(a);
+            badgeSub.setText("비밀번호는 이 폰의 암호화 금고에만 저장돼요.");
+            badgeSub.setTextColor(Color.parseColor("#94A3B8"));
+            badgeSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            LinearLayout.LayoutParams bslp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            bslp.topMargin = (int) (4 * dp);
+            card.addView(badgeSub, bslp);
+
+            nBannerTv = new TextView(a);
+            nBannerTv.setTextColor(Color.parseColor("#7DD3FC"));
+            nBannerTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+            nBannerTv.setBackground(roundBg("#0B2A3A", 12));
+            nBannerTv.setPadding((int) (12 * dp), (int) (9 * dp), (int) (12 * dp), (int) (9 * dp));
+            nBannerTv.setText("저장된 계정을 불러왔어요");
+            nBannerTv.setVisibility(su.isEmpty() ? View.GONE : View.VISIBLE);
+            LinearLayout.LayoutParams bnlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            bnlp.topMargin = (int) (14 * dp);
+            card.addView(nBannerTv, bnlp);
+
+            nMsgTv = new TextView(a);
+            nMsgTv.setTextColor(Color.parseColor("#FCA5A5"));
+            nMsgTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+            nMsgTv.setBackground(outlineBg("#3B1D1D", "#7F1D1D", 12));
+            nMsgTv.setPadding((int) (12 * dp), (int) (9 * dp), (int) (12 * dp), (int) (9 * dp));
+            nMsgTv.setVisibility(View.GONE);
+            LinearLayout.LayoutParams mglp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            mglp.topMargin = (int) (10 * dp);
+            card.addView(nMsgTv, mglp);
+
+            TextView idLbl = new TextView(a);
+            idLbl.setText("아이디 / 이메일 / 휴대폰 번호");
+            idLbl.setTextColor(Color.parseColor("#94A3B8"));
+            idLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            LinearLayout.LayoutParams idlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            idlp.topMargin = (int) (18 * dp);
+            card.addView(idLbl, idlp);
+            nIdEt = mkInput("아이디를 입력하세요", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, 14.5f);
+            if (!su.isEmpty()) nIdEt.setText(su);
+            LinearLayout.LayoutParams ielp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ielp.topMargin = (int) (6 * dp);
+            card.addView(nIdEt, ielp);
+
+            TextView pwLbl = new TextView(a);
+            pwLbl.setText("비밀번호");
+            pwLbl.setTextColor(Color.parseColor("#94A3B8"));
+            pwLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            LinearLayout.LayoutParams pwlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            pwlp.topMargin = (int) (14 * dp);
+            card.addView(pwLbl, pwlp);
+            LinearLayout pwRow = new LinearLayout(a);
+            pwRow.setOrientation(LinearLayout.HORIZONTAL);
+            pwRow.setGravity(Gravity.CENTER_VERTICAL);
+            nPwEt = mkInput("비밀번호를 입력하세요", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD, 14.5f);
+            pwRow.addView(nPwEt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            nTogglePwBtn = mkRound("표시", "#0F172A", "#2A3A55", Color.parseColor("#94A3B8"), 12f, 50, 12);
+            LinearLayout.LayoutParams tglp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (int) (50 * dp));
+            tglp.leftMargin = (int) (8 * dp);
+            pwRow.addView(nTogglePwBtn, tglp);
+            nTogglePwBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                nPwShown = !nPwShown;
+                if (nPwEt != null) {
+                    int pos = nPwEt.getSelectionEnd();
+                    nPwEt.setInputType(nPwShown
+                            ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+                            : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD));
+                    try { nPwEt.setSelection(Math.min(Math.max(pos, 0), nPwEt.getText().length())); } catch (Throwable ignore) {}
+                }
+                if (nTogglePwBtn != null) nTogglePwBtn.setText(nPwShown ? "숨김" : "표시");
+            } });
+            LinearLayout.LayoutParams pwrlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            pwrlp.topMargin = (int) (6 * dp);
+            card.addView(pwRow, pwrlp);
+
+            nSaveCb = new CheckBox(a);
+            nSaveCb.setText("이 폰 금고에 로그인 정보 저장");
+            nSaveCb.setTextColor(Color.parseColor("#CBD5E1"));
+            nSaveCb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+            nSaveCb.setChecked(true);
+            try { nSaveCb.setButtonTintList(ColorStateList.valueOf(Color.parseColor("#38BDF8"))); } catch (Throwable ignore) {}
+            nSaveCb.setPadding(0, 0, 0, 0);
+            LinearLayout.LayoutParams cblp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cblp.topMargin = (int) (12 * dp);
+            card.addView(nSaveCb, cblp);
+
+            FrameLayout loginWrap = new FrameLayout(a);
+            nLoginBtn = mkRound("로그인", "#38BDF8", null, Color.parseColor("#0B1220"), 15.5f, 54, 16);
+            nLoginBtn.setTypeface(Typeface.DEFAULT_BOLD);
+            nLoginBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startNativeLogin(); } });
+            loginWrap.addView(nLoginBtn, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (54 * dp)));
+            nSpin = new ProgressBar(a);
+            nSpin.setIndeterminate(true);
+            try { nSpin.setIndeterminateTintList(ColorStateList.valueOf(Color.parseColor("#0B1220"))); } catch (Throwable ignore) {}
+            nSpin.setVisibility(View.GONE);
+            FrameLayout.LayoutParams slp2 = new FrameLayout.LayoutParams((int) (20 * dp), (int) (20 * dp));
+            slp2.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+            slp2.rightMargin = (int) (18 * dp);
+            loginWrap.addView(nSpin, slp2);
+            LinearLayout.LayoutParams lglp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lglp.topMargin = (int) (16 * dp);
+            card.addView(loginWrap, lglp);
+
+            /* 구분선 — 또는 */
+            LinearLayout orRow = new LinearLayout(a);
+            orRow.setOrientation(LinearLayout.HORIZONTAL);
+            orRow.setGravity(Gravity.CENTER_VERTICAL);
+            int orPad = (int) (16 * dp);
+            orRow.setPadding(0, orPad, 0, orPad);
+            View l1 = new View(a);
+            l1.setBackgroundColor(Color.parseColor("#1E293B"));
+            orRow.addView(l1, new LinearLayout.LayoutParams(0, Math.max(1, (int) dp), 1f));
+            TextView orTv = new TextView(a);
+            orTv.setText("또는");
+            orTv.setTextColor(Color.parseColor("#64748B"));
+            orTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            orTv.setPadding((int) (12 * dp), 0, (int) (12 * dp), 0);
+            orRow.addView(orTv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            View l2 = new View(a);
+            l2.setBackgroundColor(Color.parseColor("#1E293B"));
+            orRow.addView(l2, new LinearLayout.LayoutParams(0, Math.max(1, (int) dp), 1f));
+            card.addView(orRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            nWebBtn = mkRound("웹 화면으로 직접 로그인", "#121A2A", "#334155", Color.parseColor("#CBD5E1"), 13f, 48, 14);
+            nWebBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                switchNativeToWeb("");   // 소셜 로그인·QR·본인인증·패스키 등은 기존 웹 화면에서
+            } });
+            card.addView(nWebBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            TextView foot = new TextView(a);
+            foot.setText("소셜 로그인·QR·본인인증·패스키는 웹 화면에서 진행할 수 있어요.");
+            foot.setTextColor(Color.parseColor("#64748B"));
+            foot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+            foot.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams ftlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ftlp.topMargin = (int) (14 * dp);
+            root.addView(foot, ftlp);
+
+            d.setContentView(sv);
+            d.setCancelable(true);
+            d.setCanceledOnTouchOutside(false);
+            Window dw = d.getWindow();
+            if (dw != null) {
+                dw.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                dw.setBackgroundDrawable(new ColorDrawable(Color.parseColor("#0F1420")));
+                dw.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);   // 비밀번호 화면 캡처 방지
+                dw.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            }
+            d.setOnCancelListener(new DialogInterface.OnCancelListener() {
+                @Override public void onCancel(DialogInterface di) {
+                    if (nativeOutcome == null) nativeOutcome = "cancelled";
+                }
+            });
+            d.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                @Override public void onDismiss(DialogInterface di) { onNativeDismissed(); }
+            });
+            nativeDlg = d;
+            nativeVisible = true;
+            refreshNativeBar();
+            try { d.show(); } catch (Throwable sx) { nativeVisible = false; nativeDlg = null; return; }
+            if (dw != null) dw.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            emitNativeShow(false);
+        } catch (Throwable ignore) {}
+    }
+
+    private void startNativeLogin() {   // UI 스레드
+        if (nativeBusy || nativeDlg == null) return;
+        try {
+            String user = nIdEt == null ? "" : nIdEt.getText().toString().trim();
+            String pw = nPwEt == null ? "" : nPwEt.getText().toString();
+            if (user.isEmpty()) { showNativeMsg("아이디를 입력해 주세요.", false); return; }
+            if (pw == null || pw.isEmpty()) { showNativeMsg("비밀번호를 입력해 주세요.", false); return; }
+            boolean saveWanted = nSaveCb != null && nSaveCb.isChecked();
+            nativeBusy = true;
+            final int job = ++nativeJob;
+            if (nMsgTv != null) nMsgTv.setVisibility(View.GONE);
+            if (nLoginBtn != null) { nLoginBtn.setEnabled(false); nLoginBtn.setText("로그인 중..."); nLoginBtn.setAlpha(0.9f); }
+            if (nSpin != null) nSpin.setVisibility(View.VISIBLE);
+            if (nTogglePwBtn != null) nTogglePwBtn.setEnabled(false);
+            final String host = VaultStore.normalizeHost(currentUrl());
+            final String[] pp = new String[]{ pw };   // 임시 평문은 이 배열에만 잠깐 머문다(끝나면 비운다)
+            pw = null;
+            final boolean fSave = saveWanted;
+            new Thread(new Runnable() { @Override public void run() { executeNativeLogin(job, host, user, pp, fSave); } }).start();
+        } catch (Throwable ignore) {}
+    }
+
+    private static void sleepQuiet(long ms) { try { Thread.sleep(ms); } catch (InterruptedException e) { try { Thread.currentThread().interrupt(); } catch (Throwable ignore) {} } }
+
+    private boolean nativeAborted(int job) { return destroyed || job != nativeJob || !nativeVisible; }
+
+    private JSONObject nativeStatusNow() {
+        try {
+            String raw = jsEval(NATIVE_STATUS_JS, 4000);
+            if (raw == null) return null;
+            JSONObject o = new JSONObject(raw);
+            return o.has("e") ? null : o;
+        } catch (Throwable t) { return null; }
+    }
+
+    private String pickLoginTarget(String href) {
+        String last = lastOpenedUrl == null ? "" : lastOpenedUrl;
+        if (isSafeUrl(last) && looksLoginUrl(last) && !last.equals(href)) return last;
+        if (looksLoginUrl(href)) return href;
+        if (isSafeUrl(last) && !last.equals(href)) return last;
+        return null;
+    }
+
+    /** 간편 로그인 화면의 [로그인]: 네이티브에서만 아이디·비밀번호를 다룬다 (백그라운드 스레드) */
+    private void executeNativeLogin(final int job, final String host, final String user, final String[] pp, final boolean saveWanted) {
+        String pass = pp[0];
+        String failMsg = null;
+        try {
+            if (nativeAborted(job) || pass == null || pass.isEmpty()) return;
+
+            /* 1) 지금 페이지가 로그인 페이지인지 확인 — 아니면 요청한 로그인 주소로 이동해 잠시 기다린다 */
+            JSONObject st = nativeStatusNow();
+            long t0 = System.currentTimeMillis();
+            while ((st == null || !st.optBoolean("hasPw", false)) && System.currentTimeMillis() - t0 < 4500 && !nativeAborted(job)) {
+                sleepQuiet(350);
+                st = nativeStatusNow();
+            }
+            String href = st == null ? "" : st.optString("href", "");
+            if (href.isEmpty() || !isSafeUrl(href)) {
+                failMsg = "로그인 페이지를 불러오지 못했어요. [웹 화면으로 직접 로그인]을 눌러 주세요.";
+            }
+            boolean hasPw = st != null && st.optBoolean("hasPw", false);
+            if (failMsg == null && !hasPw) {
+                String target = pickLoginTarget(href);
+                if (target != null) {
+                    final String ft = target;
+                    final boolean reload = target.equals(href);
+                    onUi(new Runnable() { @Override public void run() { try { if (wv != null) { if (reload) wv.reload(); else wv.loadUrl(ft); } } catch (Throwable ignore) {} } }, 4000);
+                    t0 = System.currentTimeMillis();
+                    while (!nativeAborted(job) && System.currentTimeMillis() - t0 < 6000) {
+                        sleepQuiet(350);
+                        st = nativeStatusNow();
+                        if (st != null && st.optBoolean("hasPw", false)) { hasPw = true; href = st.optString("href", href); break; }
+                    }
+                }
+            }
+            if (failMsg == null && !hasPw) {
+                failMsg = "이 화면에서 로그인 입력칸을 찾지 못했어요. [웹 화면으로 직접 로그인]을 눌러 주세요.";
+            }
+
+            /* 2) https + 화면을 열 때의 도메인과 현재 페이지 도메인이 같을 때만 자동 입력 */
+            if (failMsg == null) {
+                if (!href.startsWith("https://")) {
+                    failMsg = "보안 연결(https)이 아니라서 자동 로그인하지 않았어요. [웹 화면으로 직접 로그인]을 눌러 주세요.";
+                } else {
+                    String nh = VaultStore.normalizeHost(host);
+                    String ch = VaultStore.normalizeHost(href);
+                    boolean same = !nh.isEmpty() && !ch.isEmpty() && (ch.equals(nh) || ch.endsWith("." + nh) || nh.endsWith("." + ch));
+                    if (!same) failMsg = "페이지 주소가 달라 자동 로그인하지 않았어요. [웹 화면으로 직접 로그인]으로 확인해 주세요.";
+                }
+            }
+
+            /* 3) 아이디·비밀번호를 입력하고 로그인 버튼/폼 제출 */
+            if (failMsg == null) {
+                String hn = st == null ? "" : st.optString("host", "");
+                String dom = vaultHostFor(hn.isEmpty() ? href : hn);
+                String raw = jsEval(nativeSubmitScript(dom, user, pass), 10000);
+                JSONObject r = null;
+                try { r = raw == null ? null : new JSONObject(raw); } catch (Exception ignore) {}
+                if (r == null || !r.optBoolean("ok", false)) {
+                    String er = r == null ? "" : r.optString("err", "");
+                    if ("nopw".equals(er)) failMsg = "이 화면에서 로그인 입력칸을 찾지 못했어요. [웹 화면으로 직접 로그인]을 눌러 주세요.";
+                    else if ("domain".equals(er)) failMsg = "페이지 주소가 달라 자동 로그인하지 않았어요. [웹 화면으로 직접 로그인]으로 확인해 주세요.";
+                    else failMsg = "로그인 입력칸에 넣지 못했어요. [웹 화면으로 직접 로그인]을 눌러 주세요.";
+                } else {
+                    /* 4) 결과 판정: 0.5초 간격, 최대 12초 폴링 */
+                    long end = System.currentTimeMillis() + 12000;
+                    String authNotice = null;
+                    boolean ok = false;
+                    String okUrl = href, okTitle = "";
+                    while (System.currentTimeMillis() < end && !nativeAborted(job)) {
+                        sleepQuiet(500);
+                        if (nativeAborted(job)) break;
+                        JSONObject s = nativeStatusNow();
+                        if (s == null) continue;
+                        String sh = s.optString("href", ""), stx = s.optString("text", "");
+                        boolean spw = s.optBoolean("hasPw", false);
+                        boolean sotp = s.optInt("otp", 0) > 0 || s.optBoolean("cap", false);
+                        boolean authUrl = AUTH_URL.matcher(sh).find();
+                        boolean authKw = AUTH_HINT.matcher(stx).find();
+                        boolean failKw = LOGIN_FAIL.matcher(stx).find();
+                        if (failKw && !sotp && (spw || stx.length() < 800)) { failMsg = "아이디 또는 비밀번호를 다시 확인해 주세요."; break; }
+                        boolean authLike = sotp || (!spw && (authUrl || (authKw && stx.length() < 700)));
+                        if (authLike) { authNotice = "추가 인증이 필요해요. 아래 화면에서 마쳐 주세요."; break; }
+                        if (!spw && !looksLoginUrl(sh)) {
+                            String hh = VaultStore.normalizeHost(sh);
+                            String vd = vaultHostFor(hn.isEmpty() ? href : hn);
+                            if (!vd.isEmpty() && (hh.equals(vd) || hh.endsWith("." + vd))) {
+                                ok = true; okUrl = sh; okTitle = s.optString("title", ""); break;
+                            }
+                            authNotice = "추가 인증이 필요해요. 아래 화면에서 마쳐 주세요."; break;   // 소셜 로그인 등 다른 도메인으로 이동
+                        }
+                    }
+                    if (authNotice != null) {
+                        final String an = authNotice;
+                        onUi(new Runnable() { @Override public void run() { switchNativeToWeb(an); } }, 4000);
+                        return;
+                    }
+                    if (failMsg == null && !ok) failMsg = "아이디 또는 비밀번호를 다시 확인해 주세요. 응답이 없으면 [웹 화면으로 직접 로그인]을 눌러 주세요.";
+                    if (ok) {
+                        String vh = vaultHostFor(hn.isEmpty() ? okUrl : hn);
+                        boolean saved = false;
+                        if (saveWanted && !user.isEmpty()) {
+                            saved = VaultStore.saveChecked(appCtx, vh, user, pass);
+                            emitSaved(vh, user, saved);
+                        }
+                        final String dUrl = okUrl, dTitle = okTitle, dUser = user, dHost = vh;
+                        nativeBusy = false;
+                        onUi(new Runnable() { @Override public void run() {
+                            nativeOutcome = "done";
+                            if (nPwEt != null) nPwEt.setText("");
+                            if (nIdEt != null) nIdEt.setText("");
+                            if (nativeDlg != null) { try { nativeDlg.dismiss(); } catch (Throwable ignore) {} }
+                        } }, 4000);
+                        emitDone(dHost, dUrl, dTitle, true, dUser);   // 기존 window.__scWebSheet('done') 흐름으로 대기 작업을 자동으로 이어 실행
+                        return;
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            if (failMsg == null) failMsg = "로그인 중 오류가 났어요. [웹 화면으로 직접 로그인]을 눌러 주세요.";
+        } finally {
+            pp[0] = null;
+            pass = null;   // 임시 평문 참조 해제
+        }
+        if (failMsg != null) {
+            final String fm = failMsg;
+            onUi(new Runnable() { @Override public void run() {
+                nativeBusy = false;
+                if (nSpin != null) nSpin.setVisibility(View.GONE);
+                if (nLoginBtn != null) { nLoginBtn.setEnabled(true); nLoginBtn.setText("로그인"); nLoginBtn.setAlpha(1f); }
+                if (nTogglePwBtn != null) nTogglePwBtn.setEnabled(true);
+                if (nPwEt != null) nPwEt.setText("");
+                showNativeMsg(fm, false);
+            } }, 4000);
+        }
+    }
+
+    /* 로그인 결과 판정 키워드 */
+    private static final Pattern AUTH_HINT = Pattern.compile(
+            "(인증\\s*번호|인증\\s*코드|보안\\s*문자|보안\\s*코드|캡차|captcha|2단계\\s*인증|2차\\s*인증|이중\\s*인증|추가\\s*인증|본인\\s*인증|휴대폰\\s*(으로\\s*)?인증|SMS\\s*인증|이메일\\s*인증|일회용\\s*(비밀번호|번호)|OTP|ARS|패스키|passkey|authenticator|verification\\s*code)",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern AUTH_URL = Pattern.compile(
+            "(otp|2fa|mfa|captcha|/auth[/?#]|two.?factor|challenge|/cert|step2)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LOGIN_FAIL = Pattern.compile(
+            "(비밀번호가?\\s*(일치하지|다르|틀|맞지)|일치하지\\s*않|비밀번호를?\\s*(다시|재)?\\s*확인|잘못\\s*(입력|된)|잘못된\\s*(비밀번호|아이디|계정)|없는\\s*(아이디|계정|회원)|로그인\\s*실패|비밀번호\\s*오류|아이디\\s*오류|계정\\s*정보를\\s*확인|incorrect|invalid\\s*(password|credentials|login|id|user)|wrong\\s*(password|id)|failed\\s*to\\s*sign)",
+            Pattern.CASE_INSENSITIVE);
+
+    /** 간편 로그인 화면의 상태 읽기(읽기 전용): 주소·비밀번호 칸 유무·인증칸·본문 */
+    private static final String NATIVE_STATUS_JS =
+            "(function(){try{"
+          + "function vis(e){var r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&!e.disabled;}"
+          + "var pws=[].slice.call(document.querySelectorAll('input[type=password]')).filter(vis);"
+          + "var ins=[].slice.call(document.querySelectorAll('input')).filter(vis);var otp=0;"
+          + "for(var i=0;i<ins.length;i++){var e=ins[i];var t=(e.type||'').toLowerCase();var n=((e.name||'')+' '+(e.id||'')+' '+(e.placeholder||'')+' '+(e.getAttribute('autocomplete')||'')).toLowerCase();"
+          + "if(/otp|auth|cert|인증|verif|captcha|보안/.test(n)&&(t==='tel'||t==='number'||t==='text'))otp++;}"
+          + "var cap=false;try{cap=!!document.querySelector('iframe[src*=captcha],img[src*=captcha],.captcha,#captcha,[id*=captcha],[class*=captcha]');}catch(z){}"
+          + "var txt=String(document.body?document.body.innerText:'').replace(/\\s+/g,' ').slice(0,3000);"
+          + "return JSON.stringify({href:location.href,proto:location.protocol,host:location.hostname,hasPw:pws.length>0,otp:otp,cap:cap,text:txt,title:document.title||''});"
+          + "}catch(x){return JSON.stringify({e:String(x)});}})()";
+
+    /** 간편 로그인 화면의 [로그인]: https + 도메인 일치 확인 후 값 입력 + 로그인 버튼 클릭/폼 제출 (네이티브 전용) */
+    private static String nativeSubmitScript(String host, String user, String pass) {
+        return "(function(h,u,p){try{"
+             + "var lh=location.hostname.toLowerCase();"
+             + "if(location.protocol!=='https:'||!(lh===h||lh.endsWith('.'+h)||h.endsWith('.'+lh)))return JSON.stringify({ok:false,err:'domain'});"
+             + "function vis(e){var r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&!e.disabled&&!e.readOnly;}"
+             + "var pw=[].slice.call(document.querySelectorAll('input[type=password]')).filter(vis)[0];if(!pw)return JSON.stringify({ok:false,err:'nopw'});"
+             + "var scope=pw.form||document;var ins=[].slice.call(scope.querySelectorAll('input')).filter(function(e){var t=(e.type||'').toLowerCase();return vis(e)&&(t==='text'||t==='email'||t==='tel'||t==='number'||t==='');});"
+             + "var us=null;for(var i=0;i<ins.length;i++){if(ins[i].compareDocumentPosition(pw)&4)us=ins[i];}"
+             + "var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;"
+             + "function set(e,v){e.focus();d.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));try{e.dispatchEvent(new KeyboardEvent('keyup',{bubbles:true}));}catch(z){}}"
+             + "var uf=false;if(us&&u){set(us,u);uf=true;}set(pw,p);"
+             + "var btn=null;var rx=/^(로그인|로그인하기|로그인\\s*하기|sign\\s*in|log\\s*in|login)$/i;"
+             + "var cands=[];if(pw.form)cands=[].slice.call(pw.form.querySelectorAll('button,input[type=submit],input[type=image],[role=button]'));"
+             + "cands=cands.concat([].slice.call(document.querySelectorAll('button,input[type=submit],input[type=image],[role=button],a.btn_login')));"
+             + "for(var i=0;i<cands.length&&!btn;i++){var e=cands[i];if(!vis(e))continue;var ty=(e.type||'').toLowerCase();var tx=String(e.innerText||e.value||e.getAttribute('aria-label')||'').replace(/\\s+/g,' ').trim();if(ty==='submit'){btn=e;break;}if(rx.test(tx))btn=e;}"
+             + "if(!btn&&pw.form)btn=[].slice.call(pw.form.querySelectorAll('button,input[type=submit]')).filter(vis)[0]||null;"
+             + "if(btn){try{btn.click();}catch(x){try{pw.form.submit();}catch(y){}}return JSON.stringify({ok:true,u:uf,p:true,submit:'click'});}"
+             + "if(pw.form){try{if(pw.form.requestSubmit)pw.form.requestSubmit();else pw.form.submit();}catch(x){return JSON.stringify({ok:false,err:String(x)});}return JSON.stringify({ok:true,u:uf,p:true,submit:'form'});}"
+             + "try{pw.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'Enter',keyCode:13,which:13}));}catch(z){}"
+             + "return JSON.stringify({ok:true,u:uf,p:true,submit:'enter'});"
+             + "}catch(x){return JSON.stringify({ok:false,err:String(x)});}})("
+             + JSONObject.quote(host) + "," + JSONObject.quote(user) + "," + JSONObject.quote(pass) + ")";
+    }
+
     /** 시트가 닫혔을 때(완료/취소/뒤로가기 공통): WebView 를 숨김 컨테이너로 되돌리고 상태를 알린다(UI 스레드) */
     private void onSheetDismissed() {
+        boolean toNative = webSwitchToNative;
+        webSwitchToNative = false;
         String reason = closingReason == null ? "cancelled" : closingReason;
         closingReason = null;
+        if (toNative) {   // 웹 시트 → 쏘쿨 간편 로그인 화면으로 전환 (취소 이벤트를 보내지 않는다)
+            visible = false;
+            sheet = null;
+            ui.removeCallbacks(capPoll);
+            clearCaptured();
+            try { if (saveDlg != null) saveDlg.dismiss(); } catch (Throwable ignore) {}
+            detachToHidden();
+            titleTv = null; hostTv = null; guideTv = null;
+            cancelBtn = null; doneBtn = null; backBtn = null; fwdBtn = null; reloadBtn = null; fillBtn = null; saveBtn = null; prog = null;
+            sheetHost = null;
+            closeUrl = ""; closeTitle = "";
+            ui.post(new Runnable() { @Override public void run() { showNativeSheet(sheetReqTitle); } });
+            return;
+        }
         String url = closeUrl, title = closeTitle;
         closeUrl = ""; closeTitle = "";
         if (url == null || url.isEmpty()) {   // 취소·뒤로가기 때는 지금 주소를 잡아 둔다
@@ -601,7 +1272,9 @@ final class WebAgent {
         if (sheet != null) { try { sheet.dismiss(); } catch (Throwable ignore) {} }
     }
 
-    private void emitShow(boolean updated) {
+    private void emitShow(boolean updated) { emitShow(updated, false); }
+
+    private void emitShow(boolean updated, boolean auth) {
         try {
             String url = "";
             try { url = wv == null || wv.getUrl() == null ? "" : wv.getUrl(); } catch (Throwable ignore) {}
@@ -614,7 +1287,7 @@ final class WebAgent {
             if (has) { try { su = nullToEmpty(VaultStore.getUser(appCtx, vh)); } catch (Throwable ignore) {} }
             JSONObject o = new JSONObject();
             o.put("event", "show").put("host", host).put("url", url).put("title", dt).put("updated", updated)
-             .put("hasLogin", has).put("savedUser", su).put("https", https);
+             .put("hasLogin", has).put("savedUser", su).put("https", https).put("mode", "web").put("auth", auth);
             emitSheet(o);
         } catch (Throwable ignore) {}
     }
@@ -781,17 +1454,24 @@ final class WebAgent {
             if (!u.contains("://")) u = "https://" + u;
             if (!isSafeUrl(u)) return err("http/https 주소만 열 수 있어요");
             final String fu = u;
+            lastOpenedUrl = u;
             onUi(new Runnable() { @Override public void run() { if (ensure() && wv != null) wv.loadUrl(fu); } }, 5000);
             if (wv == null) return err("브라우저를 준비하지 못했어요");
             return new JSONObject().put("ok", true).put("url", fu).put("host", VaultStore.normalizeHost(fu)).toString();
         } catch (Throwable t) { return err(msg(t)); }
     }
 
-    private String jShow(final String title) {
+    private String jShow(final String title, final String mode) {
         try {
             if (destroyed || act == null) return err("브라우저를 쓸 수 없어요");
-            onUi(new Runnable() { @Override public void run() { showSheet(title); } }, 6000);
-            if (!visible) emitShow(false);   // Dialog 를 못 띄운 경우에도 화면은 상태 카드([다시 열기])를 볼 수 있게
+            final boolean webMode = "web".equals(mode);
+            onUi(new Runnable() { @Override public void run() {
+                if (webMode) { webNotice = ""; showSheet(title); }
+                else showNativeSheet(title);
+            } }, 6000);
+            if (!visible && !nativeVisible) {   // Dialog 를 못 띄운 경우에도 화면은 상태 카드([다시 열기])를 볼 수 있게
+                if (webMode) emitShow(false); else emitNativeShow(false);
+            }
             return jState();
         } catch (Throwable t) { return err(msg(t)); }
     }
@@ -799,6 +1479,11 @@ final class WebAgent {
     private String jHide() {
         try {
             onUi(new Runnable() { @Override public void run() {
+                if (nativeDlg != null && nativeDlg.isShowing()) {
+                    if (nativeOutcome == null) nativeOutcome = "cancelled";
+                    if (nPwEt != null) nPwEt.setText("");
+                    try { nativeDlg.dismiss(); } catch (Throwable ignore) {}
+                }
                 if (sheet != null) { if (closingReason == null) closingReason = "cancelled"; hideSheet(); }
             } }, 4000);
             return new JSONObject().put("ok", true).put("visible", false).toString();
@@ -807,15 +1492,17 @@ final class WebAgent {
 
     private String jState() {
         try {
-            final String[] b = new String[4];   // url, title, loading, visible
+            final String[] b = new String[5];   // url, title, loading, visible(web), native
             onUi(new Runnable() { @Override public void run() {
                 try {
                     if (wv != null) { b[0] = wv.getUrl(); b[1] = wv.getTitle(); }
                     b[2] = loading ? "1" : "";
                     b[3] = visible ? "1" : "";
+                    b[4] = nativeVisible ? "1" : "";
                 } catch (Throwable ignore) {}
             } }, 4000);
             String url = b[0] == null ? "" : b[0];
+            if (url.isEmpty()) url = lastOpenedUrl == null ? "" : lastOpenedUrl;
             String host = VaultStore.normalizeHost(url);
             Activity a = act;
             boolean has = false;
@@ -828,6 +1515,7 @@ final class WebAgent {
             JSONObject o = new JSONObject();
             o.put("ok", true).put("url", url).put("title", b[1] == null ? (pageTitle == null ? "" : pageTitle) : b[1])
              .put("loading", "1".equals(b[2])).put("visible", "1".equals(b[3])).put("host", host)
+             .put("mode", "1".equals(b[4]) ? "native" : ("1".equals(b[3]) ? "web" : ""))
              .put("hasLogin", has).put("savedUser", su == null ? "" : su);
             return o.toString();
         } catch (Throwable t) { return err(msg(t)); }
@@ -1088,8 +1776,14 @@ final class WebAgent {
         try {
             onUi(new Runnable() { @Override public void run() {
                 destroyed = true;
+                nativeJob++;
                 ui.removeCallbacks(capPoll);
                 clearCaptured();
+                try { if (nativeDlg != null) { nativeDlg.setOnDismissListener(null); nativeDlg.dismiss(); } } catch (Throwable ignore) {}
+                try { if (nPwEt != null) nPwEt.setText(""); } catch (Throwable ignore) {}
+                nativeDlg = null; nativeVisible = false;
+                nTitleTv = null; nHostTv = null; nBannerTv = null; nMsgTv = null;
+                nIdEt = null; nPwEt = null; nSaveCb = null; nLoginBtn = null; nCancelBtn = null; nWebBtn = null; nTogglePwBtn = null; nSpin = null;
                 try { if (sheet != null) { sheet.setOnDismissListener(null); sheet.dismiss(); } } catch (Throwable ignore) {}
                 try { if (saveDlg != null) saveDlg.dismiss(); } catch (Throwable ignore) {}   // onDismiss 가 평문을 비운다
                 sheet = null; saveDlg = null; visible = false;

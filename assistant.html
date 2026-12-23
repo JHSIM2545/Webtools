@@ -305,12 +305,12 @@ a.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#031a2
 #toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b2f40;border:1px solid var(--line);padding:9px 15px;border-radius:12px;font-size:13.5px;z-index:2147483000;display:none;max-width:90%;text-align:center}
 </style>
 <script src="ui-guard.js" defer></script>
-<script src="appmenu.js?v=530" defer></script>
+<script src="appmenu.js?v=531" defer></script>
 <script>/* 자동 최신화: 이 화면 파일이 캐시에 남아 옛 버전일 수 있어, 서버의 최신 번호(sw.js)가 더 크면 새 주소로 다시 연다 (앱 안에서 Ctrl+F5 대신) */
-(function(){var WV=530;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
+(function(){var WV=531;try{if(!/^https?:/.test(location.protocol)||navigator.onLine===false)return;fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/simwebtools-shell-v(\d+)/.exec(t);if(!m)return;var n=+m[1],k='SIMAS_WVTRY',last=+(sessionStorage.getItem(k)||0);if(n>WV&&last!==n){sessionStorage.setItem(k,String(n));location.replace(location.pathname+'?wv='+n+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
 <script>/* 단독 앱(SoCool)에는 돌아갈 런처가 없으니 상단 '‹' 되돌아가기 버튼을 숨긴다 */try{var __i=window.SimApp&&JSON.parse(window.SimApp.info());if(__i&&__i.pkg==='kr.simtools.assistant'){var __st=document.createElement('style');__st.textContent='a.back{display:none!important}';document.documentElement.appendChild(__st);document.title='SoCool';window.__solo=1;window.__scLap=function(){var b=document.querySelector('.bar');if(!b||document.getElementById('scLap'))return;b.classList.add('scsolo');var e=document.createElement('span');e.id='scLap';e.className='sclap';e.title='쏘쿨';e.innerHTML='<span class="scstage"><img class="scidle" src="socool-idle.gif" alt="쏘쿨"><img class="scwork" src="socool-laptop-transparent.gif" alt="쏘쿨 작업 중"></span>';b.appendChild(e);var q=document.createElement('span');q.id='scPill';q.className='scpill';q.setAttribute('role','status');q.setAttribute('aria-live','polite');q.innerHTML='<span class="sctxt"></span><span class="scdots"><i></i><i></i><i></i></span>';b.appendChild(q);};window.__scState=function(t){var e=document.getElementById('scLap'),q=document.getElementById('scPill');if(!e||!q)return;var w=!!t;if(e.classList.contains('work')!==w){e.classList.toggle('work',w);e.title=w?'쏘쿨 작업 중':'쏘쿨';}var x=q.querySelector('.sctxt');if(x&&x.textContent!==(t||''))x.textContent=t||'';if(q.classList.contains('on')!==w)q.classList.toggle('on',w);};document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('.bar h1');if(h)h.innerHTML='<img src="socool-logo.png" alt="SoCool" style="height:26px;width:auto;display:block">';window.__scLap();var d=document.querySelector('#drw .dh b');if(d)d.textContent='SoCool';});}}catch(e){}</script>
-<script src="sync.js?bg=1&v=530" defer></script>
+<script src="sync.js?bg=1&v=531" defer></script>
 </head>
 <body>
 <div id="spl" style="display:none;position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 40%,#16254a 0%,#0b1020 70%);align-items:center;justify-content:center;transition:opacity .4s"><img src="socool-splash.png" alt="SoCool" style="width:78%;max-width:420px;height:auto"></div>
@@ -2921,7 +2921,7 @@ const TURL = window.SIMAS_VOICE_URL || 'https://gpqlximhoqdybcewdfde.supabase.co
 const chatOk = () => !!gKey() && navigator.onLine !== false;   // 글 AI 는 Groq 라서 제미나이 실패(aiDownUntil)와 무관하게 쓴다
 const AG = { yes: false, down: 0 };
 const agConfirmed = a => a && a.confirmed === true && (LIVE.on || AG.yes);   // 삭제: 모델이 confirmed 를 넣어도, 이번 사용자 말이 직접 동의("네·응·삭제해")일 때만 실행
-const AG_RULE = '[글 대화] 지금은 사용자가 채팅 화면에서 글자(타이핑)로 입력하는 대화다. 답은 화면에 글로 보이니 짧고 읽기 쉬운 자연스러운 해요체(존댓말)로 쓴다. 인사·맺음말 없이 질문의 핵심부터 말한다.';
+const AG_RULE = '[글 대화] 지금은 사용자가 채팅 화면에서 글자(타이핑)로 입력하는 대화다. 답은 화면에 글로 보이니 짧고 읽기 쉬운 자연스러운 해요체(존댓말)로 쓴다. 인사·맺음말 없이 질문의 핵심부터 말한다. 단, 해 달라는 명령·조회·요청에는 결과를 기다리며 침묵하지 말고 "네, 쿠팡 주문·배송 바로 확인해 볼게요!"처럼 짧고 친근하게 복명복창 한마디를 먼저 하고 일을 한다.';
 function agHist() {   // 최근 대화 → OpenAI 메시지 형식(assistant-voice chat)
   let h = RES ? RES.turns.slice(-12) : PMB.slice(-9); if (h.length && h[h.length - 1].r === 'me') h = h.slice(0, -1);   // 방금 한 말은 따로 보낸다
   const out = [];
@@ -5658,19 +5658,91 @@ function webAgentLoginsCard() {
     { html: '<b>🔐 저장된 로그인 ' + ls.length + '곳</b>' + rows + '<span class="sub">비밀번호는 화면·AI·서버로 보내지 않고 이 폰 안에만 암호화해 보관해요.</span>',
       btns: ls.map(x => ({ label: '🌐 ' + x.host, fn: () => { const o = webAgentOpen('https://' + x.host); if (!o.ok) return toast(o.error || '열지 못했어요'); webAgentShow(x.host); bot(x.host + ' 화면을 열었어요. [🔐 저장된 계정 입력]을 누르거나 직접 로그인해 주세요.', { quiet: true }); } })) });
 }
-/* 주요 사이트 별칭: 말로 사이트 이름만 해도 바로 열 수 있게 (위에서부터 먼저 맞는 것) */
+/* 주요 사이트 별칭: 말로 사이트 이름만 해도 바로 열 수 있게 (위에서부터 먼저 맞는 것)
+   - account(📦): 내 주문·배송·마이페이지 → 바로 열어 읽는다. 사이트 이름 뒤에 계정 관련 낱말이 와야 한다(가격 검색 등 일반 상품 조회와 구분).
+   - login(🔐): 사이트 이름이 나오면 `webAgentCmd` 가 로그인·조회 의도를 따로 보고 연다. */
+const WEB_AGENT_ACCT = '(?:주문|배송|배달|택배|도착|내역|결제|청구|요금|포인트|쿠폰|장바구니|납부|예약|잔액|사용량|마이|계정|명세|영수증|고지서|한도|승인|거래|멤버십)';
+function waAcct(site) { return new RegExp('(?:' + site + ').{0,16}' + WEB_AGENT_ACCT, 'i'); }
+function waLogin(site) { return new RegExp(site, 'i'); }
 const WEB_AGENT_SITES = [
+  /* 쿠팡이츠 → 쿠팡보다 먼저(쿠팡 계열 정규식이 먼저 잡지 않게) */
+  [waAcct('쿠팡\\s*이츠|coupang\\s*eats|쿠팡eats'), 'https://www.coupangeats.com/', '쿠팡이츠', 'account'],
+  [waLogin('쿠팡\\s*이츠|coupang\\s*eats|쿠팡eats'), 'https://login.coupang.com/login/login.pang', '쿠팡이츠', 'login'],
   [/(쿠팡|coupang).{0,15}(배송|주문|택배|배달|도착|로켓\s*배송|주문\s*목록|주문\s*내역|언제\s*와)/i, 'https://mc.coupang.com/ssr/desktop/order/list', '쿠팡 주문·배송', 'account'],
   [/(네이버\s*(?:신규|새|받은|안\s*읽은)?\s*메일|네이버메일|신규\s*메일|새\s*메일|받은\s*메일)/, 'https://mail.naver.com', '네이버 메일', 'mail'],
   [/(^|\s)다음(\s*(메일함|메일|우편))?(\s|$)|카카오\s*메일|카카오메일|daum/i, 'https://mail.daum.net', '다음 메일', 'mail'],
+  /* 네이버페이·네이버쇼핑 → 일반 네이버 로그인보다 먼저 */
+  [waAcct('네이버\\s*(?:페이|쇼핑)|npay|naver\\s*pay'), 'https://order.pay.naver.com/home', '네이버페이 주문·결제', 'account'],
+  [waLogin('네이버\\s*(?:페이|쇼핑)|npay|naver\\s*pay'), 'https://nid.naver.com/nidlogin.login', '네이버페이', 'login'],
   [/(네이버|naver)/i, 'https://nid.naver.com/nidlogin.login', '네이버', 'login'],
   [/(쿠팡|coupang)/i, 'https://login.coupang.com/login/login.pang', '쿠팡', 'login'],
-  [/(SKT|에스케이\s*텔레콤|티월드|T\s*월드|tworld)/i, 'https://www.tworld.co.kr', 'T월드', 'login'],
+  [/(SKT|SK\s*텔레콤|에스케이\s*텔레콤|티월드|T\s*월드|tworld)/i, 'https://www.tworld.co.kr', 'T월드', 'login'],
   [/(SK\s*렌터카|에스케이\s*렌터카)/i, 'https://www.skcarrental.com', 'SK렌터카', 'login'],
   [/(삼성\s*카드)/, 'https://www.samsungcard.com', '삼성카드', 'login'],
   [/(홈택스|국세청)/, 'https://www.hometax.go.kr', '홈택스', 'login'],
   [/(정부\s*24)/, 'https://www.gov.kr', '정부24', 'login'],
   [/(깃허브|github)/i, 'https://github.com/login', '깃허브', 'login'],
+  /* ↓↓ v531: 국내 쇼핑몰·생활·여행·통신·카드 별칭 보강 (account 를 login 보다 먼저) ↓↓ */
+  [waAcct('마켓\\s*컬리|컬리|kurly'), 'https://www.kurly.com/mypage/order', '컬리 주문·배송', 'account'],
+  [waLogin('마켓\\s*컬리|컬리|kurly'), 'https://www.kurly.com/member/login', '컬리', 'login'],
+  [waAcct('SSG|쓱\\s*닷컴|신세계몰'), 'https://www.ssg.com/', 'SSG', 'account'],
+  [waLogin('SSG|쓱\\s*닷컴|신세계몰'), 'https://member.ssg.com/member/login.ssg', 'SSG', 'login'],
+  [waAcct('G\\s*마켓|지\\s*마켓|gmarket'), 'https://myg.gmarket.co.kr/', 'G마켓', 'account'],
+  [waLogin('G\\s*마켓|지\\s*마켓|gmarket'), 'https://signin.gmarket.co.kr/LogIn/LogIn', 'G마켓', 'login'],
+  [waAcct('옥션|auction\\.co\\.kr'), 'https://myi.auction.co.kr/', '옥션', 'account'],
+  [waLogin('옥션|auction\\.co\\.kr'), 'https://signin.auction.co.kr/', '옥션', 'login'],
+  [waAcct('11\\s*번가|11st'), 'https://www.11st.co.kr/my11st/order/orderList', '11번가', 'account'],
+  [waLogin('11\\s*번가|11st'), 'https://login.11st.co.kr/auth/v2/login', '11번가', 'login'],
+  [waAcct('카카오\\s*선물|선물하기|톡딜'), 'https://gift.kakao.com/my/order', '카카오 선물하기', 'account'],
+  [waLogin('카카오\\s*선물|선물하기|톡딜'), 'https://accounts.kakao.com/login?continue=https%3A%2F%2Fgift.kakao.com', '카카오 선물하기', 'login'],
+  [waAcct('알리\\s*익스프레스|알리\\s*페이|(?:^|[^가-힣])알리(?:[^가-힣]|$)|aliexpress'), 'https://ko.aliexpress.com/p/order/index.html', '알리익스프레스', 'account'],
+  [waLogin('알리\\s*익스프레스|알리\\s*페이|(?:^|[^가-힣])알리(?:[^가-힣]|$)|aliexpress'), 'https://login.aliexpress.com/', '알리익스프레스', 'login'],
+  [waAcct('테무|temu'), 'https://www.temu.com/orders.html', '테무', 'account'],
+  [waLogin('테무|temu'), 'https://www.temu.com/login.html', '테무', 'login'],
+  [waAcct('오늘의\\s*집|ohou'), 'https://ohou.se/users/orders', '오늘의집', 'account'],
+  [waLogin('오늘의\\s*집|ohou'), 'https://ohou.se/users/sign_in', '오늘의집', 'login'],
+  [waAcct('무신사|musinsa'), 'https://www.musinsa.com/mypage', '무신사', 'account'],
+  [waLogin('무신사|musinsa'), 'https://member.musinsa.com/member/login', '무신사', 'login'],
+  [waAcct('올리브\\s*영|olive\\s*young|oliveyoung'), 'https://www.oliveyoung.co.kr/store/mypage/getMyOrderList.do', '올리브영', 'account'],
+  [waLogin('올리브\\s*영|olive\\s*young|oliveyoung'), 'https://www.oliveyoung.co.kr/store/login/loginForm.do?authYn=Y', '올리브영', 'login'],
+  [waAcct('교보\\s*문고|kyobo'), 'https://www.kyobobook.co.kr/', '교보문고', 'account'],
+  [waLogin('교보\\s*문고|kyobo'), 'https://mmbr.kyobobook.co.kr/login', '교보문고', 'login'],
+  [waAcct('예스\\s*24|yes24'), 'https://www.yes24.com/', '예스24', 'account'],
+  [waLogin('예스\\s*24|yes24'), 'https://www.yes24.com/Templates/FTLogin.aspx', '예스24', 'login'],
+  [waAcct('알라딘|aladin'), 'https://www.aladin.co.kr/mpage/welcome.aspx', '알라딘', 'account'],
+  [waLogin('알라딘|aladin'), 'https://www.aladin.co.kr/Login/Login.aspx', '알라딘', 'login'],
+  [waAcct('배달의\\s*민족|배민'), 'https://www.baemin.com/', '배달의민족', 'account'],
+  [waLogin('배달의\\s*민족|배민'), 'https://www.baemin.com/login', '배달의민족', 'login'],
+  [waAcct('요기요|yogiyo'), 'https://www.yogiyo.co.kr/mobile/#/myorder', '요기요', 'account'],
+  [waLogin('요기요|yogiyo'), 'https://www.yogiyo.co.kr/mobile/#/login', '요기요', 'login'],
+  [waAcct('당근\\s*마켓|당근|daangn|karrot'), 'https://www.daangn.com/kr/', '당근마켓', 'account'],
+  [waLogin('당근\\s*마켓|당근|daangn|karrot'), 'https://www.daangn.com/kr/', '당근마켓', 'login'],
+  [waAcct('야놀자|yanolja'), 'https://www.yanolja.com/mypage', '야놀자', 'account'],
+  [waLogin('야놀자|yanolja'), 'https://www.yanolja.com/login', '야놀자', 'login'],
+  [waAcct('여기어때|여기\\s*어때|goodchoice|yeogi'), 'https://www.yeogi.com/', '여기어때', 'account'],
+  [waLogin('여기어때|여기\\s*어때|goodchoice|yeogi'), 'https://www.yeogi.com/', '여기어때', 'login'],
+  [waAcct('코레일|레츠\\s*코레일|letskorail|korail'), 'https://www.korail.com/', '코레일', 'account'],
+  [waLogin('코레일|레츠\\s*코레일|letskorail|korail'), 'https://www.korail.com/', '코레일', 'login'],
+  [waAcct('(?:^|[^a-z])SRT(?:[^a-z]|$)|에스알\\s*타임|srail'), 'https://etk.srail.kr/main.do', 'SRT', 'account'],
+  [waLogin('(?:^|[^a-z])SRT(?:[^a-z]|$)|에스알\\s*타임|srail'), 'https://etk.srail.kr/main.do', 'SRT', 'login'],
+  [waAcct('대한\\s*항공|korean\\s*air'), 'https://www.koreanair.com/', '대한항공', 'account'],
+  [waLogin('대한\\s*항공|korean\\s*air'), 'https://www.koreanair.com/account/login', '대한항공', 'login'],
+  [waAcct('아시아나|asiana'), 'https://flyasiana.com/', '아시아나항공', 'account'],
+  [waLogin('아시아나|asiana'), 'https://flyasiana.com/C/KR/KO/member/login', '아시아나항공', 'login'],
+  [waAcct('케이티|(?:^|[^a-z])kt(?:[^a-z]|$)'), 'https://www.kt.com/mylife/', 'KT', 'account'],
+  [waLogin('케이티|(?:^|[^a-z])kt(?:[^a-z]|$)'), 'https://www.kt.com/', 'KT', 'login'],
+  [waAcct('LG\\s*U\\+|LG\\s*유플러스|엘지\\s*유플러스|유플러스|U\\+tv|uplus'), 'https://www.lguplus.com/mypage', 'LG U+', 'account'],
+  [waLogin('LG\\s*U\\+|LG\\s*유플러스|엘지\\s*유플러스|유플러스|U\\+tv|uplus'), 'https://www.lguplus.com/login', 'LG U+', 'login'],
+  [/(현대\s*카드)/, 'https://www.hyundaicard.com/', '현대카드', 'login'],
+  [/(신한\s*카드)/, 'https://www.shinhancard.com/', '신한카드', 'login'],
+  [/(KB\s*(?:국민)?\s*카드|국민\s*카드)/i, 'https://card.kbcard.com/', 'KB국민카드', 'login'],
+  [/(하나\s*카드)/, 'https://www.hanacard.co.kr/', '하나카드', 'login'],
+  [/(롯데\s*카드)/, 'https://www.lottecard.co.kr/', '롯데카드', 'login'],
+  [/(우리\s*카드)/, 'https://www.wooricard.com/', '우리카드', 'login'],
+  [waAcct('LG\\s*전자|엘지\\s*전자'), 'https://www.lge.co.kr/', 'LG전자', 'account'],
+  [waLogin('LG\\s*전자|엘지\\s*전자'), 'https://www.lge.co.kr/', 'LG전자', 'login'],
+  [waAcct('삼성\\s*전자'), 'https://www.samsung.com/sec/', '삼성전자', 'account'],
+  [waLogin('삼성\\s*전자'), 'https://www.samsung.com/sec/account/login', '삼성전자', 'login'],
 ];
 function webAgentFindSite(t) {
   const s = String(t || '');
@@ -5693,7 +5765,11 @@ function webAgentLoginPage(st, rd) {
   return /(로그인|아이디|비밀번호)/.test(tx) && !/(받은\s*편지함|메일함|받은\s*메일|신규\s*메일|새\s*메일|보낸\s*사람|보낸\s*이|제목|읽지\s*않|안\s*읽은|쪽지함|주문\s*목록|주문목록|배송\s*조회|배송조회|배송중|배송\s*중|배송완료|배송\s*완료|도착\s*예정|도착예정|주문\s*상세|주문상세|결제\s*금액|결제금액|구매\s*내역|구매내역)/.test(tx);
 }
 const WEB_AGENT_WAIT = 2300;   // 열고 나서 화면(로그인/본문)을 확인할 때까지 기다리는 시간(ms)
+const WEB_AGENT_RETRY_WAIT = 1500, WEB_AGENT_RETRY_MAX = 3, WEB_AGENT_MIN_TEXT = 10;   // v531: SPA·리다이렉트가 늦게 그려질 때 다시 읽는 간격·횟수·최소 글자 수
+let WEB_AGENT_TRY = 0;   // 지금 진행 중인 읽기 시도 번호(새 요청이 들어오면 예전 재시도는 버린다)
 function webAgentSoon(fn) { let w = WEB_AGENT_WAIT; try { if (window && +window.SimWebAgentWaitMs > 0) w = +window.SimWebAgentWaitMs; } catch (e) {} setTimeout(fn, w); }
+function webAgentRetrySoon(fn) { let w = WEB_AGENT_RETRY_WAIT; try { if (window && +window.SimWebAgentRetryMs > 0) w = +window.SimWebAgentRetryMs; } catch (e) {} setTimeout(fn, w); }
+function webAgentThin(tx) { return webAgentCleanText(tx).length < WEB_AGENT_MIN_TEXT; }   // 비었거나 껍데기만 있는 페이지
 const WEB_AGENT_LOGIN_RE = /^(웹\s*)?로그인\s*(해(\s*(줄[게께]|줘))?|할\s*(게|께|래)|하[고겠자]|시켜|(창|화면|시트)\s*(열어|띄워|보여|열기|띄우기|보기)?|열어|띄워|보여)\s*(줘|줄래|주세요|요|싶어|싶어요|$)|^웹\s*로그인$|^(웹\s*브라우저|브라우저)\s*(열어|띄워)\s*(줘)?$/;
 function webAgentGuideBtns(host) {
   const h = host || '';
@@ -5726,43 +5802,66 @@ function webAgentShowRead(name, rd, host, kind) {
   const tx = webAgentCleanText((rd && rd.text) || '').slice(0, 1200);
   const btns = [{ label: '🌐 화면 열기', primary: true, fn: () => webAgentShowWeb(host || '') }];
   const nm = name || host || '화면';
-  if (!tx) { bot(nm + ' 화면은 열렸는데 읽을 내용을 찾지 못했어요. [🌐 화면 열기]로 직접 확인해 주세요.', { btns: btns }); return; }
+  if (!tx) { bot(nm + ' 화면은 열렸는데 읽을 내용을 찾지 못했어요. 로딩이 길어지거나 로그인이 풀렸을 수 있어요. [🌐 화면 열기]로 직접 확인해 주세요.', { btns: btns }); return; }
   bot(nm + ' 내용이에요.\n' + tx,
     { html: '<b>' + (k === 'mail' ? '📬 ' : k === 'account' ? '📦 ' : '') + esc(nm) + '</b><div style="white-space:pre-wrap;margin-top:4px">' + esc(tx) + '</div><span class="sub">화면에서 읽은 글자 그대로예요 (앞 1,200자).</span>', btns: btns });
 }
-function webAgentReadAgain(host, kind, name) {
+function webAgentReadAgain(host, kind, name, attempt) {
+  const a = attempt || 0;
+  if (a === 0) WEB_AGENT_TRY++;
+  const token = WEB_AGENT_TRY;
   const st = webAgentState() || {}, rd = webAgentRead(4000) || {};
-  const h = st.host || rd.host || host || '';
-  const k = webAgentReadKind(kind, st.url || rd.url || '');
-  if (webAgentLoginPage(st, rd)) { webAgentShow(h); webAgentLoginGuide(h || host, k, name); return; }
-  webAgentShowRead(name || (k === 'mail' ? '네이버 메일' : h), rd, h, k);
+  const st2 = (st && st.ok !== false) ? st : {}, rd2 = (rd && rd.ok !== false) ? rd : {};
+  const h = st2.host || rd2.host || host || '';
+  const k = webAgentReadKind(kind, st2.url || rd2.url || '');
+  if (webAgentLoginPage(st2, rd2)) { webAgentShow(h); webAgentLoginGuide(h || host, k, name); return; }
+  if ((st2.loading === true || webAgentThin(rd2.text)) && a < WEB_AGENT_RETRY_MAX) {   // 아직 로딩 중이거나 껍데기만 있으면 1.5초 간격으로 최대 3회 더 읽는다
+    webAgentRetrySoon(() => { if (token !== WEB_AGENT_TRY) return; try { webAgentReadAgain(host, kind, name, a + 1); } catch (e) { console.error(e); } });
+    return;
+  }
+  webAgentShowRead(name || (k === 'mail' ? '네이버 메일' : h), rd2, h, k);
 }
-function webAgentAfterOpen(site, host) {
+function webAgentAfterOpen(site, host, attempt) {
+  const a = attempt || 0;
+  const token = WEB_AGENT_TRY;   // 새로 연 흐름이 webAgentOpenFlow·webAgentTap에서 번호를 올려 둔다(새 요청이 오면 이전 재시도는 버림)
   const st = webAgentState() || {}, rd = webAgentRead(4000) || {};
   const st2 = (st && st.ok !== false) ? st : {}, rd2 = (rd && rd.ok !== false) ? rd : {};
   const h = st2.host || rd2.host || host || '';
   const name = (site && site.name) || h || '화면';
   const kind = webAgentReadKind(site && site.kind, (site && site.url) || st2.url || rd2.url || '');
   if (webAgentLoginPage(st2, rd2)) { webAgentShow(h); webAgentLoginGuide(h || name, kind, name); return; }
+  if ((st2.loading === true || webAgentThin(rd2.text)) && a < WEB_AGENT_RETRY_MAX) {   // 쿠팡 주문·배송 같은 SPA·리다이렉트 페이지는 본문이 늦게 채워진다
+    webAgentRetrySoon(() => { if (token !== WEB_AGENT_TRY) return; try { webAgentAfterOpen(site, host, a + 1); } catch (e) { console.error(e); } });
+    return;
+  }
   webAgentShowRead(name, rd2, h, kind);
 }
 function webAgentTap(name, url, kind) {
   const r = webAgentOpen(url);
   if (!r.ok) return toast(r.error || '열지 못했어요');
+  WEB_AGENT_TRY++;
   const host = r.host || name;
   const k = webAgentReadKind(kind, url);
   if (k !== 'read') { webAgentSoon(() => webAgentAfterOpen({ name: name, url: url, kind: k }, host)); return; }
   webAgentShow(host);
   webAgentLoginCard(host, url);
 }
+function webAgentAckLine(name, host, kind, doRead) {   // v531: 일을 시작하기 전에 먼저 건네는 친근한 복명복창 한마디
+  const nm = name || host || '화면';
+  if (!doRead) return '네, ' + nm + ' 로그인 화면 열어 드릴게요!';
+  if (kind === 'mail') return '네, ' + (nm === '네이버 메일' ? '네이버 새 메일' : nm) + ' 확인해 볼게요!';
+  return '네, ' + nm + ' 바로 확인해 볼게요!';
+}
 function webAgentOpenFlow(text, url, site) {
   const r = webAgentOpen(url);
   if (!r.ok) { bot('주소를 열지 못했어요: ' + (r.error || '알 수 없는 오류')); return true; }
+  WEB_AGENT_TRY++;   // 새 요청 → 이전 화면의 재시도 체인은 버린다
   const host = r.host || (site && site.name) || url;
   const name = (site && site.name) || host;
   const kind = webAgentReadKind(site && site.kind, url);
   const loginWord = /(로그인|접속|들어가)/.test(text);
   const doRead = kind !== 'read' || (!loginWord && /(조회|확인|메일|우편|읽어|보여|가져|체크)/.test(text));
+  bot(webAgentAckLine(name, host, kind, doRead));   // 결과(약 2.3초 뒤)를 기다리기 전에 바로 한마디
   if (doRead) { webAgentSoon(() => webAgentAfterOpen({ name: name, url: url, kind: kind }, host)); return true; }
   webAgentShow(host);
   webAgentLoginCard(host, url);
@@ -5790,6 +5889,7 @@ function webAgentCmd(text) {
     const st = webAgentState() || {};
     if (st.url) {   // 열려 있는 화면이 있으면 바로 띄운다
       webAgentShow(st.title || st.host || '');
+      bot('네, ' + (st.host || '브라우저') + ' 로그인 화면 열어 드릴게요!');
       bot((st.host || '브라우저') + ' 화면을 열었어요. 직접 로그인하거나 [🔐 저장된 계정 입력]을 누르세요.');
       return true;
     }
@@ -5799,6 +5899,7 @@ function webAgentCmd(text) {
       if (!r.ok) { bot('주소를 열지 못했어요: ' + (r.error || '알 수 없는 오류')); return true; }
       const h = r.host || rs.name || rs.url;
       webAgentShow(h);
+      bot('네, ' + (rs.name || h) + ' 로그인 화면 열어 드릴게요!');
       webAgentLoginCard(h, rs.url);
       return true;
     }
@@ -5870,7 +5971,10 @@ function webSheetUpdate(head, sub, btns, patch) {
   if (typeof bot === 'function') return bot(head + (sub ? ' — ' + sub : ''), { html: webSheetCardHtml(head, sub), btns: btns || null, quiet: true });
   return null;
 }
-function webSheetResumeAfterDone(ev, pend) {
+function webSheetResumeAfterDone(ev, pend, attempt) {
+  const a = attempt || 0;
+  if (a === 0) WEB_AGENT_TRY++;
+  const token = WEB_AGENT_TRY;
   const st = webAgentState() || {};
   const rd = webAgentRead(4000) || {};
   const h = st.host || rd.host || (ev && ev.host) || (WEB_SHEET && WEB_SHEET.host) || '';
@@ -5884,6 +5988,10 @@ function webSheetResumeAfterDone(ev, pend) {
     webSheetUpdate(head, sub, [webSheetReopenBtn(ev), webSheetCancelBtn(ev)], { open: true });
     bot(site + ' 로그인이 아직 끝나지 않았어요. 로그인을 마치면 시트에서 [완료]를 눌러 주세요.', { quiet: true });
     return { resumed: false, login: true, host: h, url: url };
+  }
+  if (pend && (st.loading === true || webAgentThin((rd && rd.text) || '')) && a < WEB_AGENT_RETRY_MAX) {   // 로그인 직후 화면이 아직 로딩 중이면 잠시 뒤 다시 확인한다
+    webAgentRetrySoon(() => { if (token !== WEB_AGENT_TRY) return; try { webSheetResumeAfterDone(ev, pend, a + 1); } catch (e) { console.error(e); } });
+    return { resumed: false, waiting: true, host: h, url: url };
   }
   if (pend) {
     const nm = pend.name || site;

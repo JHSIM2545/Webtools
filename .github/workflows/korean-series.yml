@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'korean_series_2026.html'
+      - 'ks_voice/**'          # 중계 음성
       - 'android/korean-series/**'
       - 'android/settings.gradle'
       - 'android/build.gradle'
@@ -33,6 +34,7 @@ jobs:
         run: |
           mkdir -p android/korean-series/src/main/assets
           cp korean_series_2026.html android/korean-series/src/main/assets/
+          cp -r ks_voice android/korean-series/src/main/assets/
           ls -la android/korean-series/src/main/assets/
       - name: 야구게임 APK 빌드
         run: >

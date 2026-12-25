@@ -17,6 +17,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -38,6 +39,8 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private FrameLayout root;
+    private static final int PICK = 71;
+    private ValueCallback<Uri[]> picking;            // 사진·음악 파일 고르기 결과를 돌려줄 곳
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCb;
     private boolean usedLocal = false;
@@ -136,6 +139,26 @@ public class MainActivity extends Activity {
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (picking != null) picking.onReceiveValue(null);
+                picking = cb;
+                try {
+                    Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    String t = "*/*";
+                    String[] a = p.getAcceptTypes();
+                    if (a != null && a.length > 0 && a[0] != null && a[0].contains("/")) t = a[0];   // image/* 또는 audio/*
+                    i.setType(t);
+                    startActivityForResult(Intent.createChooser(i, "파일 고르기"), PICK);
+                    return true;
+                } catch (Exception e) {
+                    picking = null;
+                    Toast.makeText(MainActivity.this, "파일을 고를 수 있는 앱이 없습니다", Toast.LENGTH_SHORT).show();
+                    return false;
+                }
+            }
+
+            @Override
             public void onShowCustomView(View view, CustomViewCallback cb) {
                 if (fullscreenView != null) { cb.onCustomViewHidden(); return; }
                 fullscreenView = view;
@@ -163,6 +186,14 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "오프라인 · 앱에 들어 있는 게임으로 시작합니다", Toast.LENGTH_SHORT).show();
             web.loadUrl(url(LOCAL));
         }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != PICK || picking == null) return;
+        picking.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));   // 취소하면 null
+        picking = null;
     }
 
     private String url(String base) { return safe ? base + "&safe=1" : base; }

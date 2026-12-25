@@ -4525,7 +4525,7 @@ function pickTeam(){
 }
 
 /* ---------- 온라인 ---------- */
-const BUILD='9cad8a2b',PREFIX='korean-series-2026-'+BUILD+'-';
+const BUILD='c2ea0313',PREFIX='korean-series-2026-'+BUILD+'-';
 /* 온라인 주소(claude.ai)에서는 폰끼리 직접 연결이 막혀 있어, 같은 페이지를 연 사람끼리 잇는 room 채널 위에 Peer 와 같은 모양의 연결을 만든다.
    채널은 메시지를 잃을 수 있으므로 번호를 매겨 확인받을 때까지 다시 보내고, 받은 쪽은 순서대로만 넘긴다 */
 const ONLINE=!!window.claude?.use;
@@ -5320,7 +5320,7 @@ const GM={get BGM(){return BGM},ONLINE,TEAMS,PITCH,HOME,FIELD,BASE,RECV,RUN,POS,
  get G(){return G},get phase(){return phase==='ask'?'result':phase},get ask(){return phase==='ask'},get P(){return P},get swing(){return swing},get lastSw(){return lastSw},get play(){return play},get stealA(){return stealA},get stealOn(){return stealOn},
  get resultAt(){return resultAt},get t0(){return t0},get mode(){return mode},get msg(){return msg},get msgUntil(){return msgUntil},get aim(){return aim},get col(){return col},get row(){return row},
  get S(){return S},get changeAt(){return changeAt},get shake(){return shake},get rec(){return rec},get innings(){return innings},get won(){return !!G&&G.over&&G.score[me]>G.score[1-me]}};
-window.KSV_VER='4a9ed417';let gfx=false;
+window.KSV_VER='becef629';let gfx=false;
 function draw(now){if(gfx)KS3D.frame(now);}
 function loop(now){steer(now);update(now);draw(now);requestAnimationFrame(loop);}
 const web=location.protocol.startsWith('http')&&!ONLINE;

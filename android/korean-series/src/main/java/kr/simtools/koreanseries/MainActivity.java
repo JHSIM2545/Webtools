@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
@@ -40,17 +41,25 @@ public class MainActivity extends Activity {
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCb;
     private boolean usedLocal = false;
+    private SharedPreferences pref;
+    private boolean safe = false;                    // 지난번에 게임 중 꺼졌으면 그래픽을 한 단계 낮춰 시작
+    private static long lastGone = 0;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
-        goImmersive();
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);   // 관전 중 화면이 꺼지지 않게
+        catchCrash();
+
+        pref = getSharedPreferences("run", MODE_PRIVATE);
+        safe = pref.getBoolean("playing", false) || getIntent().getBooleanExtra("safe", false);
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         setContentView(root);
+        goImmersive();   // 반드시 setContentView 뒤에: 화면이 만들어지기 전에 부르면 안드로이드 11 이상에서 앱이 꺼짐
 
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
@@ -94,15 +103,32 @@ public class MainActivity extends Activity {
                 if (r.isForMainFrame() && !usedLocal) {      // 인터넷이 안 되면 앱에 들어 있는 게임으로
                     usedLocal = true;
                     Toast.makeText(MainActivity.this, "오프라인 · 앱에 들어 있는 게임으로 시작합니다", Toast.LENGTH_SHORT).show();
-                    v.loadUrl(LOCAL);
+                    v.loadUrl(url(LOCAL));
                 }
             }
 
             @Override
             public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
                 // 게임이 무거워 렌더러가 죽으면 앱이 같이 죽지 않게 화면만 다시 만든다.
+                final long now = System.currentTimeMillis();
+                final boolean again = now - lastGone < 60000;       // 1분 안에 또 죽으면 되풀이하지 않고 알림
+                lastGone = now;
                 runOnUiThread(new Runnable() {
-                    @Override public void run() { recreate(); }
+                    @Override public void run() {
+                        getIntent().putExtra("safe", true);
+                        if (!again) { recreate(); return; }
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle("Korean Series")
+                                .setMessage("그래픽 메모리가 부족해 게임이 멈췄습니다.\n다른 앱을 닫고 다시 열어 주세요.")
+                                .setCancelable(false)
+                                .setPositiveButton("다시 열기", new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface dd, int w) { recreate(); }
+                                })
+                                .setNegativeButton("끝내기", new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface dd, int w) { finish(); }
+                                })
+                                .show();
+                    }
                 });
                 return true;
             }
@@ -131,12 +157,57 @@ public class MainActivity extends Activity {
         });
 
         if (isOnline()) {
-            web.loadUrl(ONLINE);
+            web.loadUrl(url(ONLINE));
         } else {
             usedLocal = true;
             Toast.makeText(this, "오프라인 · 앱에 들어 있는 게임으로 시작합니다", Toast.LENGTH_SHORT).show();
-            web.loadUrl(LOCAL);
+            web.loadUrl(url(LOCAL));
         }
+    }
+
+    private String url(String base) { return safe ? base + "&safe=1" : base; }
+
+    /** 앱이 비정상 종료되면 오류 내용을 남겨 두었다가 다음에 켤 때 보여 준다. */
+    private void catchCrash() {
+        final SharedPreferences p = getSharedPreferences("crash", MODE_PRIVATE);
+        final String last = p.getString("log", null);
+        if (last != null) {
+            p.edit().remove("log").apply();
+            getWindow().getDecorView().post(new Runnable() {
+                @Override public void run() {
+                    if (isFinishing()) return;
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("지난번 오류 내용")
+                            .setMessage(last)
+                            .setPositiveButton("닫기", null)
+                            .show();
+                }
+            });
+        }
+        final Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            @Override public void uncaughtException(Thread t, Throwable e) {
+                try {
+                    String m = android.util.Log.getStackTraceString(e);
+                    p.edit().putString("log", m.substring(0, Math.min(1200, m.length()))).commit();
+                } catch (Throwable ignored) { }
+                if (old != null) old.uncaughtException(t, e);
+            }
+        });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) web.onResume();
+        pref.edit().putBoolean("playing", true).apply();
+    }
+
+    @Override
+    protected void onPause() {
+        pref.edit().putBoolean("playing", false).commit();   // 정상적으로 나감
+        if (web != null) web.onPause();
+        super.onPause();
     }
 
     private boolean isOnline() {
@@ -166,7 +237,7 @@ public class MainActivity extends Activity {
 
     private void goImmersive() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            WindowInsetsController c = getWindow().getInsetsController();
+            WindowInsetsController c = getWindow().getDecorView().getWindowInsetsController();
             if (c != null) {
                 c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
                 c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);

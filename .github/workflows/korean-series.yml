@@ -42,6 +42,33 @@ jobs:
           -PverCode=${{ github.run_number }} -PverName=1.0.${{ github.run_number }}
       - name: 파일 이름 정리
         run: cp "$(find android/korean-series/build/outputs/apk -name '*.apk' | head -n1)" KoreanSeries.apk
+      # 실제 안드로이드(에뮬레이터)에서 켜 보고, 꺼지면 배포하지 않음
+      - name: 에뮬레이터 가속 켜기
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: 비교용 이전 APK 받기
+        if: contains(github.event.head_commit.message, '[비교]')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release download korean-series-latest -p KoreanSeries.apk -O old.apk || true
+      - name: 앱 실행 검사
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash android/korean-series/smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: KoreanSeries-smoke
+          path: smoke/
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: KoreanSeries-apk

@@ -81,9 +81,10 @@ body[data-view=home] main, body[data-view=live] main { display: grid; gap: 28px;
 #resumeBtn { margin-bottom: 8px; }
 .screen canvas, .screen video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .stage-msg { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; padding: 24px; text-align: center; color: #c4d4d2; background: color-mix(in srgb, var(--stage) 82%, transparent); }
-.touch { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 3px solid #5eead4; opacity: 0; pointer-events: none; }
-.touch.go { animation: touch .45s ease-out; }
-@keyframes touch { from { opacity: 1; transform: scale(.5); } to { opacity: 0; transform: scale(1.5); } }
+.touch { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2px solid #5eead4; opacity: 0; pointer-events: none; }
+.touch::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #c9fff6; }
+.touch.go { animation: touch .55s ease-out; }
+@keyframes touch { 0% { opacity: 1; transform: scale(.6); } 100% { opacity: 0; transform: scale(1.6); } }
 @media (prefers-reduced-motion: reduce) { .touch.go { animation-timing-function: steps(1); } }
 .controls { width: min(100%, 460px); margin: 14px auto 0; display: grid; gap: 8px; }
 .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .keys button { padding: 0; }

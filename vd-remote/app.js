@@ -299,6 +299,7 @@ function onFrame(f) {
   img.src = `data:image/jpeg;base64,${f.jpeg}`;
 }
 function onAction(a) {
+  rippleAction(a.text);
   $("feed").querySelector(".muted")?.remove();
   const li = el("li"); li.append(el("b", "", a.source === "ai" ? "AI" : "웹"), document.createTextNode(a.text));
   $("feed").prepend(li); while ($("feed").children.length > 100) $("feed").lastChild.remove();
@@ -344,6 +345,18 @@ $("screen").addEventListener("pointerup", (e) => {
   else command(ms > 500 ? "long_press" : "tap", { x: a.x, y: a.y });
 });
 function mark(x, y) { const t = $("touch"); t.style.left = `${x}px`; t.style.top = `${y}px`; t.classList.remove("go"); void t.offsetWidth; t.classList.add("go"); }
+// 폰에서 실제로 실행된 좌표 동작(화면 탭·스와이프 버튼·AI 포함)을 캔버스 위에 얇은 청록색 리플로 잠깐 보여 준다.
+function markFrame(fx, fy) {
+  const r = $("screen").getBoundingClientRect();
+  if (!r.width || !r.height || !frame.w || !frame.h) return;
+  mark((fx / frame.w) * r.width, (fy / frame.h) * r.height);
+}
+function rippleAction(text) {
+  const swipe = /^swipe\((\d+),\s*(\d+)\s*→\s*(\d+),\s*(\d+)\)/.exec(text || "");
+  if (swipe) { markFrame(+swipe[1], +swipe[2]); setTimeout(() => markFrame(+swipe[3], +swipe[4]), 120); return; }
+  const tap = /^(?:tap|long_press)\((\d+),\s*(\d+)\)/.exec(text || "");
+  if (tap) markFrame(+tap[1], +tap[2]);
+}
 document.querySelectorAll("[data-key]").forEach((b) => (b.onclick = () => command(b.dataset.key)));
 // 스와이프 버튼: 화면 크기 대비 비율 좌표 [시작x, 시작y, 끝x, 끝y].
 // 세로: 아래 내용 보기는 손가락을 아래→위로, 위 내용 보기는 위→아래로 쓴다.

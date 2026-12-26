@@ -132,6 +132,7 @@ async function agent(path, body) {
 // ------------------------------------------------------------------ 세션 상태 따라가기
 function follow(row) {
   session = row; joined = false; paused = false; lastActivityAt = Date.now(); splitWarned = false; maxWarned = false;
+  hideBrief();                                               // 새 세션이 열리면 폰이 보내는 새 브리핑을 기다린다
   $("feed").replaceChildren(el("li", "muted", "아직 실행한 동작이 없습니다"));
   // 상태는 Postgres Changes 로 받고, 유실에 대비해 폴링도 한다.
   statusChannel = sb.channel(`status-${row.id}`)
@@ -197,7 +198,7 @@ $("cancelBtn").onclick = endSession; $("endBtn").onclick = endSession;
 
 function closeSession(reason) {
   const wasAi = session?.requester_type === "ai_agent";
-  closePeer();
+  closePeer(); hideBrief();
   if (channel) sb.removeChannel(channel); if (statusChannel) sb.removeChannel(statusChannel);
   channel = statusChannel = session = null; joined = false; waiting.clear();
   scope = "full"; helpText = ""; paused = false; splitWarned = false; maxWarned = false;
@@ -217,7 +218,7 @@ function stage(m) { $("stageMsg").hidden = !m; if (m) $("stageMsg").textContent 
 function join() {
   stage("폰 화면을 불러오는 중");
   channel = sb.channel(`session:${session.id}`, { config: { private: true, broadcast: { self: false, ack: false } } });
-  channel.on("broadcast", { event: "*" }, ({ event, payload }) => ({ frame: onFrame, state: onState, ack: onAck, action: onAction, signal: onSignal })[event]?.(payload))
+  channel.on("broadcast", { event: "*" }, ({ event, payload }) => ({ frame: onFrame, state: onState, ack: onAck, action: onAction, signal: onSignal, notification_brief: onNotificationBrief })[event]?.(payload))
     .subscribe((status, err) => {
       if (status === "SUBSCRIBED") {
         joined = true;
@@ -298,6 +299,73 @@ function onFrame(f) {
   };
   img.src = `data:image/jpeg;base64,${f.jpeg}`;
 }
+// ------------------------------------------------------------------ 폰 알림 브리핑 (세션 연결 즉시 맨 먼저)
+// 폰이 세션 채널에 들어오자마자(그리고 refresh 마다) notification_brief 를 보내 준다.
+let brief = null, briefHidden = false;
+function hideBrief() { brief = null; briefHidden = false; $("briefPanel").hidden = true; $("briefPanel").classList.remove("has-high"); }
+function onNotificationBrief(b) {
+  if (!b || typeof b !== "object" || !Array.isArray(b.items)) return;
+  brief = b; briefHidden = false;
+  renderBrief();
+}
+function fmtBriefTime(ms) {
+  const d = new Date(ms), now = new Date();
+  const hm = d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === now.toDateString()) return hm;
+  const day = d.getFullYear() === now.getFullYear() ? `${d.getMonth() + 1}월 ${d.getDate()}일` : `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
+  return `${day} ${hm}`;
+}
+function briefItem(n, high) {
+  const li = el("li", "brief-item" + (high ? " high" : ""));
+  const top = el("div", "brief-top");
+  if (n.reason) top.append(el("span", "tag", n.reason));
+  top.append(el("span", "brief-app", n.app || n.pkg || ""));
+  top.append(el("time", "brief-time", fmtBriefTime(n.at)));
+  li.append(top);
+  if (n.title) li.append(el("strong", "brief-title", n.title));
+  if (n.text) li.append(el("p", "brief-text", n.text));
+  return li;
+}
+function renderBrief() {
+  if (!brief) return;
+  const p = $("briefPanel"), items = brief.items;
+  const high = items.filter((n) => n.importance === "high"), normal = items.filter((n) => n.importance !== "high");
+  const total = Number.isFinite(brief.total) ? brief.total : items.length, highTotal = Number.isFinite(brief.high) ? brief.high : high.length;
+  $("briefCounts").textContent = `미읽음 ${total}건 · 중요 ${highTotal}건`;
+  p.classList.toggle("has-high", highTotal > 0);
+  $("briefHigh").hidden = !high.length;
+  $("briefHighCount").textContent = `${high.length}건`;
+  $("briefHighList").replaceChildren(...high.map((n) => briefItem(n, true)));
+  $("briefNormal").hidden = !normal.length;
+  $("briefNormalSummary").textContent = `그 밖의 미읽은 알림 ${normal.length}건`;
+  $("briefNormalList").replaceChildren(...normal.map((n) => briefItem(n, false)));
+  $("briefEmpty").hidden = items.length > 0;
+  const notes = [];
+  if (brief.permission === false) notes.push("폰의 알림 접근 권한이 꺼져 있습니다");
+  if (brief.monitoring === false) notes.push("폰에서 알림 모니터링이 일시정지되어 있습니다");
+  if (items.length < total) notes.push(`최근 ${items.length}건만 표시`);
+  notes.push(`기준 ${new Date(brief.at || Date.now()).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`);
+  $("briefState").textContent = notes.join(" · ");
+  p.hidden = briefHidden;
+}
+$("briefClose").onclick = () => { briefHidden = true; $("briefPanel").hidden = true; };
+$("briefRefresh").onclick = async () => {
+  if (!joined) return toast("세션이 연결된 동안에만 폰 알림을 새로 읽을 수 있습니다");
+  $("briefRefresh").disabled = true;
+  const a = await command("get_notifications", {}, true);
+  $("briefRefresh").disabled = false;
+  if (a?.ok && a.result) onNotificationBrief(a.result);
+  else if (!a) toast("폰이 응답하지 않습니다");
+};
+$("briefClear").onclick = async () => {
+  if (!joined) return toast("세션이 연결된 동안에만 폰 알림을 비울 수 있습니다");
+  $("briefClear").disabled = true;
+  const a = await command("clear_notifications", {}, true);
+  $("briefClear").disabled = false;
+  if (a?.ok) { onNotificationBrief({ ...(brief || {}), total: 0, high: 0, normal: 0, items: [], at: Date.now() }); toast("폰의 알림 기록을 비웠습니다"); }
+  else if (a && !a.ok) toast(a.error || "비우지 못했습니다");
+};
+
 function onAction(a) {
   rippleAction(a.text);
   $("feed").querySelector(".muted")?.remove();

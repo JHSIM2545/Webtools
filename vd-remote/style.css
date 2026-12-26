@@ -107,6 +107,33 @@ body[data-view=home] main, body[data-view=live] main { display: grid; gap: 28px;
 
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: calc(100% - 32px); margin: 0; padding: 11px 18px; border-radius: 9px; background: var(--ink); color: var(--bg); z-index: 9; }
 
+/* 폰 알림 브리핑 — 세션 연결 즉시 맨 위에 표시, 중요 알림은 붉게 강조 */
+.brief { grid-column: 1 / -1; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.brief.has-high { border-color: var(--live); box-shadow: 0 0 0 2px color-mix(in srgb, var(--live) 30%, transparent); }
+.brief-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.brief-head h2 { margin: 0; font-size: 17px; }
+.brief-counts { padding: 3px 11px; border-radius: 999px; font-size: 13px; font-weight: 800; background: var(--accent); color: var(--on-accent); white-space: nowrap; }
+.brief.has-high .brief-counts { background: var(--live); color: #fff; }
+@media (prefers-color-scheme: dark) { .brief.has-high .brief-counts { color: #1c0504; } }
+.brief-state { font-size: 13px; color: var(--dim); }
+.brief-actions { margin-left: auto; display: flex; gap: 6px; }
+.brief-actions button { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.brief-high { border: 1px solid var(--live); border-radius: 11px; padding: 10px 12px; margin: 6px 0 10px; background: color-mix(in srgb, var(--live) 7%, var(--panel)); }
+.brief-high h3 { margin: 0 0 4px; font-size: 15px; color: var(--live); }
+.brief-normal summary { cursor: pointer; font-weight: 700; font-size: 14px; padding: 6px 0; }
+.brief-list { list-style: none; margin: 0; padding: 0; max-height: 34dvh; overflow: auto; }
+.brief-item { padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.brief-item:last-child { border-bottom: 0; }
+.brief-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--dim); }
+.brief-item .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 800; background: var(--line); color: var(--ink); }
+.brief-item.high .tag { background: var(--live); color: #fff; }
+@media (prefers-color-scheme: dark) { .brief-item.high .tag { color: #1c0504; } }
+.brief-app { font-weight: 700; color: var(--ink); }
+.brief-time { margin-left: auto; font-variant-numeric: tabular-nums; }
+.brief-title { display: block; margin: 3px 0 1px; font-size: 15px; }
+.brief-text { margin: 0; color: var(--ink); white-space: pre-line; }
+
+
 @media (max-width: 1080px) {
   body[data-view=home] main, body[data-view=live] main { grid-template-columns: 280px minmax(0, 1fr); }
   .log { grid-column: 1 / -1; } .feed { max-height: none; }
@@ -115,6 +142,7 @@ body[data-view=home] main, body[data-view=live] main { display: grid; gap: 28px;
   .top { padding: 10px 16px; } main { padding: 0 16px 24px; }
   body[data-view=home] main, body[data-view=live] main { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .stage { position: static; } body[data-view=live] .stage { order: -1; }
+  .brief { order: -2; } .brief-actions { margin-left: 0; }
   body[data-view=home] .stage { display: none; }
   .screen { width: min(100%, calc((100dvh - 220px) * var(--ratio, .5625))); }
   .who { max-width: 45vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

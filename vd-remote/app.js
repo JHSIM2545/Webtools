@@ -11,7 +11,7 @@ const ERR = {
   email_not_allowed: "이 계정은 AI 서버 사용이 허용되지 않았습니다",
   anthropic_api_key_missing: "AI 서버에 ANTHROPIC_API_KEY가 설정되지 않았습니다",
   paused: "폰에서 일시정지했습니다", ai_not_approved: "이 세션은 AI 제어로 승인되지 않았습니다",
-  blocked_area: "보호된 영역이라 원격으로 누를 수 없습니다", password_field: "비밀번호는 폰에서 직접 입력해야 합니다",
+  blocked_area: "보호된 영역이라 원격으로 누를 수 없습니다", outside_region: "지금 제어 중인 영역(왼쪽 절반) 밖은 누를 수 없습니다", password_field: "비밀번호는 폰에서 직접 입력해야 합니다",
   no_focused_input: "먼저 폰 화면에서 입력 칸을 눌러 주세요", app_not_found: "그 이름의 앱이 없습니다",
   device_locked: "폰이 잠겨 있습니다", accessibility_off: "폰의 접근성 권한이 꺼져 있습니다",
   not_supported_on_virtual_display: "백그라운드 화면에서는 쓸 수 없는 버튼입니다",
@@ -28,6 +28,7 @@ const say = (m) => ERR[m] || END[m] || m;
 
 let me = null, devices = [], deviceId = null, session = null, channel = null, statusChannel = null;
 let run = null, frame = { w: 720, h: 1280 }, pc = null, pendingIce = [], paused = false, joined = false;
+let scope = "full", helpText = "";                         // 제어 범위(전체/왼쪽 절반)와 사용자 도움 요청 안내
 const waiting = new Map();
 const viewer = crypto.randomUUID();                          // 이 창의 식별자. WebRTC 는 폰이 한 창에만 보낸다
 
@@ -148,9 +149,10 @@ function apply(row) {
   $("requestBox").hidden = true; $("waitBox").hidden = !pending; $("liveBox").hidden = !live; $("aiBox").hidden = row.requester_type !== "ai_agent";
   $("waitPurpose").textContent = row.purpose;
   if (live) {
-    $("liveTitle").textContent = paused ? "폰에서 일시정지함" : row.requester_type === "ai_agent" ? "AI가 제어하는 중" : "연결됨";
+    $("liveTitle").textContent = paused ? "사용자 조작 중" : row.requester_type === "ai_agent" ? "AI가 제어하는 중" : "제어 중";
     $("fDevice").textContent = devices.find((d) => d.id === row.device_id)?.device_name ?? "폰";
     $("fMode").textContent = row.display_mode === "background" ? "백그라운드 화면" : "실제 화면";
+    $("fScope").textContent = scope === "left_half" ? "왼쪽 절반만 제어" : "전체 화면";
     if (!channel) join();
   } else stage("폰에서 [허용]을 눌러 주세요");
   tickTime();
@@ -179,9 +181,12 @@ function closeSession(reason) {
   closePeer();
   if (channel) sb.removeChannel(channel); if (statusChannel) sb.removeChannel(statusChannel);
   channel = statusChannel = session = null; joined = false; waiting.clear();
+  scope = "full"; helpText = ""; paused = false;
   document.body.dataset.view = me ? "home" : "login";
-  $("requestBox").hidden = false; $("waitBox").hidden = $("liveBox").hidden = $("controls").hidden = true;
+  $("requestBox").hidden = false;
+  $("waitBox").hidden = $("liveBox").hidden = $("controls").hidden = true;
   $("aiBox").hidden = !wasAi;
+  $("badge").hidden = true; $("helpPanel").hidden = false; $("resumeBtn").hidden = true;
   $("screen").classList.remove("live", "paused");
   $("canvas").getContext("2d").clearRect(0, 0, $("canvas").width, $("canvas").height);      // 끝난 뒤 화면을 남기지 않는다
   stage("세션이 끝났습니다"); toast(reason);
@@ -231,14 +236,26 @@ function onState(s) {
   if (s.state === "ended") return closeSession(s.reason);
   setSize(s.w, s.h);
   paused = s.state === "paused";
+  scope = s.scope === "left_half" ? "left_half" : "full";
+  helpText = (s.help || "").trim();
+  const userSession = session?.requester_type === "user";
   $("screen").classList.toggle("live", !paused); $("screen").classList.toggle("paused", paused);
   $("fTransport").textContent = s.transport === "webrtc" ? "WebRTC" : "이미지 전송";
+  $("fScope").textContent = scope === "left_half" ? "왼쪽 절반만 제어" : "전체 화면";
+  // 제어 중 / 사용자 조작 중 상태 표시와 도움 요청·재개 버튼
+  $("turn").classList.toggle("paused", paused); $("turn").classList.toggle("running", !paused);
+  $("turnState").textContent = paused ? "사용자 조작 중" : "제어 중";
+  $("helpPanel").hidden = paused || !userSession;
+  $("resumeBtn").hidden = !paused || !userSession;
+  const badge = $("badge");
+  badge.hidden = false; badge.classList.toggle("paused", paused);
+  badge.textContent = paused ? (helpText ? `사용자 조작 중 — ${helpText}` : "사용자 조작 중 — 완료되면 다시 이어서 진행") : "제어 중";
   const elsewhere = s.transport === "webrtc" && s.viewer !== viewer;
   $("video").hidden = s.transport !== "webrtc" || elsewhere;
   if (session) apply(session);
-  if (paused) stage("폰에서 일시정지했습니다");
+  if (paused) stage(helpText ? `사용자 조작 중 — ${helpText}` : "사용자 조작 중 — 완료되면 다시 이어서 진행");
   else if (elsewhere) stage("다른 창에서 이 세션을 보고 있습니다. 여기서 보려면 새로고침하세요");
-  else if (/일시정지|다른 창/.test($("stageMsg").textContent)) stage("");
+  else if (/일시정지|사용자 조작 중|다른 창/.test($("stageMsg").textContent)) stage("");
   if (!greeted) { greeted = true; startPeer(); if (session?.requester_type === "user") command("list_apps", {}, true).then((a) => a?.ok && $("apps").replaceChildren(...a.result.map((x) => { const o = el("option"); o.value = x.label; return o; }))); }
 }
 let lastSeq = 0;
@@ -298,6 +315,23 @@ function mark(x, y) { const t = $("touch"); t.style.left = `${x}px`; t.style.top
 document.querySelectorAll("[data-key]").forEach((b) => (b.onclick = () => command(b.dataset.key)));
 $("textForm").addEventListener("submit", async (e) => { e.preventDefault(); const text = $("text").value; if (text && (await command("text", { text, append: true }))?.ok) $("text").value = ""; });
 $("appForm").addEventListener("submit", async (e) => { e.preventDefault(); const target = $("app").value.trim(); if (target && (await command("launch_app", { target }))?.ok) $("app").value = ""; });
+
+// ------------------------------------------------------------------ 사용자·비서 협조 (도움 요청 → 사용자 조작 → 재개)
+$("helpBtn").onclick = async () => {
+  if (!joined || paused) return;
+  const note = $("helpNote").value.trim();
+  $("helpBtn").disabled = true;
+  const a = await command("help", { note: note || "폰에서 직접 도와주세요" });
+  $("helpBtn").disabled = false;
+  if (a?.ok) { $("helpNote").value = ""; toast("폰 사용자에게 도움을 요청했습니다. 끝나면 폰에서 '다 했어'를 누르거나 여기서 이어서 제어하세요"); }
+};
+$("resumeBtn").onclick = async () => {
+  if (!joined) return;
+  $("resumeBtn").disabled = true;
+  const a = await command("resume", {});
+  $("resumeBtn").disabled = false;
+  if (a?.ok) toast("이어서 제어를 시작했습니다");
+};
 
 // ------------------------------------------------------------------ AI 작업 진행
 let runTimer;

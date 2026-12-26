@@ -1,0 +1,337 @@
+const cfg = window.VD_CONFIG;
+const $ = (id) => document.getElementById(id);
+// 같은 도메인·같은 Supabase 프로젝트를 쓰는 다른 앱과 로그인 정보를 섞지 않도록 저장 이름을 따로 쓴다.
+const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY, { auth: { storageKey: "vd-remote-auth", detectSessionInUrl: false } });
+
+const ERR = {
+  device_offline: "폰이 꺼져 있거나 앱에서 요청 받기가 꺼져 있습니다",
+  session_already_live: "이미 진행 중이거나 대기 중인 요청이 있습니다",
+  too_many_requests: "거절되거나 만료된 요청이 많아 10분 동안 막혔습니다",
+  device_not_found: "등록된 기기를 찾을 수 없습니다",
+  email_not_allowed: "이 계정은 AI 서버 사용이 허용되지 않았습니다",
+  anthropic_api_key_missing: "AI 서버에 ANTHROPIC_API_KEY가 설정되지 않았습니다",
+  paused: "폰에서 일시정지했습니다", ai_not_approved: "이 세션은 AI 제어로 승인되지 않았습니다",
+  blocked_area: "보호된 영역이라 원격으로 누를 수 없습니다", password_field: "비밀번호는 폰에서 직접 입력해야 합니다",
+  no_focused_input: "먼저 폰 화면에서 입력 칸을 눌러 주세요", app_not_found: "그 이름의 앱이 없습니다",
+  device_locked: "폰이 잠겨 있습니다", accessibility_off: "폰의 접근성 권한이 꺼져 있습니다",
+  not_supported_on_virtual_display: "백그라운드 화면에서는 쓸 수 없는 버튼입니다",
+};
+const END = {
+  denied_on_device: "폰에서 거절했습니다", consent_timeout: "60초 안에 응답이 없어 만료되었습니다",
+  ended_by_requester: "연결을 끊었습니다", killed_on_device: "폰에서 연결을 끊었습니다",
+  time_limit: "최대 사용 시간이 지났습니다", screen_off: "폰 화면이 꺼져 종료되었습니다",
+  app_restarted: "폰 앱이 다시 시작되어 종료되었습니다", device_offline: "폰이 오프라인이 되었습니다",
+  projection_stopped: "폰에서 화면 캡처가 중단되었습니다", accessibility_revoked: "폰의 접근성 권한이 꺼졌습니다",
+  service_stopped: "폰에서 요청 받기를 껐습니다", network_lost: "폰의 네트워크가 끊겼습니다",
+};
+const say = (m) => ERR[m] || END[m] || m;
+
+let me = null, devices = [], deviceId = null, session = null, channel = null, statusChannel = null;
+let run = null, frame = { w: 720, h: 1280 }, pc = null, pendingIce = [], paused = false, joined = false;
+const waiting = new Map();
+const viewer = crypto.randomUUID();                          // 이 창의 식별자. WebRTC 는 폰이 한 창에만 보낸다
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+let toastTimer;
+function toast(m) { $("toast").textContent = say(m); $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => ($("toast").hidden = true), 3500); }
+
+// ------------------------------------------------------------------ 로그인
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("loginError").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+  if (error) $("loginError").textContent = error.message === "Invalid login credentials" ? "이메일이나 비밀번호가 맞지 않습니다" : `로그인하지 못했습니다: ${error.message}`;
+});
+$("logout").addEventListener("click", async () => { if (session) await endSession(); await sb.auth.signOut({ scope: "local" }); });   // local: 이 브라우저만. 기본값(global)은 폰 앱까지 로그아웃시킨다
+
+// 콜백 안에서 supabase 호출을 기다리면 잠길 수 있어 다음 틱으로 넘긴다.
+sb.auth.onAuthStateChange((_e, s) => setTimeout(() => {
+  if (s?.user?.id === me?.id && document.body.dataset.view !== "loading") return;
+  me = s?.user ?? null;
+  $("who").textContent = me?.email ?? "";
+  document.body.dataset.view = me ? "home" : "login";
+  if (me) boot();
+}, 0));
+
+async function boot() {
+  await Promise.all([loadDevices(), loadHistory()]);
+  // 새로고침해도 폰에서 아직 살아 있는 세션이면 이어서 본다. (새 승인을 만들지는 않는다)
+  const { data } = await sb.from("control_sessions").select("*").in("status", ["pending", "approved"]).order("requested_at", { ascending: false }).limit(1);
+  if (data?.[0] && !session) follow(data[0]);
+}
+setInterval(() => { if (me && !document.hidden) loadDevices(); }, 15000);
+
+// ------------------------------------------------------------------ 기기
+async function loadDevices() {
+  const { data, error } = await sb.from("devices").select("*").order("created_at", { ascending: true });
+  if (error) return;
+  devices = data.map((d) => ({ ...d, online: d.online_status && Date.now() - new Date(d.last_seen_at) < 60000 }));
+  if (!devices.some((d) => d.id === deviceId)) deviceId = (devices.find((d) => d.online) ?? devices[0])?.id ?? null;
+  $("devices").replaceChildren(...devices.map((d) => {
+    const b = el("button", "device"); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", d.id === deviceId);
+    b.append(el("i", d.online ? "on" : ""), el("b", "", d.device_name), el("small", "", d.online ? "요청 받을 수 있음" : `오프라인 · 마지막 ${ago(d.last_seen_at)}`));
+    b.onclick = () => { deviceId = d.id; loadDevices(); };
+    return b;
+  }));
+  if (!devices.length) $("devices").append(el("p", "muted", "등록된 폰이 없습니다. 폰에 앱을 설치하고 같은 계정으로 로그인하면 여기에 나타납니다."));
+  $("requestBtn").disabled = !devices.length;
+}
+function ago(t) { if (!t) return "없음"; const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? "방금" : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`; }
+
+// ------------------------------------------------------------------ 요청
+const kind = () => document.querySelector("[name=kind]:checked").value;
+function syncKind() {
+  const ai = kind() === "ai_agent";
+  $("purposeLabel").textContent = ai ? "AI에게 시킬 일" : "요청 목적";
+  $("purpose").placeholder = ai ? "예: 지도 앱에서 서울역까지 가는 길 찾기" : "예: 앱 설정 도와주기";
+  $("requestError").textContent = ai && !cfg.AGENT_URL ? "config.js에 AGENT_URL을 넣으면 쓸 수 있습니다" : "";
+}
+document.querySelectorAll("[name=kind]").forEach((r) => r.addEventListener("change", syncKind)); syncKind();
+
+$("requestForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("requestError").textContent = ""; $("requestBtn").disabled = true;
+  try {
+    const purpose = $("purpose").value.trim(), minutes = +$("minutes").value;
+    if (kind() === "ai_agent") {
+      if (!cfg.AGENT_URL) throw new Error("config.js에 AGENT_URL을 넣으면 쓸 수 있습니다");
+      await sb.auth.refreshSession();                       // 작업 도중 토큰이 만료되지 않도록 새로 받는다
+      run = await agent("/runs", { device_id: deviceId, goal: purpose, max_minutes: minutes });
+      const { data } = await sb.from("control_sessions").select("*").eq("id", run.session_id).single();
+      follow(data); pollRun();
+    } else {
+      const { data, error } = await sb.rpc("request_session", { p_device_id: deviceId, p_purpose: purpose, p_requester_type: "user", p_requester_label: browserName(), p_max_minutes: minutes });
+      if (error) throw error;
+      run = null; follow(data);
+    }
+  } catch (err) { $("requestError").textContent = say(err.message); }
+  $("requestBtn").disabled = false;
+});
+function browserName() { const u = navigator.userAgent; return `웹 (${/Edg/.test(u) ? "Edge" : /Whale/.test(u) ? "Whale" : /Chrome/.test(u) ? "Chrome" : /Safari/.test(u) ? "Safari" : /Firefox/.test(u) ? "Firefox" : "브라우저"}, ${/Android|iPhone|iPad/.test(u) ? "모바일" : "PC"})`; }
+
+async function agent(path, body) {
+  const { data } = await sb.auth.getSession();
+  let r;
+  try {
+    r = await fetch(cfg.AGENT_URL.replace(/\/$/, "") + path, { method: body ? "POST" : "GET", headers: { authorization: `Bearer ${data.session.access_token}`, ...(body && { "content-type": "application/json" }) }, body: body && JSON.stringify(body) });
+  } catch { throw new Error("AI 서버에 연결할 수 없습니다"); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `AI 서버 오류 (${r.status})`);
+  return j;
+}
+
+// ------------------------------------------------------------------ 세션 상태 따라가기
+function follow(row) {
+  session = row; joined = false; paused = false;
+  $("feed").replaceChildren(el("li", "muted", "아직 실행한 동작이 없습니다"));
+  // 상태는 Postgres Changes 로 받고, 유실에 대비해 폴링도 한다.
+  statusChannel = sb.channel(`status-${row.id}`)
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "control_sessions", filter: `id=eq.${row.id}` }, (p) => apply(p.new))
+    .subscribe();
+  apply(row);
+}
+setInterval(async () => {
+  if (!session) return;
+  tickTime();
+  if (session.status === "pending" ? Date.now() % 3000 < 1000 : Date.now() % 10000 < 1000) {
+    const { data } = await sb.from("control_sessions").select("*").eq("id", session?.id).maybeSingle();
+    if (data && data.id === session?.id) apply(data);
+  }
+}, 1000);
+
+function apply(row) {
+  if (!session || row.id !== session.id) return;
+  session = row;
+  const pending = row.status === "pending", live = row.status === "approved";
+  if (!pending && !live) return closeSession(row.end_reason || row.status);
+  document.body.dataset.view = live ? "live" : "home";
+  $("requestBox").hidden = true; $("waitBox").hidden = !pending; $("liveBox").hidden = !live; $("aiBox").hidden = row.requester_type !== "ai_agent";
+  $("waitPurpose").textContent = row.purpose;
+  if (live) {
+    $("liveTitle").textContent = paused ? "폰에서 일시정지함" : row.requester_type === "ai_agent" ? "AI가 제어하는 중" : "연결됨";
+    $("fDevice").textContent = devices.find((d) => d.id === row.device_id)?.device_name ?? "폰";
+    $("fMode").textContent = row.display_mode === "background" ? "백그라운드 화면" : "실제 화면";
+    if (!channel) join();
+  } else stage("폰에서 [허용]을 눌러 주세요");
+  tickTime();
+}
+function tickTime() {
+  if (!session) return;
+  const left = (t) => Math.max(0, Math.ceil((new Date(t) - Date.now()) / 1000));
+  if (session.status === "pending") {
+    const s = Math.min(60, left(session.expires_at)); $("countdown").textContent = s;
+    if (s === 0 && Date.now() - new Date(session.expires_at) > 5000) closeSession("consent_timeout");
+  } else if (session.approved_until) { const s = left(session.approved_until); $("fLeft").textContent = `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, "0")}초`; }
+}
+
+async function endSession() {
+  if (!session) return;
+  const id = session.id;
+  if (joined) send("cmd", { id: crypto.randomUUID(), source: "user", action: "stop" });   // 폰이 즉시 끊게 한다
+  const { error } = await sb.rpc("end_session", { p_session_id: id });                    // 폰이 못 받아도 서버 상태로 끊긴다
+  if (error) return toast(error.message);
+  if (session?.id === id) closeSession("ended_by_requester");
+}
+$("cancelBtn").onclick = endSession; $("endBtn").onclick = endSession;
+
+function closeSession(reason) {
+  const wasAi = session?.requester_type === "ai_agent";
+  closePeer();
+  if (channel) sb.removeChannel(channel); if (statusChannel) sb.removeChannel(statusChannel);
+  channel = statusChannel = session = null; joined = false; waiting.clear();
+  document.body.dataset.view = me ? "home" : "login";
+  $("requestBox").hidden = false; $("waitBox").hidden = $("liveBox").hidden = $("controls").hidden = true;
+  $("aiBox").hidden = !wasAi;
+  $("screen").classList.remove("live", "paused");
+  $("canvas").getContext("2d").clearRect(0, 0, $("canvas").width, $("canvas").height);      // 끝난 뒤 화면을 남기지 않는다
+  stage("세션이 끝났습니다"); toast(reason);
+  loadHistory(); loadDevices();
+}
+function stage(m) { $("stageMsg").hidden = !m; if (m) $("stageMsg").textContent = m; }
+
+// ------------------------------------------------------------------ 실시간 채널
+function join() {
+  stage("폰 화면을 불러오는 중");
+  channel = sb.channel(`session:${session.id}`, { config: { private: true, broadcast: { self: false, ack: false } } });
+  channel.on("broadcast", { event: "*" }, ({ event, payload }) => ({ frame: onFrame, state: onState, ack: onAck, action: onAction, signal: onSignal })[event]?.(payload))
+    .subscribe((status, err) => {
+      if (status === "SUBSCRIBED") {
+        joined = true;
+        hello();
+        if (session.requester_type === "user") { $("controls").hidden = false; }
+      } else if (status === "CHANNEL_ERROR") { console.warn(err); stage("채널에 들어가지 못했습니다. 다시 시도하는 중"); }
+    });
+}
+// Broadcast 는 이전 메시지를 보관하지 않는다. 폰이 채널에 들어와 응답할 때까지 인사를 반복한다.
+let greeted = false;
+async function hello() {
+  greeted = false;
+  for (let i = 0; i < 15 && joined && !greeted; i++) { send("cmd", { id: crypto.randomUUID(), source: "user", action: "refresh" }); await new Promise((r) => setTimeout(r, 1000)); }
+  if (joined && !greeted) stage("폰이 응답하지 않습니다");
+}
+const send = (event, payload) => channel?.send({ type: "broadcast", event, payload });
+
+function command(action, args = {}, quiet = false) {
+  if (!joined) return Promise.resolve(null);
+  const id = crypto.randomUUID();
+  send("cmd", { id, source: "user", action, ...args });
+  return new Promise((res) => {
+    const t = setTimeout(() => { waiting.delete(id); if (!quiet) toast("폰이 응답하지 않습니다"); res(null); }, 14000);
+    waiting.set(id, (a) => { clearTimeout(t); if (!a.ok && !quiet) toast(a.error); res(a); });
+  });
+}
+function onAck(a) { waiting.get(a.id)?.(a); waiting.delete(a.id); }
+
+function setSize(w, h) {
+  if (!w || !h) return;
+  frame = { w, h };
+  $("screen").style.aspectRatio = `${w} / ${h}`; $("screen").style.setProperty("--ratio", w / h);
+}
+function onState(s) {
+  if (s.state === "ended") return closeSession(s.reason);
+  setSize(s.w, s.h);
+  paused = s.state === "paused";
+  $("screen").classList.toggle("live", !paused); $("screen").classList.toggle("paused", paused);
+  $("fTransport").textContent = s.transport === "webrtc" ? "WebRTC" : "이미지 전송";
+  const elsewhere = s.transport === "webrtc" && s.viewer !== viewer;
+  $("video").hidden = s.transport !== "webrtc" || elsewhere;
+  if (session) apply(session);
+  if (paused) stage("폰에서 일시정지했습니다");
+  else if (elsewhere) stage("다른 창에서 이 세션을 보고 있습니다. 여기서 보려면 새로고침하세요");
+  else if (/일시정지|다른 창/.test($("stageMsg").textContent)) stage("");
+  if (!greeted) { greeted = true; startPeer(); if (session?.requester_type === "user") command("list_apps", {}, true).then((a) => a?.ok && $("apps").replaceChildren(...a.result.map((x) => { const o = el("option"); o.value = x.label; return o; }))); }
+}
+let lastSeq = 0;
+function onFrame(f) {
+  const img = new Image();
+  img.onload = () => {
+    if (!session || paused || f.seq < lastSeq && lastSeq - f.seq < 50) return;     // 순서가 뒤바뀐 프레임은 버린다
+    lastSeq = f.seq;
+    const c = $("canvas");
+    if (c.width !== f.w || c.height !== f.h) { c.width = f.w; c.height = f.h; setSize(f.w, f.h); }
+    c.getContext("2d").drawImage(img, 0, 0); stage("");
+  };
+  img.src = `data:image/jpeg;base64,${f.jpeg}`;
+}
+function onAction(a) {
+  $("feed").querySelector(".muted")?.remove();
+  const li = el("li"); li.append(el("b", "", a.source === "ai" ? "AI" : "웹"), document.createTextNode(a.text));
+  $("feed").prepend(li); while ($("feed").children.length > 100) $("feed").lastChild.remove();
+}
+
+// ------------------------------------------------------------------ WebRTC (붙으면 영상으로 전환, 안 되면 이미지 전송 유지)
+function startPeer() { if ("RTCPeerConnection" in window) send("signal", { from: "web", viewer, kind: "want" }); }
+function closePeer() { pc?.close(); pc = null; pendingIce = []; $("video").srcObject = null; $("video").hidden = true; }
+async function onSignal(s) {
+  if (s.from !== "phone" || s.to !== viewer) return;
+  try {
+    if (s.kind === "offer") {
+      closePeer();
+      const p = (pc = new RTCPeerConnection({ iceServers: cfg.ICE_SERVERS }));
+      p.ontrack = (e) => { $("video").srcObject = new MediaStream([e.track]); $("video").onplaying = () => stage(""); };
+      p.onicecandidate = (e) => e.candidate && send("signal", { from: "web", viewer, kind: "ice", mid: e.candidate.sdpMid, line: e.candidate.sdpMLineIndex, candidate: e.candidate.candidate });
+      await p.setRemoteDescription({ type: "offer", sdp: s.sdp });
+      for (const c of pendingIce.splice(0)) await p.addIceCandidate(c);
+      await p.setLocalDescription(await p.createAnswer());
+      send("signal", { from: "web", viewer, kind: "answer", sdp: p.localDescription.sdp });
+    } else if (s.kind === "ice") {
+      const c = { candidate: s.candidate, sdpMid: s.mid, sdpMLineIndex: s.line };
+      if (pc?.remoteDescription) await pc.addIceCandidate(c); else pendingIce.push(c);
+    }
+  } catch (e) { console.warn("WebRTC", e); closePeer(); }
+}
+
+// ------------------------------------------------------------------ 조작
+let down = null;
+const point = (e) => { const r = $("screen").getBoundingClientRect(); return { x: Math.round(((e.clientX - r.left) / r.width) * frame.w), y: Math.round(((e.clientY - r.top) / r.height) * frame.h), px: e.clientX - r.left, py: e.clientY - r.top }; };
+const canTouch = () => joined && !paused && session?.requester_type === "user";
+$("screen").addEventListener("pointerdown", (e) => { if (!canTouch() || e.button) return; $("screen").setPointerCapture(e.pointerId); down = { ...point(e), t: performance.now() }; });
+$("screen").addEventListener("pointercancel", () => (down = null));
+$("screen").addEventListener("pointerup", (e) => {
+  if (!down) return;
+  const a = down, b = point(e), ms = performance.now() - a.t; down = null;
+  mark(b.px, b.py);
+  if (Math.hypot(b.px - a.px, b.py - a.py) > 10) command("swipe", { x: a.x, y: a.y, x2: b.x, y2: b.y, duration: Math.round(Math.min(Math.max(ms, 80), 1500)) });
+  else command(ms > 500 ? "long_press" : "tap", { x: a.x, y: a.y });
+});
+function mark(x, y) { const t = $("touch"); t.style.left = `${x}px`; t.style.top = `${y}px`; t.classList.remove("go"); void t.offsetWidth; t.classList.add("go"); }
+document.querySelectorAll("[data-key]").forEach((b) => (b.onclick = () => command(b.dataset.key)));
+$("textForm").addEventListener("submit", async (e) => { e.preventDefault(); const text = $("text").value; if (text && (await command("text", { text, append: true }))?.ok) $("text").value = ""; });
+$("appForm").addEventListener("submit", async (e) => { e.preventDefault(); const target = $("app").value.trim(); if (target && (await command("launch_app", { target }))?.ok) $("app").value = ""; });
+
+// ------------------------------------------------------------------ AI 작업 진행
+let runTimer;
+async function pollRun() {
+  clearTimeout(runTimer);
+  if (!run) return;
+  const id = run.id;
+  try { const r = await agent(`/runs/${id}`); if (run?.id !== id) return; run = r; } catch (e) { console.warn(e); }
+  $("aiGoal").textContent = run.goal;
+  $("aiSteps").replaceChildren(...run.steps.map((s) => el("li", s.kind, s.text)));
+  $("aiSteps").scrollTop = 1e6;
+  const over = ["done", "failed", "stopped"].includes(run.state);
+  $("aiStop").hidden = over; $("aiSummary").hidden = !over;
+  $("aiSummary").textContent = ({ done: "완료: ", failed: "마치지 못함: ", stopped: "중지됨: " }[run.state] ?? "") + run.summary;
+  if (!over) runTimer = setTimeout(pollRun, 1500);
+}
+$("aiStop").onclick = async () => { if (!run) return; $("aiStop").disabled = true; try { run = await agent(`/runs/${run.id}/stop`, {}); await pollRun(); } catch (e) { toast(e.message); } $("aiStop").disabled = false; };
+
+// ------------------------------------------------------------------ 지난 세션
+const STATUS = { denied: "거절됨", expired: "만료됨", cancelled: "취소함", ended: "종료됨" };
+async function loadHistory() {
+  const { data } = await sb.from("control_sessions").select("*").in("status", Object.keys(STATUS)).order("requested_at", { ascending: false }).limit(10);
+  $("history").replaceChildren(...(data ?? []).map((s) => {
+    const d = el("details"), sum = el("summary", "", s.purpose);
+    sum.append(el("small", "", `${new Date(s.requested_at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} · ${s.requester_type === "ai_agent" ? "AI" : "직접"} · ${END[s.end_reason] ?? STATUS[s.status]}`));
+    d.append(sum);
+    d.addEventListener("toggle", async () => {
+      if (!d.open || d.querySelector("ol")) return;
+      const { data: logs } = await sb.from("control_logs").select("*").eq("session_id", s.id).order("id", { ascending: true }).limit(200);
+      const ol = el("ol"); ol.append(...(logs ?? []).map((l) => el("li", "", `${l.source === "ai" ? "AI " : ""}${l.detail ?? l.action}${l.ok ? "" : ` → 실패(${say(l.error)})`}`)));
+      if (!logs?.length) ol.append(el("li", "", "실행한 동작 없음"));
+      d.append(ol);
+    });
+    return d;
+  }));
+  if (!data?.length) $("history").append(el("p", "muted", "아직 없습니다"));
+}

@@ -88,6 +88,10 @@ body[data-view=home] main, body[data-view=live] main { display: grid; gap: 28px;
 .controls { width: min(100%, 460px); margin: 14px auto 0; display: grid; gap: 8px; }
 .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .keys button { padding: 0; }
 .keys.swipe button { font-size: 14px; color: var(--accent); }
+.swipe-opts { display: flex; align-items: center; gap: 10px; }
+.swipe-opts > span { flex: none; font-size: 13px; white-space: nowrap; }
+.swipe-opts .seg { flex: 1; }
+.seg.trio { grid-template-columns: repeat(3, 1fr); }
 .inline { display: flex; gap: 8px; } .inline button { flex: none; }
 
 .feed, .steps { list-style: none; margin: 0 0 24px; padding: 0; max-height: 44dvh; overflow: auto; font-size: 14px; }

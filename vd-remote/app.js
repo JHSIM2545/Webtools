@@ -19,7 +19,7 @@ const ERR = {
 const END = {
   denied_on_device: "폰에서 거절했습니다", consent_timeout: "60초 안에 응답이 없어 만료되었습니다",
   ended_by_requester: "연결을 끊었습니다", killed_on_device: "폰에서 연결을 끊었습니다",
-  time_limit: "최대 사용 시간이 지났습니다", screen_off: "폰 화면이 꺼져 종료되었습니다",
+  time_limit: "최대 유지 시간이 지나 종료되었습니다", idle_timeout: "오래 조작이 없어 자동으로 종료되었습니다", screen_off: "폰 화면이 꺼져 종료되었습니다",
   app_restarted: "폰 앱이 다시 시작되어 종료되었습니다", device_offline: "폰이 오프라인이 되었습니다",
   projection_stopped: "폰에서 화면 캡처가 중단되었습니다", accessibility_revoked: "폰의 접근성 권한이 꺼졌습니다",
   service_stopped: "폰에서 요청 받기를 껐습니다", network_lost: "폰의 네트워크가 끊겼습니다",
@@ -29,6 +29,11 @@ const say = (m) => ERR[m] || END[m] || m;
 let me = null, devices = [], deviceId = null, session = null, channel = null, statusChannel = null;
 let run = null, frame = { w: 720, h: 1280 }, pc = null, pendingIce = [], paused = false, joined = false;
 let scope = "full", helpText = "";                         // 제어 범위(전체/왼쪽 절반)와 사용자 도움 요청 안내
+let idleMin = 10, lastActivityAt = Date.now(), splitWarned = false, maxWarned = false;   // 유휴 자동 종료(분)와 마지막 조작 시각
+const MAX_MINUTES = 120;                                    // 서버가 허용하는 최대 유지 시간(control_sessions.max_minutes 상한)
+function loadNum(k, d) { try { const v = +localStorage.getItem(k); return v > 0 ? v : d; } catch { return d; } }
+function saveNum(k, v) { try { localStorage.setItem(k, String(v)); } catch {} }
+idleMin = loadNum("vd-idle-min", 10);
 const waiting = new Map();
 const viewer = crypto.randomUUID();                          // 이 창의 식별자. WebRTC 는 폰이 한 창에만 보낸다
 
@@ -88,20 +93,23 @@ function syncKind() {
   $("requestError").textContent = ai && !cfg.AGENT_URL ? "config.js에 AGENT_URL을 넣으면 쓸 수 있습니다" : "";
 }
 document.querySelectorAll("[name=kind]").forEach((r) => r.addEventListener("change", syncKind)); syncKind();
+// 유휴 자동 종료 선택값은 이 브라우저에 기억해 둔다.
+if ([...$("minutes").options].some((o) => +o.value === idleMin)) $("minutes").value = String(idleMin);
 
 $("requestForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("requestError").textContent = ""; $("requestBtn").disabled = true;
   try {
-    const purpose = $("purpose").value.trim(), minutes = +$("minutes").value;
+    const purpose = $("purpose").value.trim(), idle = +$("minutes").value;
+    idleMin = idle; saveNum("vd-idle-min", idle);           // 고른 값은 폰으로 보내 유휴 감시 타이머에 쓴다
     if (kind() === "ai_agent") {
       if (!cfg.AGENT_URL) throw new Error("config.js에 AGENT_URL을 넣으면 쓸 수 있습니다");
       await sb.auth.refreshSession();                       // 작업 도중 토큰이 만료되지 않도록 새로 받는다
-      run = await agent("/runs", { device_id: deviceId, goal: purpose, max_minutes: minutes });
+      run = await agent("/runs", { device_id: deviceId, goal: purpose, max_minutes: MAX_MINUTES });   // 서버 상한까지 요청하고 종료는 유휴 타이머로
       const { data } = await sb.from("control_sessions").select("*").eq("id", run.session_id).single();
       follow(data); pollRun();
     } else {
-      const { data, error } = await sb.rpc("request_session", { p_device_id: deviceId, p_purpose: purpose, p_requester_type: "user", p_requester_label: browserName(), p_max_minutes: minutes });
+      const { data, error } = await sb.rpc("request_session", { p_device_id: deviceId, p_purpose: purpose, p_requester_type: "user", p_requester_label: browserName(), p_max_minutes: MAX_MINUTES });
       if (error) throw error;
       run = null; follow(data);
     }
@@ -123,7 +131,7 @@ async function agent(path, body) {
 
 // ------------------------------------------------------------------ 세션 상태 따라가기
 function follow(row) {
-  session = row; joined = false; paused = false;
+  session = row; joined = false; paused = false; lastActivityAt = Date.now(); splitWarned = false; maxWarned = false;
   $("feed").replaceChildren(el("li", "muted", "아직 실행한 동작이 없습니다"));
   // 상태는 Postgres Changes 로 받고, 유실에 대비해 폴링도 한다.
   statusChannel = sb.channel(`status-${row.id}`)
@@ -157,13 +165,24 @@ function apply(row) {
   } else stage("폰에서 [허용]을 눌러 주세요");
   tickTime();
 }
+const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 function tickTime() {
   if (!session) return;
   const left = (t) => Math.max(0, Math.ceil((new Date(t) - Date.now()) / 1000));
   if (session.status === "pending") {
     const s = Math.min(60, left(session.expires_at)); $("countdown").textContent = s;
     if (s === 0 && Date.now() - new Date(session.expires_at) > 5000) closeSession("consent_timeout");
-  } else if (session.approved_until) { const s = left(session.approved_until); $("fLeft").textContent = `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, "0")}초`; }
+  } else if (session.approved_until) {
+    // 활동 기반 세션: 계속 조작하면 유지되고, 마지막 조작에서 유휴 시간이 지나면 폰이 자동 종료한다.
+    const max = left(session.approved_until);
+    $("fLeftMax").textContent = max > 0 ? `${Math.floor(max / 60)}분 ${String(max % 60).padStart(2, "0")}초` : "0분";
+    if (paused) $("fLeft").textContent = "일시정지 중 — 유휴 종료 정지";
+    else {
+      const idle = idleMin * 60 - Math.floor((Date.now() - lastActivityAt) / 1000);
+      $("fLeft").textContent = idle > 60 ? `활동 중 (유휴 종료까지 ${mmss(idle)})` : `유휴 종료 대기: ${mmss(Math.max(0, idle))}`;
+    }
+    if (max > 0 && max <= 300 && !maxWarned) { maxWarned = true; toast("서버 최대 유지 시간이 5분 남았습니다. 계속하려면 새로 요청해 주세요"); }
+  }
 }
 
 async function endSession() {
@@ -181,7 +200,7 @@ function closeSession(reason) {
   closePeer();
   if (channel) sb.removeChannel(channel); if (statusChannel) sb.removeChannel(statusChannel);
   channel = statusChannel = session = null; joined = false; waiting.clear();
-  scope = "full"; helpText = ""; paused = false;
+  scope = "full"; helpText = ""; paused = false; splitWarned = false; maxWarned = false;
   document.body.dataset.view = me ? "home" : "login";
   $("requestBox").hidden = false;
   $("waitBox").hidden = $("liveBox").hidden = $("controls").hidden = true;
@@ -219,13 +238,14 @@ const send = (event, payload) => channel?.send({ type: "broadcast", event, paylo
 function command(action, args = {}, quiet = false) {
   if (!joined) return Promise.resolve(null);
   const id = crypto.randomUUID();
+  lastActivityAt = Date.now();                              // 조작을 보낼 때마다 유휴 타이머를 처음부터 다시
   send("cmd", { id, source: "user", action, ...args });
   return new Promise((res) => {
     const t = setTimeout(() => { waiting.delete(id); if (!quiet) toast("폰이 응답하지 않습니다"); res(null); }, 14000);
     waiting.set(id, (a) => { clearTimeout(t); if (!a.ok && !quiet) toast(a.error); res(a); });
   });
 }
-function onAck(a) { waiting.get(a.id)?.(a); waiting.delete(a.id); }
+function onAck(a) { if (a.ok) lastActivityAt = Date.now(); waiting.get(a.id)?.(a); waiting.delete(a.id); }
 
 function setSize(w, h) {
   if (!w || !h) return;
@@ -235,7 +255,8 @@ function setSize(w, h) {
 function onState(s) {
   if (s.state === "ended") return closeSession(s.reason);
   setSize(s.w, s.h);
-  paused = s.state === "paused";
+  const wasPaused = paused; paused = s.state === "paused";
+  if (wasPaused && !paused) lastActivityAt = Date.now();     // 폰에서 '다 했어'로 재개하면 유휴 타이머도 새로 시작된다
   scope = s.scope === "left_half" ? "left_half" : "full";
   helpText = (s.help || "").trim();
   const userSession = session?.requester_type === "user";
@@ -250,13 +271,20 @@ function onState(s) {
   const badge = $("badge");
   badge.hidden = false; badge.classList.toggle("paused", paused);
   badge.textContent = paused ? (helpText ? `사용자 조작 중 — ${helpText}` : "사용자 조작 중 — 완료되면 다시 이어서 진행") : "제어 중";
+  // 세션 시작 시 자동 화면 분할 결과(폰이 state.split 으로 알려 준다)
+  $("fSplit").textContent = ({ on: "분할 화면", entering: "분할 화면으로 전환 중…", checking: "확인 중…", failed: "자동 분할 실패 — 폰에서 직접 분할", off: "분할 안 함" }[s.split] ?? "—");
+  if (s.split === "failed" && !splitWarned) { splitWarned = true; toast("폰에서 자동 화면 분할을 하지 못했습니다. 최근 앱 → 앱 아이콘 → 분할 화면으로 직접 나눠 주세요"); }
   const elsewhere = s.transport === "webrtc" && s.viewer !== viewer;
   $("video").hidden = s.transport !== "webrtc" || elsewhere;
   if (session) apply(session);
   if (paused) stage(helpText ? `사용자 조작 중 — ${helpText}` : "사용자 조작 중 — 완료되면 다시 이어서 진행");
   else if (elsewhere) stage("다른 창에서 이 세션을 보고 있습니다. 여기서 보려면 새로고침하세요");
   else if (/일시정지|사용자 조작 중|다른 창/.test($("stageMsg").textContent)) stage("");
-  if (!greeted) { greeted = true; startPeer(); if (session?.requester_type === "user") command("list_apps", {}, true).then((a) => a?.ok && $("apps").replaceChildren(...a.result.map((x) => { const o = el("option"); o.value = x.label; return o; }))); }
+  if (!greeted) {
+    greeted = true; startPeer();
+    command("idle_timeout", { minutes: idleMin }, true);    // 폰의 유휴 자동 종료 시간을 선택값에 맞춘다
+    if (session?.requester_type === "user") command("list_apps", {}, true).then((a) => a?.ok && $("apps").replaceChildren(...a.result.map((x) => { const o = el("option"); o.value = x.label; return o; })));
+  }
 }
 let lastSeq = 0;
 function onFrame(f) {
@@ -308,21 +336,42 @@ $("screen").addEventListener("pointerup", (e) => {
   if (!down) return;
   const a = down, b = point(e), ms = performance.now() - a.t; down = null;
   mark(b.px, b.py);
-  if (Math.hypot(b.px - a.px, b.py - a.py) > 10) command("swipe", { x: a.x, y: a.y, x2: b.x, y2: b.y, duration: Math.round(Math.min(Math.max(ms, 80), 1500)) });
+  if (Math.hypot(b.px - a.px, b.py - a.py) > 10) {
+    // 가로로 끌었을 때는 느린 드래그(뷰페이저·가로 스크롤이 안 넘어감)를 피하도록 상한을 600ms 로 둔다.
+    const cap = Math.abs(b.px - a.px) > Math.abs(b.py - a.py) ? 600 : 1500;
+    command("swipe", { x: a.x, y: a.y, x2: b.x, y2: b.y, duration: Math.round(Math.min(Math.max(ms, 80), cap)) });
+  }
   else command(ms > 500 ? "long_press" : "tap", { x: a.x, y: a.y });
 });
 function mark(x, y) { const t = $("touch"); t.style.left = `${x}px`; t.style.top = `${y}px`; t.classList.remove("go"); void t.offsetWidth; t.classList.add("go"); }
 document.querySelectorAll("[data-key]").forEach((b) => (b.onclick = () => command(b.dataset.key)));
-// 스와이프 버튼: [시작x, 시작y, 끝x, 끝y] (화면 크기 대비 비율). 아래 내용 보기는 손가락을 아래→위로 쓸고, 오른쪽 항목 보기는 오른쪽→왼쪽으로 쓴다.
-const SWIPE = {
+// 스와이프 버튼: 화면 크기 대비 비율 좌표 [시작x, 시작y, 끝x, 끝y].
+// 세로: 아래 내용 보기는 손가락을 아래→위로, 위 내용 보기는 위→아래로 쓴다.
+// 가로: 선택한 높이(상단·중앙·하단)에서 화면 폭 84%를 280ms 로 크게 빨리 쓸어 뷰페이저·가로 스크롤이 확실히 넘어가게 한다.
+const SWIPE_V = {
   up: [0.5, 0.30, 0.5, 0.72],      // ▲ 위: 위 내용 보기 (위→아래)
   down: [0.5, 0.72, 0.5, 0.30],    // ▼ 아래: 아래 내용 보기 (아래→위)
-  left: [0.20, 0.50, 0.80, 0.50],  // ◀ 좌: 왼쪽 항목 보기 (왼→오)
-  right: [0.80, 0.50, 0.20, 0.50], // ▶ 우: 오른쪽 항목 보기 (오→왼)
 };
+const BAND_Y = { top: 0.26, mid: 0.50, low: 0.74 };            // 가로 스와이프 높이: 상단(탭·이름줄) / 중앙 / 하단
+const H_SWIPE = { x: 0.92, x2: 0.08, duration: 280 };
+let swipeBand = "mid";
+try { if (BAND_Y[localStorage.getItem("vd-swipe-band")]) swipeBand = localStorage.getItem("vd-swipe-band"); } catch {}
+document.querySelectorAll("[name=swipeBand]").forEach((r) => {
+  r.checked = r.value === swipeBand;
+  r.addEventListener("change", () => { if (r.checked) { swipeBand = r.value; try { localStorage.setItem("vd-swipe-band", swipeBand); } catch {} } });
+});
+function swipeSpec(key) {
+  const v = SWIPE_V[key];
+  if (v) return { x: v[0], y: v[1], x2: v[2], y2: v[3], duration: 300 };
+  const y = BAND_Y[swipeBand] ?? 0.50;
+  return key === "left"
+    ? { x: H_SWIPE.x2, y, x2: H_SWIPE.x, y2: y, duration: H_SWIPE.duration }   // ◀ 좌: 왼쪽 항목 보기 (왼→오)
+    : { x: H_SWIPE.x, y, x2: H_SWIPE.x2, y2: y, duration: H_SWIPE.duration };  // ▶ 우: 오른쪽 항목 보기 (오→왼)
+}
 document.querySelectorAll("[data-swipe]").forEach((b) => (b.onclick = () => {
-  const [x, y, x2, y2] = SWIPE[b.dataset.swipe];
-  if (canTouch()) command("swipe", { x: Math.round(x * frame.w), y: Math.round(y * frame.h), x2: Math.round(x2 * frame.w), y2: Math.round(y2 * frame.h), duration: 350 });
+  if (!canTouch()) return;
+  const p = swipeSpec(b.dataset.swipe);
+  command("swipe", { x: Math.round(p.x * frame.w), y: Math.round(p.y * frame.h), x2: Math.round(p.x2 * frame.w), y2: Math.round(p.y2 * frame.h), duration: p.duration });
 }));
 $("textForm").addEventListener("submit", async (e) => { e.preventDefault(); const text = $("text").value; if (text && (await command("text", { text, append: true }))?.ok) $("text").value = ""; });
 $("appForm").addEventListener("submit", async (e) => { e.preventDefault(); const target = $("app").value.trim(); if (target && (await command("launch_app", { target }))?.ok) $("app").value = ""; });

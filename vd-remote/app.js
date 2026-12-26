@@ -313,6 +313,17 @@ $("screen").addEventListener("pointerup", (e) => {
 });
 function mark(x, y) { const t = $("touch"); t.style.left = `${x}px`; t.style.top = `${y}px`; t.classList.remove("go"); void t.offsetWidth; t.classList.add("go"); }
 document.querySelectorAll("[data-key]").forEach((b) => (b.onclick = () => command(b.dataset.key)));
+// 스와이프 버튼: [시작x, 시작y, 끝x, 끝y] (화면 크기 대비 비율). 아래 내용 보기는 손가락을 아래→위로 쓸고, 오른쪽 항목 보기는 오른쪽→왼쪽으로 쓴다.
+const SWIPE = {
+  up: [0.5, 0.30, 0.5, 0.72],      // ▲ 위: 위 내용 보기 (위→아래)
+  down: [0.5, 0.72, 0.5, 0.30],    // ▼ 아래: 아래 내용 보기 (아래→위)
+  left: [0.20, 0.50, 0.80, 0.50],  // ◀ 좌: 왼쪽 항목 보기 (왼→오)
+  right: [0.80, 0.50, 0.20, 0.50], // ▶ 우: 오른쪽 항목 보기 (오→왼)
+};
+document.querySelectorAll("[data-swipe]").forEach((b) => (b.onclick = () => {
+  const [x, y, x2, y2] = SWIPE[b.dataset.swipe];
+  if (canTouch()) command("swipe", { x: Math.round(x * frame.w), y: Math.round(y * frame.h), x2: Math.round(x2 * frame.w), y2: Math.round(y2 * frame.h), duration: 350 });
+}));
 $("textForm").addEventListener("submit", async (e) => { e.preventDefault(); const text = $("text").value; if (text && (await command("text", { text, append: true }))?.ok) $("text").value = ""; });
 $("appForm").addEventListener("submit", async (e) => { e.preventDefault(); const target = $("app").value.trim(); if (target && (await command("launch_app", { target }))?.ok) $("app").value = ""; });
 

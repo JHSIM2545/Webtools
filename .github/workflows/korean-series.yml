@@ -54,9 +54,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: gh release download korean-series-latest -p KoreanSeries.apk -O old.apk || true
       - name: 앱 실행 검사
+        timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
+          cores: 4
+          ram-size: 4096M
           target: google_apis
           arch: x86_64
           profile: pixel_6

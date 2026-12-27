@@ -4754,7 +4754,7 @@ function pickTeam(){
 }
 
 /* ---------- 온라인 ---------- */
-const BUILD='9d96eec7',PREFIX='korean-series-2026-'+BUILD+'-';window.KSBUILD=BUILD;
+const BUILD='90d71fb5',PREFIX='korean-series-2026-'+BUILD+'-';window.KSBUILD=BUILD;
 /* 온라인 주소(claude.ai)에서는 폰끼리 직접 연결이 막혀 있어, 같은 페이지를 연 사람끼리 잇는 room 채널 위에 Peer 와 같은 모양의 연결을 만든다.
    채널은 메시지를 잃을 수 있으므로 번호를 매겨 확인받을 때까지 다시 보내고, 받은 쪽은 순서대로만 넘긴다 */
 const ONLINE=!!window.claude?.use;
@@ -5770,7 +5770,7 @@ function plan(k,to,before,runs,outText,home=null,drop=null,ff=null,hl=null,sh=nu
   moves.forEach(m=>{if(m.from>=0&&m.to!==m.from)m.start=T.land+150;}); // 태그업: 잡은 뒤 출발
   const up={catch:430,catchrun:560,catchslide:800,catchjump:520,catchdive:960}[ff?ff.ct:hl?'catchjump':sh?.ct||catchType(P.seed)]; // 자세를 잡고 던지기까지
   if(hm){const t0=T.pick+(up===960?490:up*.8),arr=t0+gap(to,HOME)/THROW,reach=home.out?arr+180:arr-220;hm.run=reach-hm.start;T.throws.push({a:to,base:-1,t0,t1:arr});T.home={at:home.out?arr:reach,out:home.out};}
-  else{const t0=T.pick+up;T.throws.push({a:to,base:1,t0,t1:t0+Math.max(360,gap(to,BASE[1])/THROW*1.35),soft:true});} // 잡은 뒤 2루로 돌려주고 마무리
+  else if(G.outs<3){const t0=T.pick+up;T.throws.push({a:to,base:1,t0,t1:t0+Math.max(360,gap(to,BASE[1])/THROW*1.35),soft:true});} // 잡은 뒤 2루로 돌려주고 마무리 (3아웃이면 던지지 않고 공을 든 채 끝)
  }else if(k==='hr'){T.land=2380;T.verdict=2300;}
  else{T.land=900;T.verdict=900;}
  T.total=k==='hr'?8700:k==='foul'?(T.drop||ff?1250:2250):Math.max(T.verdict+800,lastRun()+500,T.home?T.home.at+1400:0,...T.throws.map(x=>x.t1+500));

@@ -4621,7 +4621,7 @@ let phase='menu',P=null,swing=null,t0=0,play=null,msg='',msgUntil=0,aim=0,col=0,
 const realNow=performance.now.bind(performance);let clockOff=0,frozenAt=null;
 performance.now=()=>(frozenAt===null?realNow():frozenAt)-clockOff;
 /* ----- 2인 대결 상태: 투구 번호, 지연·시계 차이, 끊김 ----- */
-const NET={no:0,rtt:null,jit:0,off:0,s:[],timer:0,rt:0,seen:0,down:false,downAt:0,peerAway:false,sid:'',code:'',st:null,hold:false,fixed:0};
+const NET={no:0,rtt:null,jit:0,off:0,s:[],timer:0,rt:0,seen:0,down:false,downAt:0,peerAway:false,sid:'',code:'',st:null,hold:false,fixed:0,ep:0};
 function arm(t){t.at=realNow();t.id=setTimeout(()=>{const k=timers.indexOf(t);if(k>=0)timers.splice(k,1);t.f();},t.ms);}
 function later(f,ms){const t={f,ms,at:0,id:0};timers.push(t);if(frozenAt===null)arm(t);}
 function clearTimers(){timers.forEach(t=>clearTimeout(t.id));timers=[];NET.hold=false;}
@@ -4796,7 +4796,7 @@ function pickTeam(){
 }
 
 /* ---------- 온라인 ---------- */
-const BUILD='cb215dc3',PREFIX='korean-series-2026-'+BUILD+'-';window.KSBUILD=BUILD;
+const BUILD='163016e5',PREFIX='korean-series-2026-'+BUILD+'-';window.KSBUILD=BUILD;
 /* 온라인 주소(claude.ai)에서는 폰끼리 직접 연결이 막혀 있어, 같은 페이지를 연 사람끼리 잇는 room 채널 위에 Peer 와 같은 모양의 연결을 만든다.
    채널은 메시지를 잃을 수 있으므로 번호를 매겨 확인받을 때까지 다시 보내고, 받은 쪽은 순서대로만 넘긴다 */
 const ONLINE=!!window.claude?.use;
@@ -4861,6 +4861,7 @@ function bind(c){
   netSeen(d.k);
   if(d.k==='ping')send({k:'pong',t:d.t,r:realNow()});
   else if(d.k==='pong')netPong(d);
+  else if(EPK[d.k]&&(d.ep|0)!==(NET.ep|0))return;
   else if(d.k==='bye')title('상대가 나갔습니다.');
   else if(d.k==='away'){NET.peerAway=d.on===true;setPaused(wantPause());netUI();if(!NET.peerAway&&isHost)netResume();}
   else if(d.k==='rejoin'){if(isHost&&d.sid===NET.sid){NET.peerAway=false;netResume();}}
@@ -4870,8 +4871,8 @@ function bind(c){
   else if(d.k==='swing')netSwing(d);
   else if(d.k==='done')netDone(d);
   else if(d.k==='skip')netSkip(d);
-  else if(d.k==='hello'&&isHost&&!G){NET.sid=Math.random().toString(36).slice(2,10);oppTeam=valid(d.team,0,9);spPick[1]=valid(d.sp,0,4);LUP[1]=fixLine(TEAMS[oppTeam][1],d.l);OROT=d.r;NET.fast=paceOpt()!=='full';c.send({k:'start',fast:NET.fast,sid:NET.sid,team:myTeam,innings,sp:spPick[0],l:LUP[0],r:savedRot(TEAMS[myTeam][1])});clearTimers();startSeries();}
-  else if(d.k==='start'&&!isHost&&!G){NET.fast=d.fast!==false;NET.sid=String(d.sid||'');oppTeam=valid(d.team,0,9);spPick[1]=valid(d.sp,0,4);LUP[1]=fixLine(TEAMS[oppTeam][1],d.l);OROT=d.r;innings=[3,6,9].includes(d.innings)?d.innings:3;clearTimers();startSeries();}
+  else if(d.k==='hello'&&isHost&&!G){NET.ep=0;NET.sid=Math.random().toString(36).slice(2,10);oppTeam=valid(d.team,0,9);spPick[1]=valid(d.sp,0,4);LUP[1]=fixLine(TEAMS[oppTeam][1],d.l);OROT=d.r;NET.fast=paceOpt()!=='full';c.send({k:'start',fast:NET.fast,sid:NET.sid,team:myTeam,innings,sp:spPick[0],l:LUP[0],r:savedRot(TEAMS[myTeam][1])});clearTimers();startSeries();}
+  else if(d.k==='start'&&!isHost&&!G){NET.fast=d.fast!==false;NET.ep=0;NET.sid=String(d.sid||'');oppTeam=valid(d.team,0,9);spPick[1]=valid(d.sp,0,4);LUP[1]=fixLine(TEAMS[oppTeam][1],d.l);OROT=d.r;innings=[3,6,9].includes(d.innings)?d.innings:3;clearTimers();startSeries();}
   else if(d.k==='again'){if(d.sp!==undefined){spPick[1]=valid(d.sp,0,4);LUP[1]=fixLine(TEAMS[oppTeam][1],d.l);OROT=d.r;}oppReady=true;tryRematch();}
   else if(d.k==='pitch'||d.k==='sub'||d.k==='subok'||d.k==='pick'||d.k==='rev'){inbox.push(d);pump();}
   else if(d.k==='subq'){if(!G||!iPitch()||phase==='flight'||phase==='await'||(d.tk|0)!==(rec.tk||0))send({k:'subno'});else{subQ=[d];pump();}}
@@ -4895,7 +4896,8 @@ function makePitch(type,c,rw,grade){ // 몸쪽으로 크게 빠지면 가끔 몸
   kmh:Math.round(KMH[type]+(v-149)*(type==='curve'?.6:.9)-13*t+Math.random()*4-2+(pf?3:mk?-4:0)),seed:(Math.random()*4294967296)>>>0};
 }
 const inZone=p=>Math.abs(p.col)<=1.5&&Math.abs(p.row)<=1;
-function send(d){if(conn&&conn.open)conn.send(d);}
+const EPK={pitch:1,sub:1,subok:1,subq:1,pick:1,rev:1}; // 다시 맞추기 전에 보낸 이런 메시지는 받는 쪽에서 버림
+function send(d){if(EPK[d.k])d.ep=NET.ep|0;if(conn&&conn.open)conn.send(d);}
 function pump(){
  if(!G)return;
  if(subQ.length&&phase==='wait'&&iPitch()&&!NET.hold){const q_=subQ.shift(),ev=okSub(q_,1-me);if((q_.tk|0)!==(rec.tk||0))send({k:'subno'});else{send({k:'subok',...ev});return netHold(()=>playSub(ev));}}
@@ -4940,10 +4942,10 @@ function netResume(){
  if(!G||G.over)return;setPaused(wantPause());netUI();
  if(phase==='ask'&&RV){RV.done=1;clearTimers();after();}
  netCatchUp();if(phase==='flight'||phase==='await'||phase==='pick'){clearTimers();play=null;pickA=null;ready();}
- send({k:'sync',G,rec,S,no:NET.no,pk:pkN});}
+ NET.ep=(NET.ep|0)+1;inbox=[];subQ=[];send({k:'sync',G,rec,S,no:NET.no,pk:pkN,ep:NET.ep});}
 function netApply(d){
  if(!G||G.over||!d.G||!d.rec)return;NET.peerAway=false;setPaused(wantPause());clearTimers();inbox=[];subQ=[];subWait=false;RV=null;closeSub();
- Object.assign(G,d.G);rec=d.rec;S=d.S;NET.no=Math.max(NET.no,d.no|0);pkN=d.pk|0;play=null;pickA=null;stealA=null;ready();netUI();say('다시 연결됐습니다',1500);}
+ NET.ep=d.ep|0;Object.assign(G,d.G);rec=d.rec;if(d.S&&d.S.w)S={...d.S,w:[d.S.w[1],d.S.w[0]]};NET.no=Math.max(NET.no,d.no|0);pkN=d.pk|0;play=null;pickA=null;stealA=null;ready();netUI();say('다시 연결됐습니다',1500);}
 function netVis(){if(mode!=='net'||!conn)return;send({k:'away',on:document.hidden});if(!document.hidden){NET.seen=realNow();netPing();if(isHost)netResume();}}
 /* 상대와 같은 순간에 시작해야 하는 동작(견제·교체·피치클락)은 편도 지연만큼 늦춰 함께 시작 */
 function netHold(f){if(mode!=='net')return f();NET.hold=true;ringS=null;drag=null;later(()=>{NET.hold=false;f();},netOne());}
@@ -5823,6 +5825,7 @@ const CUT_IN=750,CUT_OUT=700,playT=now=>play?(now-play.at)/SLOW:0;
 const chaserOf=P_=>P_.ff?P_.ff.ch:(gap(HOME,P_.to)<132?[0,2,3,4,5]:[6,7,8]).map(i=>[gap(FIELD[i],P_.to),i]).sort((a,b)=>a[0]-b[0])[0][1];
 const inCloseup=now=>phase==='result'&&play&&play.k==='fly'&&playT(now)>play.T.land-CUT_IN&&playT(now)<(play.T.throws[0]?Math.min(play.T.throws[0].t0+150,play.T.throws[0].t1-130):play.T.land+CUT_OUT);
 function finish(){
+ if(G.over)return;
  G.over=true;phase='over';
  const mine=G.score[me],yours=G.score[1-me];
  if(mine>yours)S.w[0]++;else if(yours>mine)S.w[1]++;

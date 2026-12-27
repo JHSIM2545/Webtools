@@ -25,11 +25,14 @@ const END = {
   service_stopped: "폰에서 요청 받기를 껐습니다", network_lost: "폰의 네트워크가 끊겼습니다",
 };
 const say = (m) => ERR[m] || END[m] || m;
+const WEB_VERSION = "v7";                                // 웹 콘솔 버전 (헤더·업데이트 카드에 표시)
 
 let me = null, devices = [], deviceId = null, session = null, channel = null, statusChannel = null;
 let run = null, frame = { w: 720, h: 1280 }, pc = null, pendingIce = [], paused = false, joined = false;
 let scope = "full", helpText = "";                         // 제어 범위(전체/왼쪽 절반)와 사용자 도움 요청 안내
 let idleMin = 10, lastActivityAt = Date.now(), splitWarned = false, maxWarned = false;   // 유휴 자동 종료(분)와 마지막 조작 시각
+let latestApp = null, versionError = "", versionChecking = false, lastVersionAt = 0;   // 실시간 업데이트 정보(version.json)
+let phoneApp = "", phoneVc = 0, hasFrame = false;            // 폰 앱이 state 로 알려 준 버전과 화면 수신 여부
 const MAX_MINUTES = 120;                                    // 서버가 허용하는 최대 유지 시간(control_sessions.max_minutes 상한)
 function loadNum(k, d) { try { const v = +localStorage.getItem(k); return v > 0 ? v : d; } catch { return d; } }
 function saveNum(k, v) { try { localStorage.setItem(k, String(v)); } catch {} }
@@ -209,6 +212,7 @@ function closeSession(reason) {
   $("badge").hidden = true; $("helpPanel").hidden = false; $("resumeBtn").hidden = true;
   $("screen").classList.remove("live", "paused");
   $("canvas").getContext("2d").clearRect(0, 0, $("canvas").width, $("canvas").height);      // 끝난 뒤 화면을 남기지 않는다
+  hasFrame = false;
   stage("세션이 끝났습니다"); toast(reason);
   loadHistory(); loadDevices();
 }
@@ -256,6 +260,7 @@ function setSize(w, h) {
 function onState(s) {
   if (s.state === "ended") return closeSession(s.reason);
   setSize(s.w, s.h);
+  if (s.app && (s.app !== phoneApp || Number(s.vc || 0) !== phoneVc)) { phoneApp = s.app; phoneVc = Number(s.vc) || 0; renderVersion(); }
   const wasPaused = paused; paused = s.state === "paused";
   if (wasPaused && !paused) lastActivityAt = Date.now();     // 폰에서 '다 했어'로 재개하면 유휴 타이머도 새로 시작된다
   scope = s.scope === "left_half" ? "left_half" : "full";
@@ -295,7 +300,7 @@ function onFrame(f) {
     lastSeq = f.seq;
     const c = $("canvas");
     if (c.width !== f.w || c.height !== f.h) { c.width = f.w; c.height = f.h; setSize(f.w, f.h); }
-    c.getContext("2d").drawImage(img, 0, 0); stage("");
+    c.getContext("2d").drawImage(img, 0, 0); stage(""); hasFrame = true;
   };
   img.src = `data:image/jpeg;base64,${f.jpeg}`;
 }
@@ -510,3 +515,102 @@ async function loadHistory() {
   }));
   if (!data?.length) $("history").append(el("p", "muted", "아직 없습니다"));
 }
+
+
+// ------------------------------------------------------------------ 실시간 업데이트 정보 (version.json)
+// 웹에 올려 둔 version.json 을 주기적(5분)·수동으로 다시 읽어 최신 앱 버전과 변경 사항을 보여 준다.
+// 서비스 워커가 같은 URL 을 캐시하지 않도록 매번 다른 t= 를 붙이고 no-store 로 받는다.
+function cmpVer(a, b) {
+  const pa = String(a || "").split(".").map(Number), pb = String(b || "").split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d; }
+  return 0;
+}
+function setPill(node, text, cls) { node.textContent = text; node.className = "pill" + (cls ? " " + cls : ""); }
+async function loadVersion(manual = false) {
+  if (versionChecking) return;
+  versionChecking = true;
+  if (manual) { $("uRefresh").disabled = true; renderVersion(); }
+  try {
+    const r = await fetch(`version.json?t=${Date.now()}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(`서버 응답 ${r.status}`);
+    const v = await r.json();
+    if (!v || typeof v !== "object" || !v.versionName) throw new Error("형식이 올바르지 않습니다");
+    latestApp = v; versionError = ""; lastVersionAt = Date.now();
+  } catch (e) {
+    versionError = (e && e.message) || "확인하지 못했습니다";
+  }
+  versionChecking = false;
+  $("uRefresh").disabled = false;
+  renderVersion();
+}
+function renderVersion() {
+  const v = latestApp;
+  const phoneNewer = !!(v && phoneApp && cmpVer(phoneApp, v.versionName) < 0);
+  const pill = $("updPill");
+  if (versionChecking && !v) setPill(pill, "업데이트 확인 중…", "");
+  else if (v) {
+    if (phoneNewer) setPill(pill, `새 버전 v${v.versionName} 있음`, "new");
+    else if (phoneApp) setPill(pill, `앱 최신 v${phoneApp}`, "");
+    else setPill(pill, `최신 앱 v${v.versionName}`, "");
+  } else if (versionError) setPill(pill, "업데이트 확인 실패", "err");
+  else setPill(pill, "업데이트 확인 중…", "");
+
+  $("uWeb").textContent = WEB_VERSION;
+  $("uPhone").textContent = phoneApp ? `v${phoneApp}` : "연결 시 표시";
+  $("uPhone").style.color = phoneNewer ? "var(--warn)" : "";
+  $("uLatest").textContent = v ? `v${v.versionName}` : (versionError ? "—" : "확인 중…");
+  $("uDate").textContent = v
+    ? [v.releasedAt ? `공개일 ${v.releasedAt}` : "", lastVersionAt ? `확인 ${new Date(lastVersionAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}` : ""].filter(Boolean).join(" · ")
+    : "";
+  const badge = $("updBadge");
+  if (versionChecking) setPill(badge, "확인 중…", "");
+  else if (versionError && !v) setPill(badge, "확인 실패", "err");
+  else if (phoneNewer) setPill(badge, `새 버전 v${v.versionName}`, "new");
+  else if (v) setPill(badge, "최신", "");
+  else setPill(badge, "—", "");
+
+  const notes = v && Array.isArray(v.notes) ? v.notes : [];
+  $("uNotes").replaceChildren(...notes.map((n) => el("li", "", String(n))));
+  const apk = $("uApk");
+  if (v && v.apkUrl && /^https:\/\//.test(v.apkUrl)) { apk.href = v.apkUrl; apk.hidden = false; } else { apk.hidden = true; }
+  $("uError").textContent = versionError ? `업데이트 정보를 불러오지 못했습니다: ${versionError}` : "";
+}
+$("uRefresh").onclick = () => loadVersion(true);
+loadVersion();
+setInterval(() => { if (!document.hidden) loadVersion(); }, 5 * 60 * 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastVersionAt > 5 * 60 * 1000) loadVersion(); });
+
+// ------------------------------------------------------------------ 화면 캡처 (PNG 다운로드)
+// 지금 보이는 캔버스(JPEG 전송) 또는 영상(WebRTC) 프레임을 그대로 PNG 로 저장한다.
+// Knox Portal 같은 OS 보안 화면은 폰이 프레임을 가려 주므로 검게 저장된다.
+const two = (n) => String(n).padStart(2, "0");
+function captureName() {
+  const d = new Date();
+  return `vd-remote-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.png`;
+}
+function flashScreen() { const f = $("flash"); f.classList.remove("on"); void f.offsetWidth; f.classList.add("on"); }
+function logCapture(name) {
+  $("feed").querySelector(".muted")?.remove();
+  const li = el("li"); li.append(el("b", "", "캡처"), document.createTextNode(`화면 캡처 저장 · ${name}`));
+  $("feed").prepend(li); while ($("feed").children.length > 100) $("feed").lastChild.remove();
+}
+function captureScreen() {
+  if (!session || session.status !== "approved") return toast("세션이 연결된 동안에만 화면을 캡처할 수 있습니다");
+  const c = $("canvas"), v = $("video");
+  let src, w, h;
+  if (!v.hidden && v.videoWidth > 0) { src = v; w = v.videoWidth; h = v.videoHeight; }
+  else if (hasFrame && c.width > 0 && c.height > 0) { src = c; w = c.width; h = c.height; }
+  else return toast("아직 폰 화면이 없습니다");
+  const out = document.createElement("canvas"); out.width = w; out.height = h;
+  try { out.getContext("2d").drawImage(src, 0, 0, w, h); } catch { return toast("화면을 캡처하지 못했습니다"); }
+  const name = captureName();
+  out.toBlob((blob) => {
+    if (!blob) return toast("화면을 캡처하지 못했습니다");
+    const url = URL.createObjectURL(blob);
+    const a = el("a"); a.href = url; a.download = name; a.style.display = "none";
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    flashScreen(); toast(`화면 캡처 저장됨 · ${name}`); logCapture(name);
+  }, "image/png");
+}
+$("shotBtn").onclick = captureScreen;

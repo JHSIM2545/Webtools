@@ -6,21 +6,28 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data: blob:; media-src blob:; connect-src https: wss: http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; base-uri 'none'; form-action 'self'">
 <title>VD Remote 제어</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10' fill='%230f2a2e'/%3E%3Cpath d='M12 8h15v4H16v24h11v4H12z' fill='%235eead4'/%3E%3Cpath d='M22 17h16v14H22z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%230B1416'/%3E%3Cpath d='M12 8h15v4H16v24h11v4H12z' fill='%2300E5C8'/%3E%3Cpath d='M22 17h16v14H22z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body data-view="loading">
 
 <header class="top">
-  <strong class="brand">VD Remote</strong>
+  <div class="brandbox">
+    <span class="mark" aria-hidden="true"><svg viewBox="0 0 48 48" width="26" height="26"><rect width="48" height="48" rx="13" fill="#0B1416"/><path d="M12 8h15v4H16v24h11v4H12z" fill="#00E5C8"/><path d="M22 17h16v14H22z" fill="#fff"/></svg></span>
+    <div class="brand-text">
+      <strong class="brand">VD Remote</strong>
+      <span class="brand-sub">웹 콘솔 v7</span>
+    </div>
+  </div>
+  <span id="updPill" class="pill" title="앱 업데이트 정보">업데이트 확인 중…</span>
   <span id="who" class="who"></span>
   <button id="logout" class="link" data-show="home live">로그아웃</button>
 </header>
 
 <main>
   <!-- 폰 알림 브리핑: 세션이 연결되자마자 폰이 보내 준 읽지 않은 알림을 맨 먼저 보여 준다 -->
-  <section id="briefPanel" class="brief" data-show="home live" aria-label="폰 알림 브리핑" hidden>
+  <section id="briefPanel" class="brief panel" data-show="home live" aria-label="폰 알림 브리핑" hidden>
     <div class="brief-head">
       <h2>폰 알림 브리핑</h2>
       <span id="briefCounts" class="brief-counts">미읽음 0건</span>
@@ -44,19 +51,22 @@
 
   <!-- 로그인 -->
   <section class="login" data-show="login">
-    <h1>내 폰을 웹에서 조작하기</h1>
-    <p>폰에서 직접 허용한 동안에만 연결됩니다. 폰 앱과 같은 계정으로 로그인하세요.</p>
-    <form id="loginForm">
-      <label>이메일<input id="email" type="email" autocomplete="username" required></label>
-      <label>비밀번호<input id="password" type="password" autocomplete="current-password" required></label>
-      <button class="primary">로그인</button>
-      <p id="loginError" class="error" role="alert"></p>
-    </form>
+    <div class="login-card panel">
+      <span class="mark big" aria-hidden="true"><svg viewBox="0 0 48 48" width="44" height="44"><rect width="48" height="48" rx="13" fill="#0B1416"/><path d="M12 8h15v4H16v24h11v4H12z" fill="#00E5C8"/><path d="M22 17h16v14H22z" fill="#fff"/></svg></span>
+      <h1>내 폰을 웹에서 조작하기</h1>
+      <p class="muted">폰에서 직접 허용한 동안에만 연결됩니다. 폰 앱과 같은 계정으로 로그인하세요.</p>
+      <form id="loginForm">
+        <label>이메일<input id="email" type="email" autocomplete="username" required></label>
+        <label>비밀번호<input id="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary">로그인</button>
+        <p id="loginError" class="error" role="alert"></p>
+      </form>
+    </div>
   </section>
 
   <!-- 왼쪽: 기기 · 요청 · 세션 -->
   <aside class="side" data-show="home live">
-    <section id="requestBox">
+    <section id="requestBox" class="panel">
       <h2>기기</h2>
       <div id="devices" class="devices" role="radiogroup" aria-label="기기 선택"></div>
 
@@ -69,20 +79,20 @@
           <textarea id="purpose" rows="3" maxlength="300" required></textarea></label>
         <label>유휴 자동 종료
           <select id="minutes"><option value="5">5분</option><option value="10" selected>10분</option><option value="15">15분</option><option value="30">30분</option></select></label>
-        <p class="muted" id="idleHelp">조작이 없을 때만 종료됩니다. 계속 조작하는 동안에는 시간 제한 없이 유지됩니다.</p>
+        <p class="muted small" id="idleHelp">조작이 없을 때만 종료됩니다. 계속 조작하는 동안에는 시간 제한 없이 유지됩니다.</p>
         <button class="primary" id="requestBtn">폰에 허용 요청</button>
         <p id="requestError" class="error" role="alert"></p>
       </form>
     </section>
 
-    <section id="waitBox" hidden>
+    <section id="waitBox" class="panel" hidden>
       <h2>폰에서 허용을 기다리는 중</h2>
       <p class="count"><span id="countdown">60</span>초</p>
       <p id="waitPurpose" class="muted"></p>
       <button id="cancelBtn">요청 취소</button>
     </section>
 
-    <section id="liveBox" hidden>
+    <section id="liveBox" class="panel" hidden>
       <h2 id="liveTitle">연결됨</h2>
       <dl class="facts">
         <div><dt>기기</dt><dd id="fDevice"></dd></div>
@@ -102,7 +112,7 @@
       <button id="endBtn" class="danger">연결 끊기</button>
     </section>
 
-    <section id="aiBox" hidden>
+    <section id="aiBox" class="panel" hidden>
       <h2>AI 작업</h2>
       <p id="aiGoal"></p>
       <ol id="aiSteps" class="steps"></ol>
@@ -119,8 +129,13 @@
       <div id="touch" class="touch"></div>
       <p id="badge" class="badge" hidden></p>
       <p id="stageMsg" class="stage-msg">기기를 고르고 허용을 요청하면<br>여기에 폰 화면이 나옵니다</p>
+      <div id="flash" class="flash" aria-hidden="true"></div>
     </div>
-    <div id="controls" class="controls" hidden>
+    <div id="controls" class="controls panel" hidden>
+      <div class="toolbar">
+        <button id="shotBtn" type="button" class="shot" title="지금 보이는 화면을 PNG로 저장합니다. Knox Portal 같은 보안 화면은 검게 나옵니다.">📷 화면 캡처</button>
+        <span class="tool-hint">Knox Portal 등 보안 화면은 검게 저장됩니다</span>
+      </div>
       <div class="keys">
         <button data-key="back">뒤로</button><button data-key="home">홈</button><button data-key="recents">최근 앱</button><button data-key="enter">Enter</button>
       </div>
@@ -137,23 +152,45 @@
       </div>
       <form id="textForm" class="inline"><input id="text" placeholder="폰에 입력할 글자" aria-label="폰에 입력할 글자" autocomplete="off"><button>입력</button></form>
       <form id="appForm" class="inline"><input id="app" list="apps" placeholder="실행할 앱 이름" aria-label="실행할 앱 이름" autocomplete="off"><datalist id="apps"></datalist><button>실행</button></form>
-      <p class="muted">화면을 누르면 탭, 길게 누르면 길게 누르기, 끌면 스와이프입니다. ◀ 좌 / ▶ 우 버튼은 위에서 고른 높이를 가로로 쓸어요.</p>
+      <p class="muted small">화면을 누르면 탭, 길게 누르면 길게 누르기, 끌면 스와이프입니다. ◀ 좌 / ▶ 우 버튼은 위에서 고른 높이를 가로로 쓸어요.</p>
     </div>
   </section>
 
-  <!-- 오른쪽: 기록 -->
+  <!-- 오른쪽: 기록 · 업데이트 -->
   <aside class="log" data-show="home live">
-    <h2>동작 기록</h2>
-    <ol id="feed" class="feed"><li class="muted">세션이 시작되면 실행한 동작이 쌓입니다</li></ol>
-    <h2>지난 세션</h2>
-    <div id="history" class="history"></div>
+    <section class="panel">
+      <h2>동작 기록</h2>
+      <ol id="feed" class="feed"><li class="muted">세션이 시작되면 실행한 동작이 쌓입니다</li></ol>
+    </section>
+    <section class="panel">
+      <h2>지난 세션</h2>
+      <div id="history" class="history"></div>
+    </section>
+    <section id="updateBox" class="panel update" aria-label="업데이트 정보">
+      <div class="upd-head">
+        <h2>업데이트</h2>
+        <span id="updBadge" class="pill">확인 중…</span>
+      </div>
+      <dl class="facts">
+        <div><dt>웹 콘솔</dt><dd id="uWeb">v7</dd></div>
+        <div><dt>폰 앱</dt><dd id="uPhone">—</dd></div>
+        <div><dt>최신 앱</dt><dd id="uLatest">—</dd></div>
+      </dl>
+      <p id="uDate" class="muted small"></p>
+      <ul id="uNotes" class="notes"></ul>
+      <div class="upd-actions">
+        <button id="uRefresh" type="button">다시 확인</button>
+        <a id="uApk" class="btn" href="#" target="_blank" rel="noopener" hidden>APK 받기</a>
+      </div>
+      <p id="uError" class="error"></p>
+    </section>
   </aside>
 </main>
 <p id="toast" class="toast" role="status" aria-live="polite" hidden></p>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <!-- 파일을 고치면 아래와 위 style.css 의 v= 숫자를 올린다. 상위 폴더의 서비스 워커가 옛 파일을 캐시하기 때문이다. -->
-<script src="config.js?v=6"></script>
-<script type="module" src="app.js?v=6"></script>
+<script src="config.js?v=7"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

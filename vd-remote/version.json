@@ -1,0 +1,14 @@
+{
+  "versionCode": 1015,
+  "versionName": "1.0.15",
+  "releasedAt": "2026-12-27",
+  "notes": [
+    "UI 전체를 심플한 청록 테마로 새로 디자인",
+    "처음 설치 7단계 가이드 추가 (상태 자동 감지)",
+    "웹 제어 화면에 📷 화면 캡처 버튼 추가",
+    "실시간 업데이트 확인 · 앱에서 바로 수동 업데이트"
+  ],
+  "apkUrl": "https://github.com/JHSIM2545/Webtools/releases/download/vd-remote-v1.0.15/vd-remote-1.0.15.apk",
+  "sha256": "21cb2db9f1ad47d3ce9e5797dd192b5c737f9e44598211b2b4dd83692c728ad3",
+  "sizeBytes": 38269387
+}

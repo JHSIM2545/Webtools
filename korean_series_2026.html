@@ -183,6 +183,21 @@ body:has(#ui[style*="flex"] .ts) #gear{display:none}
 .pip{border:2px solid rgba(255,255,255,.85);border-radius:6px;box-shadow:0 3px 12px rgba(0,0,0,.5);opacity:0;box-sizing:border-box}.pip.on{opacity:1}.pip b{position:absolute;left:0;bottom:0;font-size:10.5px;font-weight:800;padding:2px 7px;background:rgba(6,10,20,.78);border-radius:0 5px 0 3px;white-space:nowrap}.pip.sp{border:0;border-left:4px solid #ffd23f;border-radius:0;box-shadow:none}.pip.sp b{left:14px;bottom:16px;font-size:14px;padding:6px 14px;border-radius:7px;border-left:5px solid #ffd23f}
 #types #pick{background:linear-gradient(165deg,rgba(201,120,20,.85),rgba(90,45,5,.85))}
 .bt{display:inline-flex;align-items:center;font:700 15px system-ui,sans-serif;color:#fff;background:#364fc7;border:1px solid #fff;border-radius:10px;padding:8px 16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 14px rgba(0,0,0,.4);cursor:pointer}
+/* 투구 구종 부채꼴 */
+#padR.wheel{right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px);pointer-events:none}
+#padR.wheel #types{position:absolute;left:0;top:0;right:0;bottom:0;display:block}
+#padR.wheel svg{display:block;overflow:visible;pointer-events:none;touch-action:none}
+#padR.wheel .rim{fill:none;stroke:rgba(120,190,255,.55);stroke-width:2.5;stroke-linecap:round}
+#padR.wheel .wg path:first-child{pointer-events:auto;cursor:pointer;fill:url(#wgN);fill-opacity:.9;stroke:rgba(150,200,255,.6);stroke-width:1.4;stroke-linejoin:round}
+#padR.wheel .wg.sel path:first-child{fill:url(#wgS);fill-opacity:.97;stroke:#ffe1b8;stroke-width:2;filter:drop-shadow(0 0 7px rgba(255,140,40,.85))}
+#padR.wheel .wg:active path:first-child{filter:brightness(1.4)}
+#padR.wheel .wg *:not(:first-child){pointer-events:none}
+#padR.wheel .wg text{fill:#fff;font-family:system-ui,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;font-weight:800;text-anchor:middle;paint-order:stroke;stroke:rgba(5,10,22,.65);stroke-width:2.6px}
+#padR.wheel .wg text.kmh{font-size:10.5px}
+#padR.wheel #go{position:absolute;pointer-events:auto;right:var(--gr);bottom:var(--gb);width:var(--go);height:var(--go);padding:0}
+#padR.wheel #go.ring{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='b' cx='.36' cy='.3' r='.8'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.7' stop-color='%23e9e4d8'/%3E%3Cstop offset='1' stop-color='%23aaa493'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='50' fill='url(%23b)'/%3E%3Cg fill='none' stroke='%23c8342c'%3E%3Cpath d='M22 9C40 30 40 70 22 91M78 9C60 30 60 70 78 91' stroke-width='1.2'/%3E%3Cpath d='M22 9C40 30 40 70 22 91M78 9C60 30 60 70 78 91' stroke-width='7' stroke-dasharray='1.6 4.6'/%3E%3C/g%3E%3C/svg%3E") center/100% 100%;border:3px solid #ffd9a0;box-shadow:0 0 0 4px rgba(8,16,34,.9),0 0 0 6px rgba(120,190,255,.75),0 0 20px rgba(77,171,247,.8);color:#10203f;text-shadow:0 0 5px #fff,0 0 3px #fff;font-size:21px;font-weight:900}
+#padR.wheel #go:disabled{opacity:.55}
+#padR.wheel #types #pick{position:absolute;bottom:12px;pointer-events:auto;white-space:nowrap;min-width:72px;min-height:38px;border-radius:19px;font-weight:800}
 </style>
 </head>
 <body>
@@ -4651,7 +4666,7 @@ function pickTeam(){
 }
 
 /* ---------- 온라인 ---------- */
-const BUILD='3903002d',PREFIX='korean-series-2026-'+BUILD+'-';window.KSBUILD=BUILD;
+const BUILD='869787d1',PREFIX='korean-series-2026-'+BUILD+'-';window.KSBUILD=BUILD;
 /* 온라인 주소(claude.ai)에서는 폰끼리 직접 연결이 막혀 있어, 같은 페이지를 연 사람끼리 잇는 room 채널 위에 Peer 와 같은 모양의 연결을 만든다.
    채널은 메시지를 잃을 수 있으므로 번호를 매겨 확인받을 때까지 다시 보내고, 받은 쪽은 순서대로만 넘긴다 */
 const ONLINE=!!window.claude?.use;
@@ -4795,7 +4810,38 @@ function pads(){
  }
  $('go').textContent=phase==='next'?'건너\n뛰기':p?(ringS?'놓기!':'투구'):'🏏\n스윙';
  $('go').disabled=phase==='next'?false:p?phase!=='wait':!(phase==='flight'&&!swing);
+ wheel(p&&phase!=='next'&&ty.length?ty:null);
 }
+/* 투구 구종 선택: 오른쪽 아래 공 버튼을 둘러싼 부채꼴 */
+const WHEEL_ORDER=['fork','change','sinker','fast','cutter','curve','slurve','sweeper','slider'];
+function wheelIcon(k,x,y){
+ const ball=`<circle cx="${x}" cy="${y}" r="7" fill="#f6f3ea"/><path d="M${x-4.6} ${y-5.2}q3.6 5.2 0 10.4M${x+4.6} ${y-5.2}q-3.6 5.2 0 10.4" fill="none" stroke="#d6332b" stroke-width="1.3" stroke-dasharray="1.8 1"/>`;
+ if(k==='fast')return`<path d="M${x+2} ${y-7}C${x-6} ${y-8} ${x-9} ${y-2} ${x-19} ${y+1}C${x-12} ${y+1} ${x-13} ${y+4} ${x-17} ${y+9}C${x-9} ${y+6} ${x-5} ${y+10} ${x+2} ${y+7}Z" fill="#ff8a1f"/><path d="M${x} ${y-5}C${x-6} ${y-4} ${x-7} ${y} ${x-12} ${y+4}C${x-7} ${y+3} ${x-5} ${y+6} ${x} ${y+5}Z" fill="#ffd23f"/>${ball}`;
+ // 그 밖의 구종: 실제 게임에서 휘는 방향(bx, by)으로 화살표
+ let dx=PITCH[k].bx,dy=-PITCH[k].by;const L=Math.hypot(dx,dy)||1;dx/=L;dy/=L;const nx=-dy,ny=dx,s=ny>0?1:-1;
+ const sx=x-nx*s*10-dx*5,sy=y-ny*s*10-dy*5,cx=x-nx*s*11+dx*9,cy=y-ny*s*11+dy*9,ex=x+dx*15,ey=y+dy*15,tl=Math.hypot(ex-cx,ey-cy),tx=(ex-cx)/tl,ty=(ey-cy)/tl;
+ return`${ball}<path d="M${sx} ${sy}Q${cx} ${cy} ${ex} ${ey}" fill="none" stroke="#8fd0ff" stroke-width="2.4" stroke-linecap="round"/><path d="M${ex+tx*4} ${ey+ty*4}L${ex-tx*3-ty*4} ${ey-ty*3+tx*4}L${ex-tx*3+ty*4} ${ey-ty*3-tx*4}Z" fill="#8fd0ff"/>`;
+}
+function wheel(ty){
+ const R_=$('padR'),h=$('hint');R_.classList.toggle('wheel',!!ty);
+ if(!ty){if(h){h.style.left='';h.style.bottom='';}return;}
+ const list=WHEEL_ORDER.filter(k=>ty.includes(k)),n=list.length,R=Math.round(clamp(Math.min(innerHeight*.47,innerWidth*.45),150,192)),go=Math.round(R*.53),r0=go/2+11,
+  A0=n<4?92:78,A1=n<4?196:214,cx=Math.round(Math.max(go/2+10,R*Math.cos(A0*Math.PI/180)+12)),cy=Math.round(Math.max(go/2+10,-R*Math.sin(A1*Math.PI/180)+8)),
+  W=cx+R+10,H=cy+R+10,ox=W-cx,oy=H-cy,step=(A1-A0)/n,pt=(r,a)=>[+(ox+r*Math.cos(a*Math.PI/180)).toFixed(1),+(oy-r*Math.sin(a*Math.PI/180)).toFixed(1)],
+  arc=(r,hi,lo)=>`M${pt(r,hi)}A${r} ${r} 0 0 1 ${pt(r,lo)}`;
+ const sp=SPD[nameAt(1-batSide(),'투수')]||146,tired=stamina(1-batSide()).tired,kmh=k=>Math.round(KMH[k]+(sp-149)*(k==='curve'?.6:.9)-13*tired);
+ const seg=list.map((k,i)=>{const hi=A1-(n-1-i)*step-.9,lo=A1-(n-i)*step+.9,m=(hi+lo)/2,sel=k===ptype,T=r0+(R-r0),[ix,iy]=pt(r0+(R-r0)*.34,m),[lx,ly]=pt(r0+(R-r0)*.74,m),fs=n>6?10.5:12.5;
+  return`<g class="wg${sel?' sel':''}" data-t="${k}" role="button" aria-label="${PITCH[k].n}"><path d="${arc(T,hi,lo)}L${pt(r0,lo)}A${r0} ${r0} 0 0 0 ${pt(r0,hi)}Z"/>${wheelIcon(k,ix,iy)}<text x="${lx}" y="${sel?ly-1:ly+4}" font-size="${fs}">${PITCH[k].n}</text>${sel?`<text class="kmh" x="${lx}" y="${ly+11}">${kmh(k)}km/h</text>`:''}</g>`;}).join('');
+ const pick=phase==='wait'&&pickBase()>=0&&pkN<PICK_MAX;
+ R_.style.width=W+'px';R_.style.height=H+'px';
+ const gb=$('go').style;gb.setProperty('--go',go+'px');gb.setProperty('--gr',(cx-go/2)+'px');gb.setProperty('--gb',(cy-go/2)+'px');
+ $('types').style.cssText='';
+ $('types').innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="wgN" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2c4d7d"/><stop offset="1" stop-color="#0d1a33"/></linearGradient><linearGradient id="wgS" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffab4a"/><stop offset="1" stop-color="#b84304"/></linearGradient></defs><path class="rim" d="${arc(R+5,A1,A0)}"/>${seg}</svg>`+(pick?`<button id="pick" style="right:${cx+Math.round(R*.99)}px">${pickBase()+1}루 견제</button>`:'');
+ if(pick)$('pick').onpointerdown=throwPick;
+ $('types').querySelectorAll('[data-t]').forEach(g=>g.onpointerdown=e=>{e.preventDefault();ptype=g.dataset.t;pads();});
+ if(h){if(innerWidth>innerHeight){h.style.left=Math.max(150,Math.round((innerWidth-W-(pick?84:0))/2))+'px';h.style.bottom='';}else{h.style.left='';h.style.bottom=(H+8)+'px';}}
+}
+addEventListener('resize',()=>{if(G&&!G.over&&phase!=='menu'&&$('padR').classList.contains('wheel'))pads();});
 function toggleSteal(){if(!G||isAuto()||G.over||iPitch()||stealFrom()<0||(phase!=='wait'&&phase!=='flight'))return;stealOn=!stealOn;pads();}
 function moveAim(dx,dy){if(isAuto())return;col=clamp(col-dx,-2.4,2.4);row=clamp(row+dy,-1.7,1.7);}
 function steer(now){ // 릴리스 링을 놓치면 자동으로 던짐(제구 흔들림)

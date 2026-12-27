@@ -7,16 +7,20 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.media.AudioAttributes;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -47,6 +51,27 @@ public class MainActivity extends Activity {
     private SharedPreferences pref;
     private boolean safe = false;                    // 지난번에 게임 중 꺼졌으면 그래픽을 한 단계 낮춰 시작
     private static long lastGone = 0;
+    private Vibrator vibrator;
+
+    /** 게임 페이지에서 부르는 진동. pattern 은 "진동,쉼,진동…"(ms), strength 는 1~255. */
+    public class Haptic {
+        @JavascriptInterface
+        public void vibrate(String pattern, int strength) {
+            try {
+                if (vibrator == null || !vibrator.hasVibrator()) return;
+                String[] p = pattern.split(",");
+                if (p.length > 9) return;
+                long[] t = new long[p.length + 1];          // 안드로이드 파형은 [쉼, 진동, 쉼, 진동…]
+                int[] a = new int[p.length + 1];
+                for (int i = 0; i < p.length; i++) {
+                    t[i + 1] = Math.max(0, Math.min(600, Long.parseLong(p[i].trim())));
+                    a[i + 1] = i % 2 == 0 ? Math.max(1, Math.min(255, strength)) : 0;
+                }
+                VibrationEffect fx = VibrationEffect.createWaveform(t, a, -1);
+                vibrator.vibrate(fx, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build());
+            } catch (Exception ignored) { }
+        }
+    }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -69,6 +94,8 @@ public class MainActivity extends Activity {
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setLongClickable(false);
         web.setHapticFeedbackEnabled(false);
+        vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        web.addJavascriptInterface(new Haptic(), "KSHaptic");   // 게임의 햅틱: 진동 모터를 직접 울림
         root.addView(web, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
@@ -238,6 +265,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         pref.edit().putBoolean("playing", false).commit();   // 정상적으로 나감
         if (web != null) web.onPause();
+        if (vibrator != null) vibrator.cancel();
         super.onPause();
     }
 

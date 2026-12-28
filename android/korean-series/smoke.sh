@@ -23,7 +23,7 @@ run() { # $1 apk, $2 이름, $3 기다릴 초
   # 끊긴 상태에서 screencap 을 부르면 무한 대기 → 먼저 확인하고 원인 기록 (실패 처리는 그대로)
   if [ "$(timeout 15 adb get-state 2>/dev/null)" != device ]; then
     echo "결과 $2: 에뮬레이터 연결 끊김 (실행 직후 검사 중)"; diag $2; return 1; fi
-  timeout 60 adb exec-out screencap -p > smoke/$2.png; timeout 60 adb logcat -d > smoke/$2.log
+  timeout 60 adb logcat -d > smoke/$2.log
   echo "--- $2: 오류 기록"; grep -A12 "FATAL EXCEPTION\|Fatal signal" smoke/$2.log | head -30
   echo "--- $2: 웹 오류"; grep -i "chromium.*\(error\|CONSOLE\)" smoke/$2.log | head -12
   if grep -q "FATAL EXCEPTION" smoke/$2.log || [ -z "$(adb shell pidof $P)" ]; then echo "결과 $2: 꺼짐"; return 1; fi
@@ -35,7 +35,9 @@ run KoreanSeries.apk new 60 || exit 1
 adb shell input keyevent 3; sleep 3; adb shell am start -n $P/.MainActivity >/dev/null; sleep 4
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 5
 adb shell wm size 1856x2160; adb shell wm density 420; sleep 8
-adb exec-out screencap -p > smoke/fold.png; adb logcat -d > smoke/fold.log
+timeout 60 adb logcat -d > smoke/fold.log
 if [ -z "$(adb shell pidof $P)" ] || grep -q "FATAL EXCEPTION" smoke/fold.log; then grep -A12 "FATAL EXCEPTION" smoke/fold.log | head -30; echo "결과 화면 전환: 꺼짐"; exit 1; fi
 echo "결과 화면 전환: 정상 실행 중"
+# 화면 사진은 참고용이라 검사가 끝난 뒤에 찍음 (소프트웨어 그래픽 에뮬레이터가 사진 찍다 죽는 일이 있음)
+timeout 60 adb exec-out screencap -p > smoke/fold.png || echo "화면 사진은 못 찍음 (검사 결과와 무관)"
 exit 0

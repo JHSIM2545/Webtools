@@ -99,6 +99,8 @@
         </service>
 
         <receiver android:name=".PointAck" android:exported="false" />
+        <!-- 쏘쿨 워치 알람 해제: 알림 삭제(deleteIntent)·[알람 끄기]·[다시 알림] 버튼의 내부 PendingIntent 전용 -->
+        <receiver android:name=".AlarmRelayReceiver" android:exported="false" />
         <service android:name=".LiveKeepService" android:exported="false" android:foregroundServiceType="microphone" />
         <service android:name=".MusicService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
 

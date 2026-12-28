@@ -44,6 +44,12 @@ public class KakaoListener extends NotificationListenerService {
         handle(n);
     }
 
+    @Override
+    public void onNotificationRemoved(StatusBarNotification sbn, RankingMap rankingMap, int reason) {
+        // 쏘쿨 '⏰ 알람' 알림을 워치/폰에서 지우면 원본 시계 알람 해제 · 원본 알람이 꺼지면 쏘쿨 알림도 지움
+        AlarmRelay.onNotificationRemoved(this, sbn, reason);
+    }
+
     private void handle(StatusBarNotification sbn) {
         try {
             if (sbn == null) return;

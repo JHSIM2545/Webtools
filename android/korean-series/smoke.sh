@@ -4,6 +4,7 @@ P=kr.simtools.koreanseries; mkdir -p smoke
 diag() { # 에뮬레이터가 끊겼을 때 원인을 남김 (합격 기준은 그대로)
   echo "--- 에뮬레이터 프로그램"; pgrep -af qemu-system | cut -c1-120 || echo "에뮬레이터가 종료됨"
   echo "--- 실행 PC 메모리(MB)"; free -m
+  echo "--- 에뮬레이터 충돌 기록"; sudo dmesg 2>/dev/null | grep -iE "qemu|trap|general protection|out of memory" | tail -8; coredumpctl list --no-pager 2>/dev/null | tail -3
   echo "--- 메모리를 많이 쓰는 프로그램"; ps -eo pid,rss,comm --sort=-rss | head -6
   echo "--- 커널 기록"; sudo dmesg 2>/dev/null | grep -iE "oom|killed process|segfault|kvm" | tail -8
   echo "--- 앱·화면 관련 기록"; grep -iE "chromium|webview|gpu|lowmemory|fatal|sigsegv|koreanseries" smoke/$1.live.log | tail -40
@@ -26,7 +27,7 @@ run() { # $1 apk, $2 이름, $3 기다릴 초
   timeout 60 adb logcat -d > smoke/$2.log
   echo "--- $2: 오류 기록"; grep -A12 "FATAL EXCEPTION\|Fatal signal" smoke/$2.log | head -30
   echo "--- $2: 웹 오류"; grep -i "chromium.*\(error\|CONSOLE\)" smoke/$2.log | head -12
-  if grep -q "FATAL EXCEPTION" smoke/$2.log || [ -z "$(adb shell pidof $P)" ]; then echo "결과 $2: 꺼짐"; return 1; fi
+  if grep -q "FATAL EXCEPTION" smoke/$2.log || [ -z "$(adb shell pidof $P)" ]; then echo "결과 $2: 꺼짐"; [ "$(timeout 15 adb get-state 2>/dev/null)" != device ] && diag $2; return 1; fi
   echo "결과 $2: 정상 실행 중 (pid $(adb shell pidof $P))"
 }
 [ -f old.apk ] && run old.apk old 20

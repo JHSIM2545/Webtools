@@ -1,14 +1,13 @@
 {
-  "versionCode": 1016,
-  "versionName": "1.0.16",
-  "releasedAt": "2026-12-27",
+  "versionCode": 1030,
+  "versionName": "1.0.30",
+  "releasedAt": "2027-01-01",
   "notes": [
-    "UI 전체를 심플한 청록 테마로 새로 디자인",
-    "처음 설치 7단계 가이드 추가 (상태 자동 감지)",
-    "웹 제어 화면에 📷 화면 캡처 버튼 추가",
-    "실시간 업데이트 확인 · 앱에서 바로 수동 업데이트"
+    "폰 알림 자동연동: 미읽음 알림 브리핑(중요 먼저, 최대 30건)을 서버(device_notifications)에 자동 동기화 — 웹은 로그인만으로 화면 공유 없이 본다",
+    "알림이 바뀌면 즉시·20초마다 변경분만 서버에 올림(내용이 같으면 생략, 서비스 시작·비우기 때 강제 반영) · Supabase SQL 마이그레이션 1회 실행 필요",
+    "웹 콘솔 v12: 로그인 직후 서버 동기화본 표시·실시간 구독, 세션 없이도 새로고침으로 다시 읽기 · '입력 칸:' 빈 내용 가드 복원"
   ],
-  "apkUrl": "https://github.com/JHSIM2545/Webtools/releases/download/vd-remote-v1.0.16/vd-remote-1.0.16.apk",
-  "sha256": "892cd5d5ea6f22e3fac9fa05bd6c25dcfa27adb6888090031caa1ea2e98ae20a",
-  "sizeBytes": 38285775
+  "apkUrl": "https://github.com/JHSIM2545/Webtools/releases/download/vd-remote-v1.0.30/vd-remote-1.0.30.apk",
+  "sha256": "62583963d79604c659a566ff02a4636cf1afe70aedfc65c2292c33f9bc068b17",
+  "sizeBytes": 38318543
 }

@@ -28,7 +28,7 @@ const END = {
   service_stopped: "폰에서 요청 받기를 껐습니다", network_lost: "폰의 네트워크가 끊겼습니다",
 };
 const say = (m) => ERR[m] || END[m] || m;
-const WEB_VERSION = "v11";                                // 웹 콘솔 버전 (헤더·업데이트 카드에 표시)
+const WEB_VERSION = "v12";                                // 웹 콘솔 버전 (헤더·업데이트 카드에 표시)
 
 let me = null, devices = [], deviceId = null, session = null, channel = null, statusChannel = null;
 let run = null, frame = { w: 720, h: 1280 }, pc = null, pendingIce = [], paused = false, joined = false;
@@ -772,7 +772,12 @@ function parseBatch(text) {
       if (!rest) return null;
       const bar = rest.indexOf(":");
       // "입력 글상자이름: 내용" 이면 그 칸을 찾아 한 번에 붙여넣는다.
-      if (bar > 0 && bar < 30) steps.push({ action: "paste_text", target: rest.slice(0, bar).trim(), text: rest.slice(bar + 1).trim(), append: false, ms: 5000 });
+      // 내용이 비면 폰이 bad_command 로 거부하므로(빈 text 는 형식 오류) 보내지 않고 형식 안내를 띄운다.
+      if (bar > 0 && bar < 30) {
+        const target = rest.slice(0, bar).trim(), body = rest.slice(bar + 1).trim();
+        if (!target || !body) return null;
+        steps.push({ action: "paste_text", target, text: body, append: false, ms: 5000 });
+      }
       else steps.push({ action: "paste_text", text: rest, append: true, ms: 5000 });
     }
     else if (head === "엔터") steps.push({ action: "enter" });

@@ -1,13 +1,14 @@
 {
-  "versionCode": 1026,
-  "versionName": "1.0.26",
-  "releasedAt": "2027-01-01",
+  "versionCode": 1016,
+  "versionName": "1.0.16",
+  "releasedAt": "2026-12-27",
   "notes": [
-    "미니 바를 화면 우측 가장자리 서랍형 제어 메뉴로 개편 (손잡이 탭 ◀ → 펼침, ▶ 탭·버튼 뒤 자동 접힘)",
-    "글 입력(입력·묶음 입력·입력 칸이름: 내용) 명령 거부 버그 수정 — paste_text 지원",
-    "묶음 명령 응답 타이밍 보강 · 웹 콘솔 v11 연동"
+    "UI 전체를 심플한 청록 테마로 새로 디자인",
+    "처음 설치 7단계 가이드 추가 (상태 자동 감지)",
+    "웹 제어 화면에 📷 화면 캡처 버튼 추가",
+    "실시간 업데이트 확인 · 앱에서 바로 수동 업데이트"
   ],
-  "apkUrl": "https://github.com/JHSIM2545/Webtools/releases/download/vd-remote-v1.0.26/vd-remote-1.0.26.apk",
-  "sha256": "4328998cb8b8b263943b5c0b387da8306ac01069ef2f5eae2366218829bdcfe7",
-  "sizeBytes": 38318539
+  "apkUrl": "https://github.com/JHSIM2545/Webtools/releases/download/vd-remote-v1.0.16/vd-remote-1.0.16.apk",
+  "sha256": "892cd5d5ea6f22e3fac9fa05bd6c25dcfa27adb6888090031caa1ea2e98ae20a",
+  "sizeBytes": 38285775
 }

@@ -71,6 +71,7 @@ async function boot() {
   // 기기·기록·살아 있는 세션을 한꺼번에 읽어 첫 요청까지의 대기를 줄인다.
   const [, , { data }] = await Promise.all([loadDevices(), loadHistory(),
     sb.from("control_sessions").select("*").in("status", ["pending", "approved"]).order("requested_at", { ascending: false }).limit(1)]);
+  loadBrief(); subscribeBrief();                            // 화면 공유 없이 로그인만으로 알림 브리핑을 본다
   // 새로고침해도 폰에서 아직 살아 있는 세션이면 이어서 본다. (새 승인을 만들지는 않는다)
   if (data?.[0] && !session) follow(data[0]);
   else if (!session) $("requestBtn").focus();               // 목적·기기가 이미 채워져 있어 Enter 한 번으로 요청
@@ -93,7 +94,7 @@ async function loadDevices() {
     const b = el("button", "device"); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", d.id === deviceId);
     b.append(el("i", d.online ? "on" : ""), el("b", "", d.device_name), el("small", "", d.online ? "요청 받을 수 있음" : `오프라인 · 마지막 ${ago(d.last_seen_at)}`));
     b.onclick = () => { deviceId = d.id; try { localStorage.setItem("vd-device-id", d.id); } catch {}
-      document.querySelectorAll("#devices .device").forEach((x, i) => x.setAttribute("aria-checked", devices[i].id === deviceId)); loadDevices.sig = ""; };
+      document.querySelectorAll("#devices .device").forEach((x, i) => x.setAttribute("aria-checked", devices[i].id === deviceId)); loadDevices.sig = ""; loadBrief(); };
     return b;
   }));
   if (!devices.length) $("devices").append(el("p", "muted", "등록된 폰이 없습니다. 폰에 앱을 설치하고 같은 계정으로 로그인하면 여기에 나타납니다."));
@@ -152,7 +153,7 @@ async function agent(path, body) {
 // ------------------------------------------------------------------ 세션 상태 따라가기
 function follow(row) {
   session = row; joined = false; paused = false; lastActivityAt = Date.now(); splitWarned = false; maxWarned = false;
-  hideBrief();                                               // 새 세션이 열리면 폰이 보내는 새 브리핑을 기다린다
+  briefHidden = false; if (brief) renderBrief();             // 서버 브리핑을 그대로 두고 세션 브리핑이 오면 갱신한다
   $("feed").replaceChildren(el("li", "muted", "아직 실행한 동작이 없습니다"));
   // 상태는 Postgres Changes 로 받고, 유실에 대비해 폴링도 한다.
   statusChannel = sb.channel(`status-${row.id}`)
@@ -218,7 +219,7 @@ $("cancelBtn").onclick = endSession; $("endBtn").onclick = endSession;
 
 function closeSession(reason) {
   const wasAi = session?.requester_type === "ai_agent";
-  closePeer(); hideBrief();
+  closePeer();
   if (channel) sb.removeChannel(channel); if (statusChannel) sb.removeChannel(statusChannel);
   channel = statusChannel = session = null; joined = false; waiting.clear();
   scope = "full"; helpText = ""; paused = false; splitWarned = false; maxWarned = false;
@@ -232,7 +233,7 @@ function closeSession(reason) {
   $("canvas").getContext("2d").clearRect(0, 0, $("canvas").width, $("canvas").height);      // 끝난 뒤 화면을 남기지 않는다
   hasFrame = false;
   stage("세션이 끝났습니다"); toast(reason);
-  loadHistory(); loadDevices();
+  loadHistory(); loadDevices(); loadBrief();
   if (me) $("requestBtn").focus();                          // 목적·기기가 남아 있어 바로 다시 요청할 수 있다
 }
 function stage(m) { $("stageMsg").hidden = !m; if (m) $("stageMsg").textContent = m; }
@@ -332,9 +333,23 @@ function onFrame(f) {
   };
   img.src = `data:image/jpeg;base64,${f.jpeg}`;
 }
-// ------------------------------------------------------------------ 폰 알림 브리핑 (세션 연결 즉시 맨 먼저)
-// 폰이 세션 채널에 들어오자마자(그리고 refresh 마다) notification_brief 를 보내 준다.
-let brief = null, briefHidden = false;
+// ------------------------------------------------------------------ 폰 알림 브리핑 (로그인만으로, 화면 공유 없이)
+// 폰이 브리핑을 서버(device_notifications)에 올려 두고, 웹은 본인 계정 것만 읽는다.
+// 세션 중에는 폰이 세션 채널로도 notification_brief 를 보내 같은 패널을 갱신한다.
+let brief = null, briefHidden = false, briefChannel = null;
+async function loadBrief() {
+  if (!me || !deviceId) return;
+  const { data, error } = await sb.from("device_notifications").select("brief,updated_at").eq("device_id", deviceId).maybeSingle();
+  if (error || !data?.brief) return;                        // 아직 동기화 전이면 패널을 띄우지 않는다
+  brief = { ...data.brief, syncedAt: data.updated_at }; briefHidden = false; renderBrief();
+}
+function subscribeBrief() {
+  if (briefChannel) return;
+  briefChannel = sb.channel("device-notifications")
+    .on("postgres_changes", { event: "*", schema: "public", table: "device_notifications" },
+      (p) => { if (p.new?.device_id === deviceId && p.new.brief) { brief = { ...p.new.brief, syncedAt: p.new.updated_at }; briefHidden = false; renderBrief(); } })
+    .subscribe();
+}
 function hideBrief() { brief = null; briefHidden = false; $("briefPanel").hidden = true; $("briefPanel").classList.remove("has-high"); }
 function onNotificationBrief(b) {
   if (!b || typeof b !== "object" || !Array.isArray(b.items)) return;
@@ -378,12 +393,13 @@ function renderBrief() {
   if (brief.monitoring === false) notes.push("폰에서 알림 모니터링이 일시정지되어 있습니다");
   if (items.length < total) notes.push(`최근 ${items.length}건만 표시`);
   notes.push(`기준 ${new Date(brief.at || Date.now()).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`);
+  if (brief.syncedAt && !joined) notes.push("화면 공유 없이 서버 동기화본");
   $("briefState").textContent = notes.join(" · ");
   p.hidden = briefHidden;
 }
 $("briefClose").onclick = () => { briefHidden = true; $("briefPanel").hidden = true; };
 $("briefRefresh").onclick = async () => {
-  if (!joined) return toast("세션이 연결된 동안에만 폰 알림을 새로 읽을 수 있습니다");
+  if (!joined) { $("briefRefresh").disabled = true; await loadBrief(); $("briefRefresh").disabled = false; return; }
   $("briefRefresh").disabled = true;
   const a = await command("get_notifications", {}, true);
   $("briefRefresh").disabled = false;
@@ -391,7 +407,7 @@ $("briefRefresh").onclick = async () => {
   else if (!a) toast("폰이 응답하지 않습니다");
 };
 $("briefClear").onclick = async () => {
-  if (!joined) return toast("세션이 연결된 동안에만 폰 알림을 비울 수 있습니다");
+  if (!joined) return toast("비우기는 화면 공유 세션에서만 됩니다. 보기는 로그인만으로 됩니다");
   $("briefClear").disabled = true;
   const a = await command("clear_notifications", {}, true);
   $("briefClear").disabled = false;
@@ -756,12 +772,7 @@ function parseBatch(text) {
       if (!rest) return null;
       const bar = rest.indexOf(":");
       // "입력 글상자이름: 내용" 이면 그 칸을 찾아 한 번에 붙여넣는다.
-      // 내용이 비면 폰이 bad_command 로 거부하므로(빈 text 는 형식 오류) 보내지 않고 형식 안내를 띄운다.
-      if (bar > 0 && bar < 30) {
-        const target = rest.slice(0, bar).trim(), body = rest.slice(bar + 1).trim();
-        if (!target || !body) return null;
-        steps.push({ action: "paste_text", target, text: body, append: false, ms: 5000 });
-      }
+      if (bar > 0 && bar < 30) steps.push({ action: "paste_text", target: rest.slice(0, bar).trim(), text: rest.slice(bar + 1).trim(), append: false, ms: 5000 });
       else steps.push({ action: "paste_text", text: rest, append: true, ms: 5000 });
     }
     else if (head === "엔터") steps.push({ action: "enter" });

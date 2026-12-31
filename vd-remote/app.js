@@ -1,7 +1,7 @@
 const cfg = window.VD_CONFIG;
 const $ = (id) => document.getElementById(id);
 // 같은 도메인·같은 Supabase 프로젝트를 쓰는 다른 앱과 로그인 정보를 섞지 않도록 저장 이름을 따로 쓴다.
-const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY, { auth: { storageKey: "vd-remote-auth", detectSessionInUrl: false } });
+const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY, { auth: { storageKey: "vd-remote-auth", detectSessionInUrl: false, persistSession: true, autoRefreshToken: true } });
 
 const ERR = {
   device_offline: "폰이 꺼져 있거나 앱에서 요청 받기가 꺼져 있습니다",
@@ -15,6 +15,9 @@ const ERR = {
   no_focused_input: "먼저 폰 화면에서 입력 칸을 눌러 주세요", app_not_found: "그 이름의 앱이 없습니다",
   device_locked: "폰이 잠겨 있습니다", accessibility_off: "폰의 접근성 권한이 꺼져 있습니다",
   not_supported_on_virtual_display: "백그라운드 화면에서는 쓸 수 없는 버튼입니다",
+  text_not_found: "지금 화면에서 그 글자를 찾지 못했습니다", bad_command: "명령 형식이 맞지 않습니다",
+  queue_full: "명령이 밀려 있습니다. 잠시 뒤 다시 해 주세요", timeout: "폰 응답이 늦습니다",
+  no_frame: "아직 폰 화면이 없습니다", input_unavailable: "폰 입력을 쓸 수 없습니다",
 };
 const END = {
   denied_on_device: "폰에서 거절했습니다", consent_timeout: "60초 안에 응답이 없어 만료되었습니다",
@@ -25,7 +28,7 @@ const END = {
   service_stopped: "폰에서 요청 받기를 껐습니다", network_lost: "폰의 네트워크가 끊겼습니다",
 };
 const say = (m) => ERR[m] || END[m] || m;
-const WEB_VERSION = "v7";                                // 웹 콘솔 버전 (헤더·업데이트 카드에 표시)
+const WEB_VERSION = "v8";                                // 웹 콘솔 버전 (헤더·업데이트 카드에 표시)
 
 let me = null, devices = [], deviceId = null, session = null, channel = null, statusChannel = null;
 let run = null, frame = { w: 720, h: 1280 }, pc = null, pendingIce = [], paused = false, joined = false;
@@ -45,9 +48,11 @@ let toastTimer;
 function toast(m) { $("toast").textContent = say(m); $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => ($("toast").hidden = true), 3500); }
 
 // ------------------------------------------------------------------ 로그인
+try { $("email").value = localStorage.getItem("vd-email") || ""; } catch {}
 $("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("loginError").textContent = "";
+  try { localStorage.setItem("vd-email", $("email").value.trim()); } catch {}
   const { error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
   if (error) $("loginError").textContent = error.message === "Invalid login credentials" ? "이메일이나 비밀번호가 맞지 않습니다" : `로그인하지 못했습니다: ${error.message}`;
 });
@@ -63,10 +68,12 @@ sb.auth.onAuthStateChange((_e, s) => setTimeout(() => {
 }, 0));
 
 async function boot() {
-  await Promise.all([loadDevices(), loadHistory()]);
+  // 기기·기록·살아 있는 세션을 한꺼번에 읽어 첫 요청까지의 대기를 줄인다.
+  const [, , { data }] = await Promise.all([loadDevices(), loadHistory(),
+    sb.from("control_sessions").select("*").in("status", ["pending", "approved"]).order("requested_at", { ascending: false }).limit(1)]);
   // 새로고침해도 폰에서 아직 살아 있는 세션이면 이어서 본다. (새 승인을 만들지는 않는다)
-  const { data } = await sb.from("control_sessions").select("*").in("status", ["pending", "approved"]).order("requested_at", { ascending: false }).limit(1);
   if (data?.[0] && !session) follow(data[0]);
+  else if (!session) $("requestBtn").focus();               // 목적·기기가 이미 채워져 있어 Enter 한 번으로 요청
 }
 setInterval(() => { if (me && !document.hidden) loadDevices(); }, 15000);
 
@@ -75,11 +82,18 @@ async function loadDevices() {
   const { data, error } = await sb.from("devices").select("*").order("created_at", { ascending: true });
   if (error) return;
   devices = data.map((d) => ({ ...d, online: d.online_status && Date.now() - new Date(d.last_seen_at) < 60000 }));
-  if (!devices.some((d) => d.id === deviceId)) deviceId = (devices.find((d) => d.online) ?? devices[0])?.id ?? null;
+  if (!devices.some((d) => d.id === deviceId)) {
+    let saved = null; try { saved = localStorage.getItem("vd-device-id"); } catch {}
+    deviceId = (devices.find((d) => d.id === saved && d.online) ?? devices.find((d) => d.online) ?? devices[0])?.id ?? null;
+  }
+  const sig = devices.map((d) => `${d.id}:${d.online ? 1 : 0}:${d.device_name}`).join("|") + "#" + deviceId;
+  if (sig === loadDevices.sig) { $("requestBtn").disabled = !devices.length; return; }   // 15초마다 같은 목록을 다시 그리지 않는다
+  loadDevices.sig = sig;
   $("devices").replaceChildren(...devices.map((d) => {
     const b = el("button", "device"); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", d.id === deviceId);
     b.append(el("i", d.online ? "on" : ""), el("b", "", d.device_name), el("small", "", d.online ? "요청 받을 수 있음" : `오프라인 · 마지막 ${ago(d.last_seen_at)}`));
-    b.onclick = () => { deviceId = d.id; loadDevices(); };
+    b.onclick = () => { deviceId = d.id; try { localStorage.setItem("vd-device-id", d.id); } catch {}
+      document.querySelectorAll("#devices .device").forEach((x, i) => x.setAttribute("aria-checked", devices[i].id === deviceId)); loadDevices.sig = ""; };
     return b;
   }));
   if (!devices.length) $("devices").append(el("p", "muted", "등록된 폰이 없습니다. 폰에 앱을 설치하고 같은 계정으로 로그인하면 여기에 나타납니다."));
@@ -95,7 +109,10 @@ function syncKind() {
   $("purpose").placeholder = ai ? "예: 지도 앱에서 서울역까지 가는 길 찾기" : "예: 앱 설정 도와주기";
   $("requestError").textContent = ai && !cfg.AGENT_URL ? "config.js에 AGENT_URL을 넣으면 쓸 수 있습니다" : "";
 }
-document.querySelectorAll("[name=kind]").forEach((r) => r.addEventListener("change", syncKind)); syncKind();
+try { const k = localStorage.getItem("vd-kind"); if (k && (k === "user" || cfg.AGENT_URL)) document.querySelectorAll("[name=kind]").forEach((r) => (r.checked = r.value === k)); } catch {}
+document.querySelectorAll("[name=kind]").forEach((r) => r.addEventListener("change", () => { syncKind(); try { localStorage.setItem("vd-kind", kind()); } catch {} })); syncKind();
+try { $("purpose").value = localStorage.getItem("vd-purpose") || "앱 조작 도와주기"; } catch { $("purpose").value = "앱 조작 도와주기"; }
+$("purpose").addEventListener("input", () => { try { localStorage.setItem("vd-purpose", $("purpose").value); } catch {} });
 // 유휴 자동 종료 선택값은 이 브라우저에 기억해 둔다.
 if ([...$("minutes").options].some((o) => +o.value === idleMin)) $("minutes").value = String(idleMin);
 
@@ -146,7 +163,7 @@ function follow(row) {
 setInterval(async () => {
   if (!session) return;
   tickTime();
-  if (session.status === "pending" ? Date.now() % 3000 < 1000 : Date.now() % 10000 < 1000) {
+  if (session.status === "pending" || Date.now() % 10000 < 1000) {   // 허용 대기는 1초마다 확인(실시간 알림 유실 대비)
     const { data } = await sb.from("control_sessions").select("*").eq("id", session?.id).maybeSingle();
     if (data && data.id === session?.id) apply(data);
   }
@@ -207,7 +224,8 @@ function closeSession(reason) {
   scope = "full"; helpText = ""; paused = false; splitWarned = false; maxWarned = false;
   document.body.dataset.view = me ? "home" : "login";
   $("requestBox").hidden = false;
-  $("waitBox").hidden = $("liveBox").hidden = $("controls").hidden = true;
+  $("waitBox").hidden = $("liveBox").hidden = $("controls").hidden = $("quickBox").hidden = true;
+  clearTree();
   $("aiBox").hidden = !wasAi;
   $("badge").hidden = true; $("helpPanel").hidden = false; $("resumeBtn").hidden = true;
   $("screen").classList.remove("live", "paused");
@@ -215,6 +233,7 @@ function closeSession(reason) {
   hasFrame = false;
   stage("세션이 끝났습니다"); toast(reason);
   loadHistory(); loadDevices();
+  if (me) $("requestBtn").focus();                          // 목적·기기가 남아 있어 바로 다시 요청할 수 있다
 }
 function stage(m) { $("stageMsg").hidden = !m; if (m) $("stageMsg").textContent = m; }
 
@@ -227,7 +246,7 @@ function join() {
       if (status === "SUBSCRIBED") {
         joined = true;
         hello();
-        if (session.requester_type === "user") { $("controls").hidden = false; }
+        if (session.requester_type === "user") { $("controls").hidden = false; $("quickBox").hidden = false; }
       } else if (status === "CHANNEL_ERROR") { console.warn(err); stage("채널에 들어가지 못했습니다. 다시 시도하는 중"); }
     });
 }
@@ -235,7 +254,7 @@ function join() {
 let greeted = false;
 async function hello() {
   greeted = false;
-  for (let i = 0; i < 15 && joined && !greeted; i++) { send("cmd", { id: crypto.randomUUID(), source: "user", action: "refresh" }); await new Promise((r) => setTimeout(r, 1000)); }
+  for (let i = 0; i < 25 && joined && !greeted; i++) { send("cmd", { id: crypto.randomUUID(), source: "user", action: "refresh" }); await new Promise((r) => setTimeout(r, 600)); }
   if (joined && !greeted) stage("폰이 응답하지 않습니다");
 }
 const send = (event, payload) => channel?.send({ type: "broadcast", event, payload });
@@ -245,11 +264,16 @@ function command(action, args = {}, quiet = false) {
   const id = crypto.randomUUID();
   lastActivityAt = Date.now();                              // 조작을 보낼 때마다 유휴 타이머를 처음부터 다시
   send("cmd", { id, source: "user", action, ...args });
+  const limit = action === "batch" ? 15000 + (args.steps?.length ?? 0) * 4000 : 14000;
   return new Promise((res) => {
-    const t = setTimeout(() => { waiting.delete(id); if (!quiet) toast("폰이 응답하지 않습니다"); res(null); }, 14000);
-    waiting.set(id, (a) => { clearTimeout(t); if (!a.ok && !quiet) toast(a.error); res(a); });
+    const t = setTimeout(() => { waiting.delete(id); if (!quiet) toast("폰이 응답하지 않습니다"); res(null); }, limit);
+    waiting.set(id, (a) => { clearTimeout(t); if (!a.ok && !quiet) toast(a.error);
+      if (a.ok && !["ui_tree", "batch", "list_apps", "refresh", "idle_timeout", "get_notifications", "clear_notifications"].includes(action)) scheduleTree();
+      res(a); });
   });
 }
+// 여러 동작을 한 번에 보낸다(왕복 1회). steps: [{action:"tap_text",target:"검색"},...]
+function commandBatch(steps, observe = true) { return command("batch", { steps, observe }); }   // 기본으로 바뀐 화면 목록까지 한 번에 받는다
 function onAck(a) { if (a.ok) lastActivityAt = Date.now(); waiting.get(a.id)?.(a); waiting.delete(a.id); }
 
 function setSize(w, h) {
@@ -289,8 +313,12 @@ function onState(s) {
   if (!greeted) {
     greeted = true; startPeer();
     command("idle_timeout", { minutes: idleMin }, true);    // 폰의 유휴 자동 종료 시간을 선택값에 맞춘다
-    if (session?.requester_type === "user") command("list_apps", {}, true).then((a) => a?.ok && $("apps").replaceChildren(...a.result.map((x) => { const o = el("option"); o.value = x.label; return o; })));
-  }
+    if (session?.requester_type === "user") {
+      command("list_apps", {}, true).then((a) => a?.ok && $("apps").replaceChildren(...a.result.map((x) => { const o = el("option"); o.value = x.label; return o; })));
+      refreshTree(true);                                    // 영상보다 먼저 번호 목록으로 조작할 수 있게
+      if (matchMedia("(pointer: fine)").matches) $("tapText").focus();
+    }
+  } else if (wasPaused && !paused && session?.requester_type === "user") refreshTree(true);
 }
 let lastSeq = 0;
 function onFrame(f) {
@@ -579,6 +607,111 @@ $("uRefresh").onclick = () => loadVersion(true);
 loadVersion();
 setInterval(() => { if (!document.hidden) loadVersion(); }, 5 * 60 * 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastVersionAt > 5 * 60 * 1000) loadVersion(); });
+
+
+// ------------------------------------------------------------------ 빠른 조작 (번호 목록 · 글자 탭 · 묶음 명령)
+// 화면 영상을 보며 좌표를 찍는 대신, 폰이 보낸 번호 목록(ui_tree flat)을 눌러 바로 조작한다.
+// 누른 뒤에는 batch observe 로 바뀐 목록까지 같은 응답에 받아 별도 조회 왕복이 없다.
+let treeItems = [], treeBusy = false, treeTimer = null, treeSeq = 0;
+const FLAG = { c: "누름", e: "입력", s: "스크롤", k: "체크됨", x: "선택됨", o: "포커스" };
+const itemLabel = (it) => (it.t || it.d || "").trim();
+function clearTree() { treeItems = []; treeSeq++; clearTimeout(treeTimer); $("treeList").replaceChildren(); $("screenTexts").replaceChildren(); $("quickMsg").textContent = ""; $("quickState").textContent = "화면 목록을 불러오는 중"; }
+function scheduleTree() { if (!$("treeAuto").checked || !joined || paused) return; clearTimeout(treeTimer); treeTimer = setTimeout(() => refreshTree(true), 600); }
+async function refreshTree(quiet = false) {
+  if (!joined || paused || treeBusy || session?.requester_type !== "user") return;
+  treeBusy = true; const seq = ++treeSeq;
+  if (!quiet) $("quickState").textContent = "목록 불러오는 중…";
+  const a = await command("ui_tree", { flat: true }, true);
+  treeBusy = false;
+  if (seq !== treeSeq || !joined) return;
+  if (a?.ok && a.result) renderTree(a.result);
+  else if (!quiet) $("quickState").textContent = "목록을 받지 못했습니다";
+}
+function renderTree(tree) {
+  treeItems = Array.isArray(tree?.items) ? tree.items : [];
+  if (tree?.w && tree?.h) setSize(tree.w, tree.h);
+  const labels = [...new Set(treeItems.map(itemLabel).filter(Boolean))];
+  $("screenTexts").replaceChildren(...labels.map((x) => { const o = el("option"); o.value = x; return o; }));
+  $("quickState").textContent = `화면 항목 ${treeItems.length}개${tree?.truncated ? " (일부만 표시)" : ""} · ${new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+  drawTree();
+}
+function drawTree() {
+  const q = $("treeFilter").value.trim().toLowerCase();
+  const shown = treeItems.filter((it) => !q || itemLabel(it).toLowerCase().includes(q));
+  $("treeList").replaceChildren(...shown.map((it) => {
+    const label = itemLabel(it) || "(글자 없음)";
+    const flags = [...(it.f || "")].map((f) => FLAG[f]).filter(Boolean).join("·");
+    const b = el("button", "tree-item"); b.type = "button"; b.setAttribute("role", "listitem");
+    b.append(el("span", "tree-no", String(it.i ?? "")), el("span", "tree-label", label));
+    if (flags) b.append(el("small", "", flags));
+    b.title = `${label} 누르기`;
+    b.onclick = () => quickBatch([{ action: "tap", x: it.x, y: it.y }, { action: "wait", ms: 350 }], `${it.i}번 ${label}`);
+    return b;
+  }));
+  if (!shown.length) $("treeList").append(el("p", "muted small", treeItems.length ? "찾는 항목이 없습니다" : "표시할 항목이 없습니다. 목록 새로고침을 눌러 보세요"));
+}
+$("treeFilter").addEventListener("input", drawTree);
+$("treeBtn").onclick = () => refreshTree();
+$("treeAuto").addEventListener("change", () => { if ($("treeAuto").checked) refreshTree(true); });
+async function quickBatch(steps, what) {
+  if (!canTouch()) return toast("연결된 동안에만 조작할 수 있습니다");
+  $("quickMsg").textContent = `${what} 실행 중…`;
+  const a = await commandBatch(steps, true);
+  if (a?.result?.tree) renderTree(a.result.tree); else scheduleTree();
+  const done = a?.result?.done, total = steps.length;
+  $("quickMsg").textContent = !a ? "폰이 응답하지 않습니다"
+    : a.ok ? `${what} 완료${done != null ? ` (${done}/${total}단계)` : ""}`
+    : `${what} 실패: ${say(a.error)}${done != null ? ` (${done}/${total}단계까지 완료)` : ""}`;
+  return a;
+}
+$("tapTextForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const target = $("tapText").value.trim(); if (!target) return;
+  const a = await quickBatch([{ action: "tap_text", target, exact: $("tapExact").checked }, { action: "wait", ms: 350 }], `‘${target}’ 누르기`);
+  if (a?.ok) $("tapText").select();
+});
+// 한 줄에 하나씩 적는 묶음 입력. 예) 앱 쿠팡 / 기다리기 800 / 누르기 마이쿠팡 / 입력 검색어 / 엔터
+function parseBatch(text) {
+  const steps = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.trim(); if (!line || line.startsWith("#")) continue;
+    const [head, ...rest] = line.split(/\s+/); const arg = rest.join(" ").trim();
+    const need = () => { if (!arg) throw new Error(`‘${line}’ 뒤에 내용이 필요합니다`); return arg; };
+    if (["앱", "열기", "실행"].includes(head)) steps.push({ action: "launch_app", target: need() });
+    else if (["누르기", "탭", "클릭"].includes(head)) steps.push({ action: "tap_text", target: need() });
+    else if (head === "입력") steps.push({ action: "text", text: need(), append: true });
+    else if (head === "엔터") steps.push({ action: "enter" });
+    else if (head === "뒤로") steps.push({ action: "back" });
+    else if (head === "홈") steps.push({ action: "home" });
+    else if (head === "최근") steps.push({ action: "recents" });
+    else if (["기다리기", "대기"].includes(head)) {
+      const m = /^([\d.]+)\s*(초|s|ms)?$/.exec(need()); if (!m) throw new Error(`‘${line}’ 시간을 숫자로 적어 주세요`);
+      steps.push({ action: "wait", ms: Math.min(10000, Math.round(+m[1] * (m[2] === "초" || m[2] === "s" ? 1000 : 1))) });
+    } else if (head === "스크롤") {
+      const dir = { 아래: "down", 위: "up", 좌: "left", 왼쪽: "left", 우: "right", 오른쪽: "right" }[arg];
+      if (!dir) throw new Error("스크롤 뒤에는 아래·위·좌·우 중 하나를 적어 주세요");
+      const p = swipeSpec(dir);
+      steps.push({ action: "swipe", x: Math.round(p.x * frame.w), y: Math.round(p.y * frame.h), x2: Math.round(p.x2 * frame.w), y2: Math.round(p.y2 * frame.h), duration: p.duration });
+    } else if (head === "번호") {
+      const it = treeItems.find((x) => x.i === +arg);
+      if (!it) throw new Error(`목록에 ${arg}번 항목이 없습니다. 목록을 새로고침해 주세요`);
+      steps.push({ action: "tap", x: it.x, y: it.y });
+    } else throw new Error(`알 수 없는 줄입니다: ‘${line}’`);
+    if (steps.length > 20) throw new Error("한 번에 최대 20단계까지 보낼 수 있습니다");
+  }
+  if (!steps.length) throw new Error("실행할 단계를 한 줄에 하나씩 적어 주세요");
+  return steps;
+}
+$("batchBtn").onclick = async () => {
+  let steps;
+  try { steps = parseBatch($("batchText").value); } catch (e) { $("quickMsg").textContent = e.message; return; }
+  $("batchBtn").disabled = true;
+  await quickBatch(steps.length < 20 ? [...steps, { action: "wait", ms: 350 }] : steps, `${steps.length}단계 묶음`);   // 폰 상한 20단계 초과 방지
+  $("batchBtn").disabled = false;
+};
+document.addEventListener("keydown", (e) => {
+  if (e.key === "/" && joined && !paused && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) { e.preventDefault(); $("tapText").focus(); }
+});
 
 // ------------------------------------------------------------------ 화면 캡처 (PNG 다운로드)
 // 지금 보이는 캔버스(JPEG 전송) 또는 영상(WebRTC) 프레임을 그대로 PNG 로 저장한다.

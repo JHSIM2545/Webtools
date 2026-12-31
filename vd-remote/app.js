@@ -15,7 +15,7 @@ const ERR = {
   no_focused_input: "먼저 폰 화면에서 입력 칸을 눌러 주세요", app_not_found: "그 이름의 앱이 없습니다",
   device_locked: "폰이 잠겨 있습니다", accessibility_off: "폰의 접근성 권한이 꺼져 있습니다",
   not_supported_on_virtual_display: "백그라운드 화면에서는 쓸 수 없는 버튼입니다",
-  text_not_found: "지금 화면에서 그 글자를 찾지 못했습니다", bad_command: "명령 형식이 맞지 않습니다",
+  text_not_found: "지금 화면에서 그 글자를 찾지 못했습니다", paste_rejected: "그 입력 칸에는 붙여넣지 못했습니다", bad_command: "명령 형식이 맞지 않습니다",
   queue_full: "명령이 밀려 있습니다. 잠시 뒤 다시 해 주세요", timeout: "폰 응답이 늦습니다",
   no_frame: "아직 폰 화면이 없습니다", input_unavailable: "폰 입력을 쓸 수 없습니다",
 };
@@ -28,7 +28,7 @@ const END = {
   service_stopped: "폰에서 요청 받기를 껐습니다", network_lost: "폰의 네트워크가 끊겼습니다",
 };
 const say = (m) => ERR[m] || END[m] || m;
-const WEB_VERSION = "v9";                                // 웹 콘솔 버전 (헤더·업데이트 카드에 표시)
+const WEB_VERSION = "v10";                                // 웹 콘솔 버전 (헤더·업데이트 카드에 표시)
 
 let me = null, devices = [], deviceId = null, session = null, channel = null, statusChannel = null;
 let run = null, frame = { w: 720, h: 1280 }, pc = null, pendingIce = [], paused = false, joined = false;
@@ -254,7 +254,7 @@ function join() {
 let greeted = false;
 async function hello() {
   greeted = false;
-  for (let i = 0; i < 25 && joined && !greeted; i++) { send("cmd", { id: crypto.randomUUID(), source: "user", action: "refresh" }); await new Promise((r) => setTimeout(r, 600)); }
+  for (let i = 0; i < 60 && joined && !greeted; i++) { send("cmd", { id: crypto.randomUUID(), source: "user", action: "refresh" }); await new Promise((r) => setTimeout(r, 250)); }
   if (joined && !greeted) stage("폰이 응답하지 않습니다");
 }
 const send = (event, payload) => channel?.send({ type: "broadcast", event, payload });
@@ -487,7 +487,7 @@ document.querySelectorAll("[data-swipe]").forEach((b) => (b.onclick = () => {
   const p = swipeSpec(b.dataset.swipe);
   command("swipe", { x: Math.round(p.x * frame.w), y: Math.round(p.y * frame.h), x2: Math.round(p.x2 * frame.w), y2: Math.round(p.y2 * frame.h), duration: p.duration });
 }));
-$("textForm").addEventListener("submit", async (e) => { e.preventDefault(); const text = $("text").value; if (text && (await command("text", { text, append: true }))?.ok) $("text").value = ""; });
+$("textForm").addEventListener("submit", async (e) => { e.preventDefault(); const text = $("text").value; if (text && (await command("paste_text", { text, append: true }))?.ok) $("text").value = ""; });
 $("appForm").addEventListener("submit", async (e) => { e.preventDefault(); const target = $("app").value.trim(); if (target && (await command("launch_app", { target }))?.ok) $("app").value = ""; });
 
 // ------------------------------------------------------------------ 사용자·비서 협조 (도움 요청 → 사용자 조작 → 재개)
@@ -697,7 +697,7 @@ function drawTree() {
 }
 function tapItem(it) {
   const label = itemLabel(it); bumpUse(label);
-  return quickBatch([{ action: "tap", x: it.x, y: it.y }, { action: "wait", ms: 120 }], `${label || it.i + "번"} 누르기`);
+  return quickBatch([{ action: "tap", x: it.x, y: it.y }], `${label || it.i + "번"} 누르기`);
 }
 let drawQueued = false;
 $("tapText").addEventListener("input", () => { selIdx = 0;
@@ -717,7 +717,7 @@ async function quickBatch(steps, what) {
   $("quickMsg").textContent = `${what} 실행 중…`;
   const a = await commandBatch(steps, true);
   if (a?.result?.tree) renderTree(a.result.tree); else scheduleTree();
-  if (a?.ok && treeSig === before) scheduleTree(300);       // 전환이 늦으면 한 번 더 읽어 낡은 목록을 남기지 않는다
+  if (a?.ok && treeSig === before) scheduleTree(180);       // 전환이 늦으면 한 번 더 읽어 낡은 목록을 남기지 않는다
   const done = a?.result?.done, total = steps.length;
   $("quickMsg").textContent = !a ? "폰이 응답하지 않습니다"
     : a.ok ? `${what} 완료${done != null ? ` (${done}/${total}단계)` : ""}`
@@ -734,12 +734,61 @@ $("tapTextForm").addEventListener("submit", async (e) => {
   }
   if (!target) return;
   bumpUse(target);
-  const a = await quickBatch([{ action: "tap_text", target, exact: $("tapExact").checked }, { action: "wait", ms: 120 }], `‘${target}’ 누르기`);
+  const a = await quickBatch([{ action: "tap_text", target, exact: $("tapExact").checked, ms: 4000 }], `‘${target}’ 누르기`);
   if (a?.ok) { $("tapText").value = ""; drawTree(); $("tapText").focus(); }
 });
 const PRESETS = {
-  coupang: "앱 쿠팡\n기다리기 900\n누르기 마이쿠팡\n기다리기 500",
-  kakao: "앱 카카오톡\n기다리기 700",
+  coupang: "앱 쿠팡\n누르기 마이쿠팡",
+  kakao: "앱 카카오톡",
+};
+// 묶음 입력 해석: 한 줄에 하나. 입력·붙여넣기는 클립보드로 한 번에 넣는다(글자마다 치지 않음).
+// 누르기는 메뉴가 뜰 때까지 폰이 기다리므로 고정 대기를 적을 필요가 없다.
+function parseBatch(text) {
+  const steps = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.trim(); if (!line) continue;
+    const sp = line.indexOf(" ");
+    const head = sp < 0 ? line : line.slice(0, sp);
+    const rest = sp < 0 ? "" : line.slice(sp + 1).trim();
+    if (head === "앱" || head === "실행") { if (!rest) return null; steps.push({ action: "launch_app", target: rest }); }
+    else if (head === "누르기" || head === "탭") { if (!rest) return null; steps.push({ action: "tap_text", target: rest, ms: 5000 }); }
+    else if (head === "입력" || head === "붙여넣기") {
+      if (!rest) return null;
+      const bar = rest.indexOf(":");
+      // "입력 글상자이름: 내용" 이면 그 칸을 찾아 한 번에 붙여넣는다.
+      if (bar > 0 && bar < 30) steps.push({ action: "paste_text", target: rest.slice(0, bar).trim(), text: rest.slice(bar + 1).trim(), append: false, ms: 5000 });
+      else steps.push({ action: "paste_text", text: rest, append: true, ms: 5000 });
+    }
+    else if (head === "엔터") steps.push({ action: "enter" });
+    else if (head === "뒤로") steps.push({ action: "back" });
+    else if (head === "홈") steps.push({ action: "home" });
+    else if (head === "최근") steps.push({ action: "recents" });
+    else if (head === "기다리기") {
+      if (/^\d+(\.\d+)?$/.test(rest)) { const n = parseFloat(rest); steps.push({ action: "wait", ms: Math.round(n < 20 ? n * 1000 : n) }); }
+      else if (rest) steps.push({ action: "wait_text", target: rest, ms: 6000 });
+      else return null;
+    }
+    else if (head === "스크롤") {
+      const dir = { 아래: [0.5, 0.72, 0.5, 0.30], 위: [0.5, 0.30, 0.5, 0.72], 왼쪽: [0.85, 0.5, 0.15, 0.5], 오른쪽: [0.15, 0.5, 0.85, 0.5] }[rest];
+      if (!dir || !frame.w) return null;
+      steps.push({ action: "swipe", x: Math.round(dir[0] * frame.w), y: Math.round(dir[1] * frame.h), x2: Math.round(dir[2] * frame.w), y2: Math.round(dir[3] * frame.h), duration: 300 });
+    }
+    else if (head === "번호") {
+      const it = treeItems.find((x) => x.i === parseInt(rest, 10));
+      if (!it) return null;
+      steps.push({ action: "tap", x: it.x, y: it.y });
+    }
+    else return null;
+    if (steps.length > 20) return null;
+  }
+  return steps.length ? steps : null;
+}
+$("batchBtn").onclick = async () => {
+  const text = $("batchText").value;
+  const steps = parseBatch(text);
+  if (!steps) return toast("묶음 형식을 확인해 주세요. 예: 앱 쿠팡 / 누르기 마이쿠팡 / 입력 후기 내용");
+  try { localStorage.setItem("vd-last-batch", text); } catch {}
+  await quickBatch(steps, "묶음 실행");
 };
 document.querySelectorAll("[data-preset]").forEach((b) => (b.onclick = () => {
   const t = b.dataset.preset === "last" ? (() => { try { return localStorage.getItem("vd-last-batch") || ""; } catch { return ""; } })() : PRESETS[b.dataset.preset];

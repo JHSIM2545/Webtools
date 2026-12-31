@@ -8,7 +8,7 @@
 <title>VD Remote 제어</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%230B1416'/%3E%3Cpath d='M12 8h15v4H16v24h11v4H12z' fill='%2300E5C8'/%3E%3Cpath d='M22 17h16v14H22z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body data-view="loading">
 
@@ -151,7 +151,7 @@
       <div id="quickChips" class="quick-chips" aria-label="자주 쓰는 메뉴"></div>
       <div id="treeList" class="tree-list" role="list" aria-label="화면 목록"></div>
       <label for="batchText">여러 단계를 한 번에 (한 줄에 하나씩)</label>
-      <textarea id="batchText" rows="4" placeholder="앱 쿠팡&#10;기다리기 800&#10;누르기 마이쿠팡&#10;누르기 구매평"></textarea>
+      <textarea id="batchText" rows="4" placeholder="앱 쿠팡&#10;누르기 마이쿠팡&#10;누르기 구매평&#10;입력 후기 내용"></textarea>
       <div class="quick-chips" aria-label="흔한 흐름">
         <button type="button" data-preset="coupang">쿠팡 마이쿠팡</button>
         <button type="button" data-preset="kakao">카카오톡 열기</button>
@@ -159,7 +159,7 @@
       </div>
       <div class="inline">
         <button id="batchBtn" type="button" class="shot">한 번에 실행</button>
-        <span class="muted small">앱 이름 · 누르기 글자 · 입력 글자 · 엔터 · 뒤로 · 홈 · 최근 · 기다리기 500 · 스크롤 아래 · 번호 3</span>
+        <span class="muted small">앱 이름 · 누르기 글자 · 입력 글자(한 번에 붙여넣기) · 입력 칸이름: 글자 · 엔터 · 뒤로 · 홈 · 최근 · 기다리기 글자 · 스크롤 아래 · 번호 3</span>
       </div>
       <p id="quickMsg" class="muted small" role="status"></p>
     </section>
@@ -182,7 +182,7 @@
       <div class="keys swipe" role="group" aria-label="스와이프">
         <button type="button" data-swipe="up">▲ 위</button><button type="button" data-swipe="down">▼ 아래</button><button type="button" data-swipe="left">◀ 좌</button><button type="button" data-swipe="right">▶ 우</button>
       </div>
-      <form id="textForm" class="inline"><input id="text" placeholder="폰에 입력할 글자" aria-label="폰에 입력할 글자" autocomplete="off"><button>입력</button></form>
+      <form id="textForm" class="inline"><input id="text" placeholder="폰에 붙여넣을 글자" aria-label="폰에 입력할 글자" autocomplete="off"><button>입력</button></form>
       <form id="appForm" class="inline"><input id="app" list="apps" placeholder="실행할 앱 이름" aria-label="실행할 앱 이름" autocomplete="off"><datalist id="apps"></datalist><button>실행</button></form>
       <p class="muted small">화면을 누르면 탭, 길게 누르면 길게 누르기, 끌면 스와이프입니다. ◀ 좌 / ▶ 우 버튼은 위에서 고른 높이를 가로로 쓸어요.</p>
     </div>
@@ -222,7 +222,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <!-- 파일을 고치면 아래와 위 style.css 의 v= 숫자를 올린다. 상위 폴더의 서비스 워커가 옛 파일을 캐시하기 때문이다. -->
-<script src="config.js?v=9"></script>
-<script type="module" src="app.js?v=9"></script>
+<script src="config.js?v=10"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

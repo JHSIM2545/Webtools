@@ -8,7 +8,7 @@
 <title>VD Remote 제어</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%230B1416'/%3E%3Cpath d='M12 8h15v4H16v24h11v4H12z' fill='%2300E5C8'/%3E%3Cpath d='M22 17h16v14H22z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body data-view="loading">
 
@@ -17,7 +17,7 @@
     <span class="mark" aria-hidden="true"><svg viewBox="0 0 48 48" width="26" height="26"><rect width="48" height="48" rx="13" fill="#0B1416"/><path d="M12 8h15v4H16v24h11v4H12z" fill="#00E5C8"/><path d="M22 17h16v14H22z" fill="#fff"/></svg></span>
     <div class="brand-text">
       <strong class="brand">VD Remote</strong>
-      <span class="brand-sub">웹 콘솔 v8</span>
+      <span class="brand-sub">웹 콘솔 v9</span>
     </div>
   </div>
   <span id="updPill" class="pill" title="앱 업데이트 정보">업데이트 확인 중…</span>
@@ -139,15 +139,24 @@
         <button id="treeBtn" type="button">목록 새로고침</button>
       </div>
       <form id="tapTextForm" class="inline">
-        <input id="tapText" list="screenTexts" placeholder="누를 글자 (예: 검색)" aria-label="누를 글자" autocomplete="off">
+        <input id="tapText" list="screenTexts" placeholder="메뉴 찾기 — 치면 바로 좁혀지고 Enter로 첫 항목 실행" aria-label="메뉴 찾기" autocomplete="off">
         <datalist id="screenTexts"></datalist>
         <label class="quick-exact"><input id="tapExact" type="checkbox"> 완전 일치</label>
-        <button class="shot">글자로 누르기</button>
+        <button class="shot">누르기</button>
       </form>
-      <input id="treeFilter" placeholder="목록에서 찾기" aria-label="목록에서 찾기" autocomplete="off">
+      <div class="quick-row">
+        <label class="quick-exact"><input id="treeActionOnly" type="checkbox" checked> 누를 수 있는 것만</label>
+        <span class="muted small">↑↓ 고르기 · Enter 실행 · Alt+1~9 바로 누르기</span>
+      </div>
+      <div id="quickChips" class="quick-chips" aria-label="자주 쓰는 메뉴"></div>
       <div id="treeList" class="tree-list" role="list" aria-label="화면 목록"></div>
       <label for="batchText">여러 단계를 한 번에 (한 줄에 하나씩)</label>
       <textarea id="batchText" rows="4" placeholder="앱 쿠팡&#10;기다리기 800&#10;누르기 마이쿠팡&#10;누르기 구매평"></textarea>
+      <div class="quick-chips" aria-label="흔한 흐름">
+        <button type="button" data-preset="coupang">쿠팡 마이쿠팡</button>
+        <button type="button" data-preset="kakao">카카오톡 열기</button>
+        <button type="button" data-preset="last">지난 묶음 다시</button>
+      </div>
       <div class="inline">
         <button id="batchBtn" type="button" class="shot">한 번에 실행</button>
         <span class="muted small">앱 이름 · 누르기 글자 · 입력 글자 · 엔터 · 뒤로 · 홈 · 최근 · 기다리기 500 · 스크롤 아래 · 번호 3</span>
@@ -195,7 +204,7 @@
         <span id="updBadge" class="pill">확인 중…</span>
       </div>
       <dl class="facts">
-        <div><dt>웹 콘솔</dt><dd id="uWeb">v8</dd></div>
+        <div><dt>웹 콘솔</dt><dd id="uWeb">v9</dd></div>
         <div><dt>폰 앱</dt><dd id="uPhone">—</dd></div>
         <div><dt>최신 앱</dt><dd id="uLatest">—</dd></div>
       </dl>
@@ -213,7 +222,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <!-- 파일을 고치면 아래와 위 style.css 의 v= 숫자를 올린다. 상위 폴더의 서비스 워커가 옛 파일을 캐시하기 때문이다. -->
-<script src="config.js?v=8"></script>
-<script type="module" src="app.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>

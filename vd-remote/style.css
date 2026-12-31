@@ -220,7 +220,7 @@ a.btn { border: 1px solid var(--accent); border-radius: var(--radius-sm); backgr
 .quick-head button { min-height: 38px; padding: 0 12px; font-size: 13.5px; margin-left: auto; }
 .quick-auto, .quick-exact { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; white-space: nowrap; }
 .quick-auto input, .quick-exact input { width: auto; min-height: 0; margin: 0; accent-color: var(--accent); }
-.tree-list { display: grid; gap: 6px; max-height: 38dvh; overflow: auto; padding-right: 2px; }
+.tree-list { display: grid; gap: 6px; max-height: 30dvh; overflow: auto; padding-right: 2px; }
 .tree-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 8px 12px; text-align: left; font-weight: 600; }
 .tree-item:hover { background: var(--accent-soft); }
 .tree-no { flex: none; min-width: 2em; text-align: center; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -228,3 +228,10 @@ a.btn { border: 1px solid var(--accent); border-radius: var(--radius-sm); backgr
 .tree-item small { flex: none; color: var(--dim); font-size: 12px; font-weight: 600; }
 .quick textarea { font-size: 15px; line-height: 1.5; }
 #quickMsg:empty { display: none; }
+
+.quick-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.quick-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.quick-chips:empty { display: none; }
+.quick-chips button { min-height: 36px; padding: 0 12px; font-size: 13.5px; border-radius: 999px; background: var(--accent-soft); border-color: var(--accent); }
+.tree-item.sel { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.tree-item .tree-key { flex: none; color: var(--dim); font-size: 12px; font-weight: 700; }

@@ -28,7 +28,7 @@ const END = {
   service_stopped: "폰에서 요청 받기를 껐습니다", network_lost: "폰의 네트워크가 끊겼습니다",
 };
 const say = (m) => ERR[m] || END[m] || m;
-const WEB_VERSION = "v8";                                // 웹 콘솔 버전 (헤더·업데이트 카드에 표시)
+const WEB_VERSION = "v9";                                // 웹 콘솔 버전 (헤더·업데이트 카드에 표시)
 
 let me = null, devices = [], deviceId = null, session = null, channel = null, statusChannel = null;
 let run = null, frame = { w: 720, h: 1280 }, pc = null, pendingIce = [], paused = false, joined = false;
@@ -612,52 +612,112 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && Da
 // ------------------------------------------------------------------ 빠른 조작 (번호 목록 · 글자 탭 · 묶음 명령)
 // 화면 영상을 보며 좌표를 찍는 대신, 폰이 보낸 번호 목록(ui_tree flat)을 눌러 바로 조작한다.
 // 누른 뒤에는 batch observe 로 바뀐 목록까지 같은 응답에 받아 별도 조회 왕복이 없다.
-let treeItems = [], treeBusy = false, treeTimer = null, treeSeq = 0;
+let treeItems = [], treeBusy = false, treeTimer = null, treeSeq = 0, treePending = false, treeSig = "", shownItems = [], selIdx = 0, lastLabelsSig = "";
 const FLAG = { c: "누름", e: "입력", s: "스크롤", k: "체크됨", x: "선택됨", o: "포커스" };
 const itemLabel = (it) => (it.t || it.d || "").trim();
-function clearTree() { treeItems = []; treeSeq++; clearTimeout(treeTimer); $("treeList").replaceChildren(); $("screenTexts").replaceChildren(); $("quickMsg").textContent = ""; $("quickState").textContent = "화면 목록을 불러오는 중"; }
-function scheduleTree() { if (!$("treeAuto").checked || !joined || paused) return; clearTimeout(treeTimer); treeTimer = setTimeout(() => refreshTree(true), 600); }
+const actionable = (it) => /[ces]/.test(it.f || "");
+// 메뉴로 자주 찾는 글자는 위로 올린다. 화면 순서대로 250개를 훑는 시간을 줄이기 위해서다.
+const HOT = ["전체메뉴","마이쿠팡","구매평","리뷰","검색","홈","메뉴","장바구니","저장","완료","확인","다음","설정","마이","주문","배송","알림","닫기","취소","뒤로"];
+let useCount = {}; try { useCount = JSON.parse(localStorage.getItem("vd-use-count") || "{}"); } catch {}
+function bumpUse(label) { if (!label) return; useCount[label] = (useCount[label] || 0) + 1;
+  const keys = Object.keys(useCount); if (keys.length > 80) delete useCount[keys.sort((a,b)=>useCount[a]-useCount[b])[0]];
+  try { localStorage.setItem("vd-use-count", JSON.stringify(useCount)); } catch {} }
+function score(it) {
+  const label = itemLabel(it); let v = 0;
+  if (/c/.test(it.f || "")) v += 100; if (/e/.test(it.f || "")) v += 90; if (/s/.test(it.f || "")) v += 20;
+  if (label) v += 30; if (label.length && label.length <= 12) v += 15; if (label.length > 40) v -= 25;
+  HOT.forEach((h, i) => { if (label.includes(h)) v += 60 - i; });
+  v += Math.min(80, (useCount[label] || 0) * 20);
+  return v;
+}
+function clearTree() { treeItems = []; shownItems = []; treeSig = ""; treeSeq++; clearTimeout(treeTimer); $("treeList").replaceChildren(); $("quickChips").replaceChildren(); $("screenTexts").replaceChildren(); $("quickMsg").textContent = ""; $("quickState").textContent = "화면 목록을 불러오는 중"; }
+// 고정 600ms 대기는 체감을 늦춘다. 화면 전환 직후 한 번, 안 바뀌었으면 짧게 한 번 더 본다.
+function scheduleTree(ms = 120) { if (!$("treeAuto").checked || !joined || paused) return; clearTimeout(treeTimer); treeTimer = setTimeout(() => refreshTree(true), ms); }
 async function refreshTree(quiet = false) {
-  if (!joined || paused || treeBusy || session?.requester_type !== "user") return;
+  if (!joined || paused || session?.requester_type !== "user") return;
+  if (treeBusy) { treePending = true; return; }            // 버리지 않고 끝나면 한 번 더 읽는다
   treeBusy = true; const seq = ++treeSeq;
   if (!quiet) $("quickState").textContent = "목록 불러오는 중…";
   const a = await command("ui_tree", { flat: true }, true);
   treeBusy = false;
-  if (seq !== treeSeq || !joined) return;
-  if (a?.ok && a.result) renderTree(a.result);
-  else if (!quiet) $("quickState").textContent = "목록을 받지 못했습니다";
+  if (seq === treeSeq && joined && a?.ok && a.result) renderTree(a.result);
+  else if (!quiet && seq === treeSeq) $("quickState").textContent = "목록을 받지 못했습니다";
+  if (treePending) { treePending = false; refreshTree(true); }
 }
 function renderTree(tree) {
-  treeItems = Array.isArray(tree?.items) ? tree.items : [];
+  const raw = Array.isArray(tree?.items) ? tree.items : [];
+  // 같은 글자·같은 종류는 한 번만 보여 준다(개수는 배지로). 찾는 눈의 이동을 줄인다.
+  const byKey = new Map();
+  for (const it of raw) {
+    const label = itemLabel(it); if (!label && !actionable(it)) continue;
+    const key = label + "|" + (it.f || "");
+    const prev = byKey.get(key);
+    if (prev) prev._n++; else byKey.set(key, { ...it, _n: 1, _q: label.toLowerCase(), _s: score(it) });
+  }
+  treeItems = [...byKey.values()].sort((a, b) => b._s - a._s || (a.i ?? 0) - (b.i ?? 0));
+  treeSig = treeItems.map((it) => itemLabel(it)).join("|");
   if (tree?.w && tree?.h) setSize(tree.w, tree.h);
-  const labels = [...new Set(treeItems.map(itemLabel).filter(Boolean))];
-  $("screenTexts").replaceChildren(...labels.map((x) => { const o = el("option"); o.value = x; return o; }));
-  $("quickState").textContent = `화면 항목 ${treeItems.length}개${tree?.truncated ? " (일부만 표시)" : ""} · ${new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
-  drawTree();
+  const labels = treeItems.map(itemLabel).filter(Boolean);
+  const sig = labels.join("|");
+  if (sig !== lastLabelsSig) { lastLabelsSig = sig;
+    $("screenTexts").replaceChildren(...labels.slice(0, 80).map((x) => { const o = el("option"); o.value = x; return o; })); }
+  const act = treeItems.filter(actionable).length;
+  $("quickState").textContent = `누를 수 있는 항목 ${act}개 · 전체 ${treeItems.length}개${tree?.truncated ? " (일부만)" : ""}`;
+  drawTree(); drawChips();
+}
+function drawChips() {
+  const top = treeItems.filter((it) => actionable(it) && itemLabel(it)).slice(0, 8);
+  $("quickChips").replaceChildren(...top.map((it) => {
+    const b = el("button", "", itemLabel(it)); b.type = "button";
+    b.onclick = () => tapItem(it); return b;
+  }));
 }
 function drawTree() {
-  const q = $("treeFilter").value.trim().toLowerCase();
-  const shown = treeItems.filter((it) => !q || itemLabel(it).toLowerCase().includes(q));
-  $("treeList").replaceChildren(...shown.map((it) => {
+  const q = $("tapText").value.trim().toLowerCase();
+  const only = $("treeActionOnly").checked;
+  let shown = treeItems.filter((it) => (!only || actionable(it)) && (!q || it._q.includes(q)));
+  if (q) shown = [...shown].sort((a, b) => (b._q.startsWith(q) - a._q.startsWith(q)) || b._s - a._s);
+  shownItems = shown.slice(0, 60);                          // DOM 은 60개까지만. 나머지는 검색으로 좁힌다
+  selIdx = Math.min(selIdx, Math.max(0, shownItems.length - 1));
+  const frag = document.createDocumentFragment();
+  shownItems.forEach((it, idx) => {
     const label = itemLabel(it) || "(글자 없음)";
     const flags = [...(it.f || "")].map((f) => FLAG[f]).filter(Boolean).join("·");
-    const b = el("button", "tree-item"); b.type = "button"; b.setAttribute("role", "listitem");
-    b.append(el("span", "tree-no", String(it.i ?? "")), el("span", "tree-label", label));
+    const b = el("button", "tree-item" + (idx === selIdx ? " sel" : "")); b.type = "button"; b.setAttribute("role", "listitem");
+    b.append(el("span", "tree-no", String(it.i ?? "")), el("span", "tree-label", label + (it._n > 1 ? ` ×${it._n}` : "")));
+    if (idx < 9) b.append(el("span", "tree-key", `Alt+${idx + 1}`));
     if (flags) b.append(el("small", "", flags));
     b.title = `${label} 누르기`;
-    b.onclick = () => quickBatch([{ action: "tap", x: it.x, y: it.y }, { action: "wait", ms: 350 }], `${it.i}번 ${label}`);
-    return b;
-  }));
-  if (!shown.length) $("treeList").append(el("p", "muted small", treeItems.length ? "찾는 항목이 없습니다" : "표시할 항목이 없습니다. 목록 새로고침을 눌러 보세요"));
+    b.onclick = () => tapItem(it);
+    frag.append(b);
+  });
+  $("treeList").replaceChildren(frag);
+  if (!shownItems.length) $("treeList").append(el("p", "muted small", treeItems.length ? "찾는 항목이 없습니다. ‘누를 수 있는 것만’을 끄거나 글자를 줄여 보세요" : "표시할 항목이 없습니다. 목록 새로고침을 눌러 보세요"));
+  else if (shown.length > shownItems.length) $("treeList").append(el("p", "muted small", `상위 ${shownItems.length}개만 표시 · 전체 ${shown.length}개는 위 칸에 치면 바로 좁혀집니다`));
 }
-$("treeFilter").addEventListener("input", drawTree);
+function tapItem(it) {
+  const label = itemLabel(it); bumpUse(label);
+  return quickBatch([{ action: "tap", x: it.x, y: it.y }, { action: "wait", ms: 120 }], `${label || it.i + "번"} 누르기`);
+}
+let drawQueued = false;
+$("tapText").addEventListener("input", () => { selIdx = 0;
+  if (drawQueued) return; drawQueued = true;
+  requestAnimationFrame(() => { drawQueued = false; drawTree(); }); });   // 치는 즉시 목록이 좁혀진다
+$("tapText").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault();
+    selIdx = Math.max(0, Math.min(shownItems.length - 1, selIdx + (e.key === "ArrowDown" ? 1 : -1))); drawTree();
+    $("treeList").children[selIdx]?.scrollIntoView({ block: "nearest" }); }
+});
+$("treeActionOnly").addEventListener("change", drawTree);
 $("treeBtn").onclick = () => refreshTree();
 $("treeAuto").addEventListener("change", () => { if ($("treeAuto").checked) refreshTree(true); });
 async function quickBatch(steps, what) {
   if (!canTouch()) return toast("연결된 동안에만 조작할 수 있습니다");
+  const before = treeSig;
   $("quickMsg").textContent = `${what} 실행 중…`;
   const a = await commandBatch(steps, true);
   if (a?.result?.tree) renderTree(a.result.tree); else scheduleTree();
+  if (a?.ok && treeSig === before) scheduleTree(300);       // 전환이 늦으면 한 번 더 읽어 낡은 목록을 남기지 않는다
   const done = a?.result?.done, total = steps.length;
   $("quickMsg").textContent = !a ? "폰이 응답하지 않습니다"
     : a.ok ? `${what} 완료${done != null ? ` (${done}/${total}단계)` : ""}`
@@ -666,50 +726,28 @@ async function quickBatch(steps, what) {
 }
 $("tapTextForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const target = $("tapText").value.trim(); if (!target) return;
-  const a = await quickBatch([{ action: "tap_text", target, exact: $("tapExact").checked }, { action: "wait", ms: 350 }], `‘${target}’ 누르기`);
-  if (a?.ok) $("tapText").select();
-});
-// 한 줄에 하나씩 적는 묶음 입력. 예) 앱 쿠팡 / 기다리기 800 / 누르기 마이쿠팡 / 입력 검색어 / 엔터
-function parseBatch(text) {
-  const steps = [];
-  for (const raw of text.split("\n")) {
-    const line = raw.trim(); if (!line || line.startsWith("#")) continue;
-    const [head, ...rest] = line.split(/\s+/); const arg = rest.join(" ").trim();
-    const need = () => { if (!arg) throw new Error(`‘${line}’ 뒤에 내용이 필요합니다`); return arg; };
-    if (["앱", "열기", "실행"].includes(head)) steps.push({ action: "launch_app", target: need() });
-    else if (["누르기", "탭", "클릭"].includes(head)) steps.push({ action: "tap_text", target: need() });
-    else if (head === "입력") steps.push({ action: "text", text: need(), append: true });
-    else if (head === "엔터") steps.push({ action: "enter" });
-    else if (head === "뒤로") steps.push({ action: "back" });
-    else if (head === "홈") steps.push({ action: "home" });
-    else if (head === "최근") steps.push({ action: "recents" });
-    else if (["기다리기", "대기"].includes(head)) {
-      const m = /^([\d.]+)\s*(초|s|ms)?$/.exec(need()); if (!m) throw new Error(`‘${line}’ 시간을 숫자로 적어 주세요`);
-      steps.push({ action: "wait", ms: Math.min(10000, Math.round(+m[1] * (m[2] === "초" || m[2] === "s" ? 1000 : 1))) });
-    } else if (head === "스크롤") {
-      const dir = { 아래: "down", 위: "up", 좌: "left", 왼쪽: "left", 우: "right", 오른쪽: "right" }[arg];
-      if (!dir) throw new Error("스크롤 뒤에는 아래·위·좌·우 중 하나를 적어 주세요");
-      const p = swipeSpec(dir);
-      steps.push({ action: "swipe", x: Math.round(p.x * frame.w), y: Math.round(p.y * frame.h), x2: Math.round(p.x2 * frame.w), y2: Math.round(p.y2 * frame.h), duration: p.duration });
-    } else if (head === "번호") {
-      const it = treeItems.find((x) => x.i === +arg);
-      if (!it) throw new Error(`목록에 ${arg}번 항목이 없습니다. 목록을 새로고침해 주세요`);
-      steps.push({ action: "tap", x: it.x, y: it.y });
-    } else throw new Error(`알 수 없는 줄입니다: ‘${line}’`);
-    if (steps.length > 20) throw new Error("한 번에 최대 20단계까지 보낼 수 있습니다");
+  const target = $("tapText").value.trim();
+  const best = shownItems[selIdx];
+  // 목록에 보이는 첫 항목이면 좌표로 바로 누른다. 글자 검색 왕복을 아낀다.
+  if (best && (!target || itemLabel(best).toLowerCase().includes(target.toLowerCase()))) {
+    const a = await tapItem(best); if (a?.ok) { $("tapText").value = ""; drawTree(); $("tapText").focus(); } return;
   }
-  if (!steps.length) throw new Error("실행할 단계를 한 줄에 하나씩 적어 주세요");
-  return steps;
-}
-$("batchBtn").onclick = async () => {
-  let steps;
-  try { steps = parseBatch($("batchText").value); } catch (e) { $("quickMsg").textContent = e.message; return; }
-  $("batchBtn").disabled = true;
-  await quickBatch(steps.length < 20 ? [...steps, { action: "wait", ms: 350 }] : steps, `${steps.length}단계 묶음`);   // 폰 상한 20단계 초과 방지
-  $("batchBtn").disabled = false;
+  if (!target) return;
+  bumpUse(target);
+  const a = await quickBatch([{ action: "tap_text", target, exact: $("tapExact").checked }, { action: "wait", ms: 120 }], `‘${target}’ 누르기`);
+  if (a?.ok) { $("tapText").value = ""; drawTree(); $("tapText").focus(); }
+});
+const PRESETS = {
+  coupang: "앱 쿠팡\n기다리기 900\n누르기 마이쿠팡\n기다리기 500",
+  kakao: "앱 카카오톡\n기다리기 700",
 };
+document.querySelectorAll("[data-preset]").forEach((b) => (b.onclick = () => {
+  const t = b.dataset.preset === "last" ? (() => { try { return localStorage.getItem("vd-last-batch") || ""; } catch { return ""; } })() : PRESETS[b.dataset.preset];
+  if (!t) return toast("아직 실행한 묶음이 없습니다");
+  $("batchText").value = t; $("batchBtn").click();          // 흔한 흐름은 한 번 눌러 끝까지 실행
+}));
 document.addEventListener("keydown", (e) => {
+  if (e.altKey && /^[1-9]$/.test(e.key) && shownItems[+e.key - 1]) { e.preventDefault(); tapItem(shownItems[+e.key - 1]); return; }
   if (e.key === "/" && joined && !paused && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) { e.preventDefault(); $("tapText").focus(); }
 });
 

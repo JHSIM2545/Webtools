@@ -28,7 +28,7 @@ const END = {
   service_stopped: "폰에서 요청 받기를 껐습니다", network_lost: "폰의 네트워크가 끊겼습니다",
 };
 const say = (m) => ERR[m] || END[m] || m;
-const WEB_VERSION = "v12";                                // 웹 콘솔 버전 (헤더·업데이트 카드에 표시)
+const WEB_VERSION = "v13";                                // 웹 콘솔 버전 (헤더·업데이트 카드에 표시)
 
 let me = null, devices = [], deviceId = null, session = null, channel = null, statusChannel = null;
 let run = null, frame = { w: 720, h: 1280 }, pc = null, pendingIce = [], paused = false, joined = false;
@@ -130,7 +130,7 @@ $("requestForm").addEventListener("submit", async (e) => {
       const { data } = await sb.from("control_sessions").select("*").eq("id", run.session_id).single();
       follow(data); pollRun();
     } else {
-      const { data, error } = await sb.rpc("request_session", { p_device_id: deviceId, p_purpose: purpose, p_requester_type: "user", p_requester_label: browserName(), p_max_minutes: MAX_MINUTES });
+      const { data, error } = await sb.rpc("request_session", { p_device_id: deviceId, p_purpose: purpose, p_requester_type: "user", p_requester_label: requesterLabel(), p_max_minutes: MAX_MINUTES });
       if (error) throw error;
       run = null; follow(data);
     }
@@ -138,6 +138,14 @@ $("requestForm").addEventListener("submit", async (e) => {
   $("requestBtn").disabled = false;
 });
 function browserName() { const u = navigator.userAgent; return `웹 (${/Edg/.test(u) ? "Edge" : /Whale/.test(u) ? "Whale" : /Chrome/.test(u) ? "Chrome" : /Safari/.test(u) ? "Safari" : /Firefox/.test(u) ? "Firefox" : "브라우저"}, ${/Android|iPhone|iPad/.test(u) ? "모바일" : "PC"})`; }
+// 요청자 이름: 주소에 ?who=쿠피 처럼 넘기면(예: AI 비서가 원격 조작을 맡을 때) 그 이름을 기억해 폰 서랍에 "접속 · 쿠피"로 보인다.
+let whoName = "";
+try { whoName = localStorage.getItem("vd-who") || ""; } catch {}
+try {
+  const q = new URLSearchParams(location.search).get("who");
+  if (q && q.trim()) { whoName = q.trim().slice(0, 30); localStorage.setItem("vd-who", whoName); }
+} catch {}
+const requesterLabel = () => (whoName ? whoName : browserName());
 
 async function agent(path, body) {
   const { data } = await sb.auth.getSession();
@@ -269,7 +277,7 @@ function command(action, args = {}, quiet = false) {
   return new Promise((res) => {
     const t = setTimeout(() => { waiting.delete(id); if (!quiet) toast("폰이 응답하지 않습니다"); res(null); }, limit);
     waiting.set(id, (a) => { clearTimeout(t); if (!a.ok && !quiet) toast(a.error);
-      if (a.ok && !["ui_tree", "batch", "list_apps", "refresh", "idle_timeout", "get_notifications", "clear_notifications"].includes(action)) scheduleTree();
+      if (a.ok && !["ui_tree", "batch", "list_apps", "refresh", "idle_timeout", "get_notifications", "clear_notifications", "screenshot"].includes(action)) scheduleTree();
       res(a); });
   });
 }
@@ -329,9 +337,35 @@ function onFrame(f) {
     lastSeq = f.seq;
     const c = $("canvas");
     if (c.width !== f.w || c.height !== f.h) { c.width = f.w; c.height = f.h; setSize(f.w, f.h); }
-    c.getContext("2d").drawImage(img, 0, 0); stage(""); hasFrame = true;
+    // 폰은 저해상도(기본 360px 폭 WebP, 변경 시 1장)로 보내고 w/h 는 좌표 기준(720 등)이다 → 화면 크기에 맞춰 늘려 그린다.
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    stage(""); hasFrame = true;
   };
-  img.src = `data:image/jpeg;base64,${f.jpeg}`;
+  img.src = `data:image/${f.fmt === "webp" ? "webp" : "jpeg"};base64,${f.jpeg}`;
+}
+// 고화질 1장(원본 폭·품질 70)을 받아 캔버스에 그린다. 좌표 기준(frame.w/h)은 그대로 두어 클릭 좌표가 어긋나지 않는다.
+function drawHiRes(r) {
+  return new Promise((res) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = $("canvas");
+      if (c.width !== r.w || c.height !== r.h) { c.width = r.w; c.height = r.h; setSize(r.w, r.h); }
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      hasFrame = true; res(true);
+    };
+    img.onerror = () => res(false);
+    img.src = `data:image/${r.fmt === "webp" ? "webp" : "jpeg"};base64,${r.jpeg}`;
+  });
+}
+async function hqFrame(showToast = true) {
+  if (!joined || paused || !session || session.status !== "approved") { if (showToast) toast("연결된 동안에만 고화질 화면을 볼 수 있습니다"); return false; }
+  const btn = $("hqBtn"); if (btn) btn.disabled = true;
+  const a = await command("screenshot", {}, true);
+  if (btn) btn.disabled = false;
+  if (!a?.ok || !a.result?.jpeg) { if (showToast) toast(a?.error ? say(a.error) : "고화질 화면을 받지 못했습니다"); return false; }
+  const ok = await drawHiRes(a.result);
+  if (ok && showToast) toast("고화질 1장을 표시했습니다 · 다음 화면 변화 때 저용량 화면으로 돌아갑니다");
+  return ok;
 }
 // ------------------------------------------------------------------ 폰 알림 브리핑 (로그인만으로, 화면 공유 없이)
 // 폰이 브리핑을 서버(device_notifications)에 올려 두고, 웹은 본인 계정 것만 읽는다.
@@ -654,9 +688,10 @@ async function refreshTree(quiet = false) {
   if (treeBusy) { treePending = true; return; }            // 버리지 않고 끝나면 한 번 더 읽는다
   treeBusy = true; const seq = ++treeSeq;
   if (!quiet) $("quickState").textContent = "목록 불러오는 중…";
-  const a = await command("ui_tree", { flat: true }, true);
+  const a = await command("ui_tree", { flat: true, dedupe: true }, true);
   treeBusy = false;
-  if (seq === treeSeq && joined && a?.ok && a.result) renderTree(a.result);
+  // dedupe: 폰이 "이전과 같다(same)"고 답하면 지금 목록을 그대로 둔다(전송량 절약).
+  if (seq === treeSeq && joined && a?.ok && a.result) { if (!a.result.same) renderTree(a.result); }
   else if (!quiet && seq === treeSeq) $("quickState").textContent = "목록을 받지 못했습니다";
   if (treePending) { treePending = false; refreshTree(true); }
 }
@@ -835,9 +870,12 @@ function logCapture(name) {
   const li = el("li"); li.append(el("b", "", "캡처"), document.createTextNode(`화면 캡처 저장 · ${name}`));
   $("feed").prepend(li); while ($("feed").children.length > 100) $("feed").lastChild.remove();
 }
-function captureScreen() {
+async function captureScreen() {
   if (!session || session.status !== "approved") return toast("세션이 연결된 동안에만 화면을 캡처할 수 있습니다");
-  const c = $("canvas"), v = $("video");
+  const v = $("video");
+  // 영상(WebRTC)이 아니면 고화질 1장을 먼저 받아 선명한 원본으로 저장한다(평소 전송은 저해상도).
+  if (v.hidden && joined && !paused) await hqFrame(false);
+  const c = $("canvas");
   let src, w, h;
   if (!v.hidden && v.videoWidth > 0) { src = v; w = v.videoWidth; h = v.videoHeight; }
   else if (hasFrame && c.width > 0 && c.height > 0) { src = c; w = c.width; h = c.height; }
@@ -855,3 +893,4 @@ function captureScreen() {
   }, "image/png");
 }
 $("shotBtn").onclick = captureScreen;
+if ($("hqBtn")) $("hqBtn").onclick = () => hqFrame(true);

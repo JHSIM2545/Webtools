@@ -1,13 +1,15 @@
 {
-  "versionCode": 1030,
-  "versionName": "1.0.30",
+  "versionCode": 1031,
+  "versionName": "1.0.31",
   "releasedAt": "2027-01-01",
   "notes": [
-    "폰 알림 자동연동: 미읽음 알림 브리핑(중요 먼저, 최대 30건)을 서버(device_notifications)에 자동 동기화 — 웹은 로그인만으로 화면 공유 없이 본다",
-    "알림이 바뀌면 즉시·20초마다 변경분만 서버에 올림(내용이 같으면 생략, 서비스 시작·비우기 때 강제 반영) · Supabase SQL 마이그레이션 1회 실행 필요",
-    "웹 콘솔 v12: 로그인 직후 서버 동기화본 표시·실시간 구독, 세션 없이도 새로고침으로 다시 읽기 · '입력 칸:' 빈 내용 가드 복원"
+    "저용량·이벤트 기반 화면 전송: 360px 폭 WebP 품질 35(장당 약 9~24KB) · 화면이 바뀔 때만 1장(정지 0fps·0바이트) · 32px 썸네일 변화 감지, 화면 안정 후 1장, 조작 직후 1장, 새로고침·새 뷰어 즉시 1장",
+    "채널 우선순위·끊김 방지: 프레임은 최신 1장만 대기(drop oldest)해 제어 메시지 뒤에 전송 · heartbeat 응답 중 프레임 보류 · 재연결 중 ack 보관 후 전송 · 조인 거절은 3회까지 재시도",
+    "ui_tree 경량화: 180개·40자·빈 노드 제외·id/class는 누를 수 있는 항목만 · 이전과 같으면 same 응답(웹 v13)",
+    "폰 서랍 상태 램프: ● 연결(초록/주황/빨강) · ● 전송(회색 대기/청록 송신/빨강 실패) · 한 줄 상태(저화질 360px · 대기) · 접속 주체(접속 · 쿠피 / 웹 직접 / AI 에이전트). 접힌 손잡이 점도 연동",
+    "웹 콘솔 v13: '고화질 1장' 버튼(원본 720px·품질 70 온디맨드) · 📷 화면 캡처도 고화질 우선 · 주소 ?who=이름 으로 접속 주체 표시"
   ],
-  "apkUrl": "https://github.com/JHSIM2545/Webtools/releases/download/vd-remote-v1.0.30/vd-remote-1.0.30.apk",
-  "sha256": "62583963d79604c659a566ff02a4636cf1afe70aedfc65c2292c33f9bc068b17",
-  "sizeBytes": 38318543
+  "apkUrl": "https://github.com/JHSIM2545/Webtools/releases/download/vd-remote-v1.0.31/vd-remote-1.0.31.apk",
+  "sha256": "2ed157b5b7de6f9c9f9fc0541a53f6c32465d7cb2359c6619dba1dcee1bf256c",
+  "sizeBytes": 38334927
 }

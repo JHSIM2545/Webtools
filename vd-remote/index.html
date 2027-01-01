@@ -8,7 +8,7 @@
 <title>VD Remote 제어</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%230B1416'/%3E%3Cpath d='M12 8h15v4H16v24h11v4H12z' fill='%2300E5C8'/%3E%3Cpath d='M22 17h16v14H22z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body data-view="loading">
 
@@ -17,7 +17,7 @@
     <span class="mark" aria-hidden="true"><svg viewBox="0 0 48 48" width="26" height="26"><rect width="48" height="48" rx="13" fill="#0B1416"/><path d="M12 8h15v4H16v24h11v4H12z" fill="#00E5C8"/><path d="M22 17h16v14H22z" fill="#fff"/></svg></span>
     <div class="brand-text">
       <strong class="brand">VD Remote</strong>
-      <span class="brand-sub">웹 콘솔 v12</span>
+      <span class="brand-sub">웹 콘솔 v13</span>
     </div>
   </div>
   <span id="updPill" class="pill" title="앱 업데이트 정보">업데이트 확인 중…</span>
@@ -165,8 +165,9 @@
     </section>
     <div id="controls" class="controls panel" hidden>
       <div class="toolbar">
-        <button id="shotBtn" type="button" class="shot" title="지금 보이는 화면을 PNG로 저장합니다. Knox Portal 같은 보안 화면은 검게 나옵니다.">📷 화면 캡처</button>
-        <span class="tool-hint">Knox Portal 등 보안 화면은 검게 저장됩니다</span>
+        <button id="shotBtn" type="button" class="shot" title="지금 보이는 화면을 고화질 원본으로 받아 PNG로 저장합니다. Knox Portal 같은 보안 화면은 검게 나옵니다.">📷 화면 캡처</button>
+        <button id="hqBtn" type="button" class="shot" title="지금 화면을 원본 해상도·고화질로 1장만 받아 선명하게 봅니다. 평소 전송은 저해상도·저용량(변경 시 1장)입니다.">🔍 고화질 1장</button>
+        <span class="tool-hint">평소엔 저화질 360px · 화면이 바뀔 때만 1장 전송 · 필요할 때만 고화질 1장</span>
       </div>
       <div class="keys">
         <button data-key="back">뒤로</button><button data-key="home">홈</button><button data-key="recents">최근 앱</button><button data-key="enter">Enter</button>
@@ -204,7 +205,7 @@
         <span id="updBadge" class="pill">확인 중…</span>
       </div>
       <dl class="facts">
-        <div><dt>웹 콘솔</dt><dd id="uWeb">v12</dd></div>
+        <div><dt>웹 콘솔</dt><dd id="uWeb">v13</dd></div>
         <div><dt>폰 앱</dt><dd id="uPhone">—</dd></div>
         <div><dt>최신 앱</dt><dd id="uLatest">—</dd></div>
       </dl>
@@ -222,7 +223,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <!-- 파일을 고치면 아래와 위 style.css 의 v= 숫자를 올린다. 상위 폴더의 서비스 워커가 옛 파일을 캐시하기 때문이다. -->
-<script src="config.js?v=12"></script>
-<script type="module" src="app.js?v=12"></script>
+<script src="config.js?v=13"></script>
+<script type="module" src="app.js?v=13"></script>
 </body>
 </html>

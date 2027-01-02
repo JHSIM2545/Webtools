@@ -5006,7 +5006,7 @@ function pickTeam(){
 }
 
 /* ---------- 온라인 ---------- */
-const BUILD='932d11be',PREFIX='korean-series-2026-'+BUILD+'-';window.KSBUILD=BUILD;
+const BUILD='e23fa29c',PREFIX='korean-series-2026-'+BUILD+'-';window.KSBUILD=BUILD;
 /* 온라인 주소(claude.ai)에서는 폰끼리 직접 연결이 막혀 있어, 같은 페이지를 연 사람끼리 잇는 room 채널 위에 Peer 와 같은 모양의 연결을 만든다.
    채널은 메시지를 잃을 수 있으므로 번호를 매겨 확인받을 때까지 다시 보내고, 받은 쪽은 순서대로만 넘긴다 */
 const ONLINE=!!window.claude?.use;
@@ -5508,7 +5508,7 @@ function update(now){
  tickClock(now);
  if(phase!=='flight')return;
  const el=now-t0,ms=P.ms;
- if(swing&&!P.felt&&el>=(swing.hit??swing.t+90)){if(swing.bunt&&swing.auto&&(Math.abs(P.col)>2.0||Math.abs(P.row)>1.45))swing=null;else{const j=judge(P,swing);tagFin(swing,j);if(CONTACT.includes(j.k))impact(j.k,j.an);}}
+ if(swing&&!P.felt&&el>=(swing.hit??swing.t+90)){if(swing.bunt&&swing.auto&&(P.hbp||Math.abs(P.col)>2.0||Math.abs(P.row)>1.45))swing=null;else{const j=judge(P,swing);tagFin(swing,j);if(CONTACT.includes(j.k))impact(j.k,j.an);}}
  if(el<ms+190)return;
  if(mode==='net'){
   if(iPitch()){if(P.done)netResolve();else{phase='await';pads();pump();}return;}

@@ -5151,7 +5151,7 @@ function pickTeam(){
 }
 
 /* ---------- 온라인 ---------- */
-const BUILD='96806720',PREFIX='korean-series-2026-'+BUILD+'-';window.KSBUILD=BUILD;
+const BUILD='2f8a5bf3',PREFIX='korean-series-2026-'+BUILD+'-';window.KSBUILD=BUILD;
 /* 온라인 주소(claude.ai)에서는 폰끼리 직접 연결이 막혀 있어, 같은 페이지를 연 사람끼리 잇는 room 채널 위에 Peer 와 같은 모양의 연결을 만든다.
    채널은 메시지를 잃을 수 있으므로 번호를 매겨 확인받을 때까지 다시 보내고, 받은 쪽은 순서대로만 넘긴다 */
 const ONLINE=!!window.claude?.use;
@@ -6723,7 +6723,7 @@ const GM={get infIn(){return infIn()},forcedR,PATH,get BGM(){return BGM},get win
  get G(){return G},get phase(){return phase==='ask'?'result':phase},get ask(){return phase==='ask'},get P(){return P},get swing(){return swing},get lastSw(){return lastSw},get play(){return play},get stealA(){return stealA},get stealOn(){return stealOn},
  get resultAt(){return resultAt},get t0(){return t0},get mode(){return mode},get msg(){return msg},get msgUntil(){return msgUntil},get aim(){return aim},get col(){return col},get row(){return row},
  get S(){return S},get changeAt(){return changeAt},get chgOut(){return chgOut},get shake(){return shake},get buntArm(){return buntArm},get rec(){return rec},get innings(){return 9},get won(){return !!G&&G.over&&G.score[me]>G.score[1-me]}};
-window.KSV_VER='ac133ac0';let gfx=false;
+window.KSV_VER='97d3a62b';let gfx=false;
 function draw(now){if(gfx)KS3D.frame(now);}
 let coverAt=0;function loop(){setPaused(wantPause());const now=performance.now();if(frozenAt===null){steer(now);update(now);}goSync();const covT=TSEL||(phase==='menu'&&!$('intro')&&$('mnw')&&$('ui').style.display!=='none'?1:0);if(!covT)draw(now);else if(!covT.moving&&now-coverAt>600){coverAt=now;draw(now);}requestAnimationFrame(loop);} // 팀 고르기 화면이 덮고 있을 때는 뒤 장면을 가끔만 그림
 const web=location.protocol.startsWith('http')&&!ONLINE;

@@ -4153,7 +4153,7 @@ uniform float uFR[33];uniform vec2 uPL;uniform float uFoul,uTurf,uCarpet;uniform
 ${D2}
 float ksStripe(vec2 w,out vec2 lay){vec2 p=vec2(w.x,-w.y),q=vec2(p.x+p.y,p.y-p.x)*.70710678;bool inn=max(q.x,q.y)<27.5&&min(q.x,q.y)>-1.;
  float P=inn?2.3:4.6,sc=(inn?q.x:p.x)+(n2(w*.21)-.5)*.9+(n2(w*1.3)-.5)*.26;float s=smoothstep(-.30,.30,sin(sc*3.14159/P))*2.-1.;
- lay=(inn?vec2(.7071,.7071):vec2(0.,-1.))*s;return s*(inn?.105:.085)+dot(normalize(w-cameraPosition.xz),lay)*(inn?.09:.15);}
+ lay=(inn?vec2(-.7071,-.7071):vec2(0.,-1.))*s;return s*(inn?.12:.085)+dot(normalize(w-cameraPosition.xz),lay)*(inn?.06:.15);}
 void ksPit(vec2 p,vec2 c,vec2 r,float k,inout float s,inout vec2 g){vec2 d=(p-c)/r;float e=exp(-dot(d,d))*k;s+=e;g+=d/r*e*.075;}
 float gR=.9,gAO=1.,gPud=0.,gGr=0.;vec3 gN=vec3(0.,1.,0.),gLay=vec3(0.,1.,0.);
 `,I2=`
@@ -4219,7 +4219,7 @@ attribute vec4 aI;uniform float uTime;uniform vec2 uWind;varying float vT;varyin
     vec3 transformed=vec3(aI.x+dir.x*position.x+lean.x*t*t,t*hh,aI.y+dir.y*position.x+lean.y*t*t);vT=t;vP=aI.xy;vR=aI.w;`),n.fragmentShader=n.fragmentShader.replace("#include <common>",`#include <common>
 varying float vT;varying vec2 vP;varying float vR;uniform float uWet;`+Xt+`float ksStripe(vec2 w,out vec2 lay){vec2 p=vec2(w.x,-w.y),q=vec2(p.x+p.y,p.y-p.x)*.70710678;bool inn=max(q.x,q.y)<27.5&&min(q.x,q.y)>-1.;
  float P=inn?2.3:4.6,sc=(inn?q.x:p.x)+(n2(w*.21)-.5)*.9+(n2(w*1.3)-.5)*.26;float s=smoothstep(-.30,.30,sin(sc*3.14159/P))*2.-1.;
- lay=(inn?vec2(.7071,.7071):vec2(0.,-1.))*s;return s*(inn?.105:.085)+dot(normalize(w-cameraPosition.xz),lay)*(inn?.09:.15);}
+ lay=(inn?vec2(-.7071,-.7071):vec2(0.,-1.))*s;return s*(inn?.12:.085)+dot(normalize(w-cameraPosition.xz),lay)*(inn?.06:.15);}
 `).replace("#include <color_fragment>","{vec3 c=mix(vec3(.075,.135,.030),vec3(.135,.235,.055),clamp(vT,0.,1.));c*=.80+.42*vR;if(vR>.94)c*=vec3(1.35,1.14,.75);vec2 ly;diffuseColor.rgb=c*.84*(1.+ksStripe(vP,ly))*(1.-.25*uWet);}").replace("#include <roughnessmap_fragment>","float roughnessFactor=mix(.75,.38,uWet);").replace("#include <normal_fragment_begin>","vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;")}),s=new LA(B,E);return s.receiveShadow=!0,s.max=C,s}var at=(t,A,B)=>new V(t,A,B),wg=Math.PI/180;function ksBevel(w,h,d,b){const S=[w/2,h/2,d/2];b=Math.min(b,S[0]*.45,S[1]*.45,S[2]*.45);const P=[],N=[],E=[],pt3=(s,ax)=>[0,1,2].map(i=>s[i]*(i===ax?S[i]:S[i]-b)),
 tri=(a,c,e,k)=>{let u=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],v=[e[0]-a[0],e[1]-a[1],e[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];if(n[0]*(a[0]+c[0]+e[0])+n[1]*(a[1]+c[1]+e[1])+n[2]*(a[2]+c[2]+e[2])<0){let t=c;c=e;e=t;n=[-n[0],-n[1],-n[2]]}let L=Math.hypot(...n)||1;for(let p of[a,c,e])P.push(...p),N.push(n[0]/L,n[1]/L,n[2]/L),E.push(k)},
 quad=(a,c,e,f,k)=>{tri(a,c,e,k),tri(a,e,f,k)},sg=[-1,1];
@@ -5085,7 +5085,7 @@ function pickTeam(){
 }
 
 /* ---------- 온라인 ---------- */
-const BUILD='d851dd32',PREFIX='korean-series-2026-'+BUILD+'-';window.KSBUILD=BUILD;
+const BUILD='df8c2737',PREFIX='korean-series-2026-'+BUILD+'-';window.KSBUILD=BUILD;
 /* 온라인 주소(claude.ai)에서는 폰끼리 직접 연결이 막혀 있어, 같은 페이지를 연 사람끼리 잇는 room 채널 위에 Peer 와 같은 모양의 연결을 만든다.
    채널은 메시지를 잃을 수 있으므로 번호를 매겨 확인받을 때까지 다시 보내고, 받은 쪽은 순서대로만 넘긴다 */
 const ONLINE=!!window.claude?.use;
